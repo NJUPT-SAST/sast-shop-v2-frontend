@@ -1,10 +1,6 @@
 import { mapLifecycleRound, parseLifecycleRound } from "../lifecycle-round";
 import { createClient } from "@connectrpc/connect";
-import {
-  timestampDate,
-  timestampFromDate,
-  type Timestamp,
-} from "@bufbuild/protobuf/wkt";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { ProductTemplate } from "../gen/sast/sastshopv2/catalog/v1/product_template_pb";
 import type { Store as ProtoStore } from "../gen/sast/sastshopv2/catalog/v1/store_pb";
 import { SpotGoodsPerspective } from "../gen/sast/sastshopv2/spot/v1/spot_goods_perspective_pb";
@@ -13,14 +9,15 @@ import type { SpotOrderBrief as ProtoSpotOrderBrief } from "../gen/sast/sastshop
 import { SpotOrderService } from "../gen/sast/sastshopv2/spot/v1/spot_order_service_pb";
 import { SpotOrderStatus } from "../gen/sast/sastshopv2/spot/v1/spot_order_status_pb";
 import type { UserInfo } from "../gen/sast/sastshopv2/user/v1/user_info_pb";
-import { mapWithConcurrency } from "../concurrency";
 import { resolveDataSource, type ServiceOptions } from "../data-source";
 import { FeatureUnavailableError, ValidationError } from "../errors";
 import { createLocalTransport, requestLocal } from "../local-connect";
 import { createPageResult, type PageResult } from "../pagination";
-import { listStores, type Store } from "./catalog";
+import { formatProtoTimestamp, parseProtoTimestamp } from "../proto-timestamp";
+import type { Store } from "./catalog";
 import { mapPaymentBill, type PaymentBill } from "./payment-bills";
 
+const MAX_SIGNED_INT32 = 2147483647;
 const MAX_SIGNED_INT64 = 9223372036854775807n;
 
 export type SpotOrderPerspective = "purchaser" | "seller";
@@ -43,6 +40,7 @@ export interface SpotOrder {
   seller: SpotOrderSeller | null;
   status: SpotOrderStatusValue;
   createdAt: string | null;
+  updatedAt?: string | null;
   paidAt: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
@@ -71,6 +69,7 @@ export async function listSpotOrders(
     storeId?: string;
     perspective?: SpotOrderPerspective;
     status?: SpotOrderStatusValue;
+    keyword?: string;
     page?: number;
     pageSize?: number;
   } = {},
@@ -84,6 +83,7 @@ export async function listSpotOrdersPage(
     storeId?: string;
     perspective?: SpotOrderPerspective;
     status?: SpotOrderStatusValue;
+    keyword?: string;
     page?: number;
     pageSize?: number;
   } = {},
@@ -94,48 +94,18 @@ export async function listSpotOrdersPage(
     options.pageSize ?? 50,
     "每页数量不正确",
   );
+  const keyword = parseKeyword(options.keyword);
 
   if (dataSource === "mock" || dataSource === "local") {
-    if (options.storeId) {
-      return listSpotOrdersByStorePage(options.storeId, {
-        ...options,
-        page,
-        pageSize,
-      });
-    }
-
-    const stores = await listStores(options);
-    const pages = await mapWithConcurrency(stores, 4, (store) =>
-      listSpotOrdersByStorePage(store.id, { ...options, page, pageSize }),
-    );
-    const orders = deduplicateSpotOrders(
-      pages.flatMap((result) => result.items),
-    );
-
-    return createPageResult({
-      items: orders,
-      currentPage: page,
+    return listSpotOrdersByStorePage(options.storeId, {
+      ...options,
+      keyword,
+      page,
       pageSize,
-      totalCount: pages.reduce((total, result) => total + result.totalCount, 0),
-      expectedPage: page,
-      feature: "listSpotOrders",
-      hasMore: pages.some((result) => result.hasMore),
-      maxItems: pageSize * stores.length,
-      validateOffset: false,
     });
   }
 
   throw new FeatureUnavailableError("listSpotOrders");
-}
-
-function deduplicateSpotOrders(orders: SpotOrder[]): SpotOrder[] {
-  const uniqueOrders = new Map<string, SpotOrder>();
-
-  for (const order of orders) {
-    if (!uniqueOrders.has(order.id)) uniqueOrders.set(order.id, order);
-  }
-
-  return [...uniqueOrders.values()];
 }
 
 export async function createSpotOrders(
@@ -268,10 +238,11 @@ export async function completeSpotOrder(
 }
 
 async function listSpotOrdersByStorePage(
-  storeId: string,
+  storeId: string | undefined,
   options: ServiceOptions & {
     perspective?: SpotOrderPerspective;
     status?: SpotOrderStatusValue;
+    keyword?: string;
     page?: number;
     pageSize?: number;
   },
@@ -281,14 +252,18 @@ async function listSpotOrdersByStorePage(
     options.pageSize ?? 50,
     "每页数量不正确",
   );
+  const keyword = parseKeyword(options.keyword);
+  const parsedStoreId =
+    storeId !== undefined ? parseInt64(storeId, "店铺 ID 不正确") : 0n;
   const client = createClient(SpotOrderService, createLocalTransport(options));
   const response = await requestLocal("listSpotOrders", () =>
     client.listSpotOrder({
-      storeId: parseInt64(storeId, "店铺 ID 不正确"),
+      storeId: parsedStoreId,
       perspective: mapPerspective(options.perspective ?? "purchaser"),
       filterStatus: options.status
         ? mapStatusToProto(options.status)
         : undefined,
+      ...(keyword ? { keyword } : {}),
       page,
       pageSize,
     }),
@@ -306,14 +281,15 @@ async function listSpotOrdersByStorePage(
 }
 
 function mapSpotOrder(order: ProtoSpotOrderBrief): SpotOrder {
+  const product = mapTemplate(order.productSnapshot);
   return {
     id: order.id.toString(),
     lifecycleRound: mapLifecycleRound(order.lifecycleRound),
     orderNo: order.orderNo,
     store: mapStore(order.store),
-    productTitle: mapTemplate(order.productSnapshot).title,
-    productDescription: mapTemplate(order.productSnapshot).description,
-    productImageUrl: mapTemplate(order.productSnapshot).mainImageUrl,
+    productTitle: product.title,
+    productDescription: product.description,
+    productImageUrl: product.mainImageUrl,
     quantity: order.quantity,
     unitPriceCents: order.unitPriceCents,
     totalAmountCents: order.totalAmountCents,
@@ -321,6 +297,7 @@ function mapSpotOrder(order: ProtoSpotOrderBrief): SpotOrder {
     seller: null,
     status: mapStatusFromProto(order.status),
     createdAt: formatTimestamp(order.createdAt),
+    updatedAt: null,
     paidAt: null,
     completedAt: null,
     cancelledAt: null,
@@ -328,14 +305,15 @@ function mapSpotOrder(order: ProtoSpotOrderBrief): SpotOrder {
 }
 
 function mapSpotOrderDetail(order: ProtoSpotOrderDetail): SpotOrder {
+  const product = mapTemplate(order.productSnapshot);
   return {
     id: order.id.toString(),
     lifecycleRound: mapLifecycleRound(order.lifecycleRound),
     orderNo: order.orderNo,
     store: mapStore(order.store),
-    productTitle: mapTemplate(order.productSnapshot).title,
-    productDescription: mapTemplate(order.productSnapshot).description,
-    productImageUrl: mapTemplate(order.productSnapshot).mainImageUrl,
+    productTitle: product.title,
+    productDescription: product.description,
+    productImageUrl: product.mainImageUrl,
     quantity: order.quantity,
     unitPriceCents: order.unitPriceCents,
     totalAmountCents: order.totalAmountCents,
@@ -344,6 +322,7 @@ function mapSpotOrderDetail(order: ProtoSpotOrderDetail): SpotOrder {
     seller: mapSeller(order.seller),
     status: mapStatusFromProto(order.status),
     createdAt: formatTimestamp(order.createdAt),
+    updatedAt: formatTimestamp(order.updatedAt),
     paidAt: formatTimestamp(order.paidAt),
     completedAt: formatTimestamp(order.completedAt),
     cancelledAt: formatTimestamp(order.cancelledAt),
@@ -426,7 +405,11 @@ function validateCreateSpotOrdersInput(inputs: CreateSpotOrderInput[]) {
   }
 
   return inputs.map((input) => {
-    if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+    if (
+      !Number.isInteger(input.quantity) ||
+      input.quantity <= 0 ||
+      input.quantity > MAX_SIGNED_INT32
+    ) {
       throw new ValidationError("现货购买数量不正确");
     }
 
@@ -468,24 +451,26 @@ function parsePositiveInteger(value: number, message: string): number {
   return value;
 }
 
+function parseKeyword(value: string | undefined): string {
+  const keyword = (value ?? "").trim();
+  if ([...keyword].length > 200) {
+    throw new ValidationError("搜索关键词不能超过 200 个字符");
+  }
+  return keyword;
+}
+
 function parseTimestampInput(input?: TimestampInput): Timestamp | undefined {
   if (!input) {
     return undefined;
   }
 
   if (typeof input === "string") {
-    const date = new Date(input);
-
-    if (Number.isNaN(date.getTime())) {
-      throw new ValidationError("现货订单更新时间不正确");
-    }
-
-    return timestampFromDate(date);
+    return parseProtoTimestamp(input, "现货订单更新时间不正确");
   }
 
   return input;
 }
 
 function formatTimestamp(timestamp?: Timestamp): string | null {
-  return timestamp ? timestampDate(timestamp).toISOString() : null;
+  return formatProtoTimestamp(timestamp);
 }

@@ -29,12 +29,12 @@ export default function StorefrontLayout({
       dataSource={desktopAppConfig.dataSource}
       connectBaseUrl={desktopAppConfig.connectBaseUrl}
     >
-      <TransactionAgreementProvider requireUserIdentity={authRequired}>
-        <DesktopShell>
+      <DesktopShell>
+        <TransactionAgreementProvider requireUserIdentity={authRequired}>
           <TransactionForegroundRefresh />
           {children}
-        </DesktopShell>
-      </TransactionAgreementProvider>
+        </TransactionAgreementProvider>
+      </DesktopShell>
     </AuthBootstrap>
   );
 }

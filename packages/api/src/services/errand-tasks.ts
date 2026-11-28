@@ -53,6 +53,8 @@ export interface ErrandTaskBrief {
   status: ErrandTaskStatusValue;
   itemCount: number;
   items: ErrandTaskBriefItem[];
+  participantCount?: number;
+  participantAvatars?: string[];
   updatedAt: string | null;
   createdAt: string | null;
 }
@@ -97,6 +99,8 @@ type ListErrandTasksOptions = ServiceOptions & {
   page?: number;
   pageSize?: number;
   status?: ErrandTaskStatusFilter;
+  statuses?: ErrandTaskStatusFilter[];
+  keyword?: string;
 };
 
 export async function createErrandTask(
@@ -131,12 +135,21 @@ export async function listErrandTasks(
 export async function listErrandTasksPage(
   options: ListErrandTasksOptions = {},
 ): Promise<PageResult<ErrandTaskBrief>> {
+  const keyword = (options.keyword ?? "").trim();
+  if ([...keyword].length > 200) {
+    throw new ValidationError("搜索关键词不能超过 200 个字符");
+  }
+  const filterStatuses = options.statuses?.length
+    ? options.statuses.map(mapStatusToProto)
+    : undefined;
   const request = {
     page: parsePositiveInteger(options.page ?? 1, "页码不正确"),
     pageSize: parsePositiveInteger(options.pageSize ?? 50, "每页数量不正确"),
     ...(options.status
       ? { filterStatus: mapStatusToProto(options.status) }
       : {}),
+    ...(filterStatuses ? { filterStatuses } : {}),
+    ...(keyword ? { keyword } : {}),
   };
   const dataSource = resolveDataSource(options);
 
@@ -176,9 +189,10 @@ export async function getErrandTaskBrief(
 ): Promise<ErrandTaskBrief | null> {
   const normalizedTaskId = parseInt64(taskId, "任务 ID 不正确").toString();
   const pageSize = 50;
+  const maxPages = 100;
   let page = 1;
 
-  while (true) {
+  while (page <= maxPages) {
     const result = await listErrandTasksPage({ ...options, page, pageSize });
     const task = result.items.find((item) => item.id === normalizedTaskId);
 
@@ -187,6 +201,8 @@ export async function getErrandTaskBrief(
 
     page += 1;
   }
+
+  return null;
 }
 
 function parseCreateErrandTaskInput(input: CreateErrandTaskInput) {
@@ -228,6 +244,8 @@ function mapErrandTask(
     status: mapStatusFromProto(task.status),
     itemCount: items.length,
     items,
+    participantCount: task.participantCount,
+    participantAvatars: task.participantAvatars,
     updatedAt: mapErrandTaskUpdatedAt(task, rawTask),
     createdAt: formatTimestamp(task.createdAt),
   };
@@ -647,31 +665,32 @@ export async function saveShoppingTaskItem(
   );
 
   if (dataSource === "mock" || dataSource === "local") {
+    const request = {
+      lifecycleRound: parseLifecycleRound(input.lifecycleRound),
+      errandTaskId: parseInt64(input.errandTaskId, "跑腿任务 ID 不正确"),
+      errandTaskItemId: parseInt64(
+        input.errandTaskItemId,
+        "任务商品 ID 不正确",
+      ),
+      purchasedQuantity,
+      ...(input.nonPurchaseReason != null
+        ? { nonPurchaseReason: input.nonPurchaseReason }
+        : {}),
+      ...(input.itemUpdatedAt != null
+        ? {
+            errandTaskItemUpdatedAt: parseOptionalTimestampString(
+              input.itemUpdatedAt,
+              "商品更新时间不正确",
+            ),
+          }
+        : {}),
+    };
     const client = createClient(
       ErrandTaskService,
       createLocalTransport(options),
     );
     const response = await requestLocal("saveShoppingTaskItem", () =>
-      client.saveShoppingTaskItem({
-        lifecycleRound: parseLifecycleRound(input.lifecycleRound),
-        errandTaskId: parseInt64(input.errandTaskId, "跑腿任务 ID 不正确"),
-        errandTaskItemId: parseInt64(
-          input.errandTaskItemId,
-          "任务商品 ID 不正确",
-        ),
-        purchasedQuantity,
-        ...(input.nonPurchaseReason != null
-          ? { nonPurchaseReason: input.nonPurchaseReason }
-          : {}),
-        ...(input.itemUpdatedAt != null
-          ? {
-              errandTaskItemUpdatedAt: parseOptionalTimestampString(
-                input.itemUpdatedAt,
-                "商品更新时间不正确",
-              ),
-            }
-          : {}),
-      }),
+      client.saveShoppingTaskItem(request),
     );
     return {
       itemUpdatedAt: formatProtoTimestamp(response.errandTaskItemUpdatedAt),
@@ -687,6 +706,7 @@ export async function transitionToPendingDistributing(
   options: ServiceOptions & { lifecycleRound?: string } = {},
 ): Promise<void> {
   const errandTaskId = parseInt64(taskId, "跑腿任务 ID 不正确");
+  const lifecycleRound = parseLifecycleRound(options.lifecycleRound);
   const dataSource = resolveDataSource(options);
 
   if (dataSource === "mock" || dataSource === "local") {
@@ -705,7 +725,7 @@ export async function transitionToPendingDistributing(
     );
     await requestLocal("transitionToPendingDistributing", () =>
       client.transitionToPendingDistributing({
-        lifecycleRound: parseLifecycleRound(options.lifecycleRound),
+        lifecycleRound,
         errandTaskId,
         updatedAt: parsedUpdatedAt,
       }),
@@ -724,10 +744,6 @@ export async function getDistributingTaskDetail(
   const dataSource = resolveDataSource(options);
 
   if (dataSource === "mock" || dataSource === "local") {
-    const concurrencyInfo = await getErrandTaskConcurrencyInfo(
-      errandTaskId.toString(),
-      options,
-    );
     let rawDetail: unknown = null;
     const client = createClient(
       ErrandTaskService,
@@ -742,6 +758,16 @@ export async function getDistributingTaskDetail(
       client.getDistributingTaskDetail({ errandTaskId }),
     );
     const detailUpdatedAt = mapResponseUpdatedAt(response, rawDetail);
+    const hasAllItemUpdatedAt = response.distributingItems.every(
+      (item) => formatProtoTimestamp(item.updatedAt) !== null,
+    );
+    const concurrencyInfo =
+      detailUpdatedAt !== null && hasAllItemUpdatedAt
+        ? {
+            taskUpdatedAt: detailUpdatedAt,
+            itemUpdatedAtById: new Map<string, string | null>(),
+          }
+        : await getErrandTaskConcurrencyInfo(errandTaskId.toString(), options);
 
     const finalTaskUpdatedAt = detailUpdatedAt ?? concurrencyInfo.taskUpdatedAt;
     const mappedItems = response.distributingItems.map((item) =>
@@ -773,10 +799,12 @@ export async function updateActualPrice(
   );
 
   if (dataSource === "mock" || dataSource === "local") {
+    const errandTaskId = parseInt64(input.errandTaskId, "跑腿任务 ID 不正确");
     const errandTaskItemId = parseInt64(
       input.errandTaskItemId,
       "任务商品 ID 不正确",
     );
+    const lifecycleRound = parseLifecycleRound(input.lifecycleRound);
     const resolvedItemUpdatedAt = await resolveErrandTaskItemUpdatedAt(
       input.errandTaskId,
       errandTaskItemId.toString(),
@@ -793,8 +821,8 @@ export async function updateActualPrice(
     );
     await requestLocal("updateActualPrice", () =>
       client.updateActualPrice({
-        lifecycleRound: parseLifecycleRound(input.lifecycleRound),
-        errandTaskId: parseInt64(input.errandTaskId, "跑腿任务 ID 不正确"),
+        lifecycleRound,
+        errandTaskId,
         errandTaskItemId,
         actualUnitPriceCents,
         errandTaskItemUpdatedAt,
@@ -813,6 +841,7 @@ export async function transitionToDistributing(
   options: ServiceOptions & { lifecycleRound?: string } = {},
 ): Promise<void> {
   const errandTaskId = parseInt64(taskId, "跑腿任务 ID 不正确");
+  const lifecycleRound = parseLifecycleRound(options.lifecycleRound);
   const dataSource = resolveDataSource(options);
   const normalizedPackagingFeeCents = parseNonNegativeInt32(
     packagingFeeCents,
@@ -835,7 +864,7 @@ export async function transitionToDistributing(
     );
     await requestLocal("transitionToDistributing", () =>
       client.transitionToDistributing({
-        lifecycleRound: parseLifecycleRound(options.lifecycleRound),
+        lifecycleRound,
         errandTaskId,
         packagingFeeCents: normalizedPackagingFeeCents,
         updatedAt: parsedUpdatedAt,
@@ -858,6 +887,26 @@ export async function saveDistributingAssignment(
   );
 
   if (dataSource === "mock" || dataSource === "local") {
+    const request = {
+      lifecycleRound: parseLifecycleRound(input.lifecycleRound),
+      errandTaskItemId: parseInt64(
+        input.errandTaskItemId,
+        "任务商品 ID 不正确",
+      ),
+      errandTaskAssignmentId: parseInt64(
+        input.errandTaskAssignmentId,
+        "分发明细 ID 不正确",
+      ),
+      distributedQuantity,
+      ...(input.assignmentUpdatedAt != null
+        ? {
+            errandTaskAssignmentUpdatedAt: parseOptionalTimestampString(
+              input.assignmentUpdatedAt,
+              "分发明细更新时间不正确",
+            ),
+          }
+        : {}),
+    };
     let rawResponse: unknown = null;
     const client = createClient(
       ErrandTaskService,
@@ -869,26 +918,7 @@ export async function saveDistributingAssignment(
       }),
     );
     const response = await requestLocal("saveDistributingAssignment", () =>
-      client.saveDistributingTaskAssignment({
-        lifecycleRound: parseLifecycleRound(input.lifecycleRound),
-        errandTaskItemId: parseInt64(
-          input.errandTaskItemId,
-          "任务商品 ID 不正确",
-        ),
-        errandTaskAssignmentId: parseInt64(
-          input.errandTaskAssignmentId,
-          "分发明细 ID 不正确",
-        ),
-        distributedQuantity,
-        ...(input.assignmentUpdatedAt != null
-          ? {
-              errandTaskAssignmentUpdatedAt: parseOptionalTimestampString(
-                input.assignmentUpdatedAt,
-                "分发明细更新时间不正确",
-              ),
-            }
-          : {}),
-      }),
+      client.saveDistributingTaskAssignment(request),
     );
     const responseWithUpdatedAt = response as typeof response & {
       errandTaskAssignmentUpdatedAt?: Timestamp | undefined;
@@ -914,6 +944,7 @@ export async function transitionToCollectingPayment(
   options: ServiceOptions & { lifecycleRound?: string } = {},
 ): Promise<void> {
   const errandTaskId = parseInt64(taskId, "跑腿任务 ID 不正确");
+  const lifecycleRound = parseLifecycleRound(options.lifecycleRound);
   const dataSource = resolveDataSource(options);
 
   if (dataSource === "mock" || dataSource === "local") {
@@ -932,7 +963,7 @@ export async function transitionToCollectingPayment(
     );
     await requestLocal("transitionToCollectingPayment", () =>
       client.transitionToCollectingPayment({
-        lifecycleRound: parseLifecycleRound(options.lifecycleRound),
+        lifecycleRound,
         errandTaskId,
         updatedAt: parsedUpdatedAt,
       }),
@@ -982,6 +1013,7 @@ export async function transitionToCompleted(
   options: ServiceOptions & { lifecycleRound?: string } = {},
 ): Promise<void> {
   const errandTaskId = parseInt64(taskId, "跑腿任务 ID 不正确");
+  const lifecycleRound = parseLifecycleRound(options.lifecycleRound);
   const dataSource = resolveDataSource(options);
 
   if (dataSource === "mock" || dataSource === "local") {
@@ -1000,7 +1032,7 @@ export async function transitionToCompleted(
     );
     await requestLocal("transitionToCompleted", () =>
       client.transitionToCompleted({
-        lifecycleRound: parseLifecycleRound(options.lifecycleRound),
+        lifecycleRound,
         errandTaskId,
         updatedAt: parsedUpdatedAt,
       }),
@@ -1017,6 +1049,7 @@ export async function cancelTask(
   options: ServiceOptions & { lifecycleRound?: string } = {},
 ): Promise<void> {
   const errandTaskId = parseInt64(taskId, "跑腿任务 ID 不正确");
+  const lifecycleRound = parseLifecycleRound(options.lifecycleRound);
   const dataSource = resolveDataSource(options);
 
   if (dataSource === "mock" || dataSource === "local") {
@@ -1035,7 +1068,7 @@ export async function cancelTask(
     );
     await requestLocal("cancelTask", () =>
       client.cancelTask({
-        lifecycleRound: parseLifecycleRound(options.lifecycleRound),
+        lifecycleRound,
         errandTaskId,
         updatedAt: parsedUpdatedAt,
       }),
@@ -1154,7 +1187,10 @@ function mapDistributingItem(
     originUnitPriceCents: item.originUnitPriceCents,
     actualUnitPriceCents: item.actualUnitPriceCents ?? null,
     purchasedQuantity: item.purchasedQuantity ?? null,
-    itemUpdatedAt: itemUpdatedAtById.get(errandTaskItemId) ?? null,
+    itemUpdatedAt:
+      formatProtoTimestamp(item.updatedAt) ??
+      itemUpdatedAtById.get(errandTaskItemId) ??
+      null,
     requesters: item.requesters.map(mapDistributingRequester),
   };
 }

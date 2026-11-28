@@ -23,7 +23,7 @@ export function ShopWorkspace({
   connectBaseUrl: string;
   discussionGroupUrl?: string | null;
   authRequired?: boolean;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const [activeChannel, setActiveChannel] = useState<ShopChannelId>("market");
   const [query, setQuery] = useState("");

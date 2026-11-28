@@ -1,17 +1,14 @@
-import { PublishSpotForm } from "@/components/publish-spot-form";
+import { Suspense } from "react";
+import { PublishSpotPageClient } from "@/components/publish-spot-page-client";
 import { desktopAppConfig } from "@/lib/app-config";
 
-export default async function PublishSpotPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ barcode?: string }>;
-}) {
-  const { barcode } = await searchParams;
+export default function PublishSpotPage() {
   return (
-    <PublishSpotForm
-      dataSource={desktopAppConfig.dataSource}
-      connectBaseUrl={desktopAppConfig.connectBaseUrl}
-      initialBarcode={barcode ?? ""}
-    />
+    <Suspense fallback={null}>
+      <PublishSpotPageClient
+        dataSource={desktopAppConfig.dataSource}
+        connectBaseUrl={desktopAppConfig.connectBaseUrl}
+      />
+    </Suspense>
   );
 }

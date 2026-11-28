@@ -16,6 +16,16 @@ let cleanupLocation: { url: string; state: Record<string, unknown> } | null =
 let reconcileTimer: ReturnType<typeof setTimeout> | undefined;
 let listening = false;
 
+function createToken(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 function getMarker(state: unknown): unknown {
   return state && typeof state === "object" && marker in state
     ? (state as Record<string, unknown>)[marker]
@@ -39,7 +49,7 @@ function reconcile() {
   if (hasOpenDrawer && !sentinel) {
     const existingToken = getMarker(window.history.state);
     const token =
-      typeof existingToken === "string" ? existingToken : crypto.randomUUID();
+      typeof existingToken === "string" ? existingToken : createToken();
     sentinel = { token, url: window.location.href };
     if (typeof existingToken !== "string") {
       window.history.pushState(

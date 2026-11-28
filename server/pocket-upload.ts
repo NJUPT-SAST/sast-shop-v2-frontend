@@ -118,6 +118,10 @@ export async function proxyPocketUpload(
       process.env.NODE_ENV !== "production"
     )
       upstreamHeaders.set("x-dev-user-id", options.devUserId);
+    const upstreamSignal = AbortSignal.any([
+      request.signal,
+      AbortSignal.timeout(30_000),
+    ]);
     let response: Response;
     try {
       response = await fetch(
@@ -128,13 +132,14 @@ export async function proxyPocketUpload(
           headers: upstreamHeaders,
           cache: "no-store",
           redirect: "manual",
-          signal: AbortSignal.timeout(30_000),
+          signal: upstreamSignal,
         },
       );
     } catch {
       return fail("照片上传服务暂不可用，请重试", 502);
     }
     if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
       const messages: Record<number, string> = {
         400: "照片或授权信息不正确，请刷新后重试",
         401: "请重新登录",

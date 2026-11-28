@@ -139,6 +139,7 @@ export function AuthBootstrap({
         if (!clearSession) {
           try {
             if (await verifyCurrentSession()) {
+              window.dispatchEvent(new Event("sast-shop:session-resumed"));
               setState("authenticated");
               return true;
             }
@@ -178,6 +179,16 @@ export function AuthBootstrap({
           throw new Error(`登录请求过于频繁，请 ${seconds} 秒后重试`);
         }
         if (!response.ok) throw new Error("登录会话建立失败，请重新授权");
+        try {
+          const payload = (await response.json()) as {
+            user?: { id?: string } | null;
+          };
+          if (payload?.user?.id) {
+            sessionUserIdRef.current = payload.user.id;
+          }
+        } catch {
+          // Response body is optional; session probe will populate user ID.
+        }
         window.dispatchEvent(new Event("sast-shop:session-changed"));
 
         setState("authenticated");
@@ -273,11 +284,11 @@ export function AuthBootstrap({
     if (!enabled) return;
 
     const handleSessionExpired = async () => {
-      if (
-        recoveringRef.current ||
-        Date.now() - recoveredAtRef.current < staleRequestWindowMs
-      )
+      if (recoveringRef.current) return;
+      if (Date.now() - recoveredAtRef.current < staleRequestWindowMs) {
+        window.dispatchEvent(new Event("sast-shop:session-resumed"));
         return;
+      }
       recoveringRef.current = true;
       try {
         if (await authenticate(true)) recoveredAtRef.current = Date.now();

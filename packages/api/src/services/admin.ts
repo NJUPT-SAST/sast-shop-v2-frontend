@@ -235,6 +235,10 @@ async function request<T>(call: () => Promise<T>, write = false): Promise<T> {
         ].includes(error.code),
       error.code,
     );
+  } finally {
+    if (write && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("sast-shop:data-changed"));
+    }
   }
 }
 function resourceName(kind: ResourceKind): AdminResource {
@@ -315,17 +319,21 @@ function required<T>(value: T | undefined, label: string): T {
     throw new ValidationError(`后台未返回${label}，请刷新核实`);
   return value;
 }
+const MAX_SIGNED_INT64 = 9223372036854775807n;
+
 function date(value: string | undefined) {
-  return value
-    ? parseProtoTimestamp(new Date(value).toISOString(), "筛选时间不正确")
-    : undefined;
+  if (!value) return undefined;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime()))
+    throw new ValidationError("筛选时间不正确");
+  return parseProtoTimestamp(parsed.toISOString(), "筛选时间不正确");
 }
 function mutation(input: AdminMutation) {
   if (!input.reason.trim() || input.reason.length > 1000)
     throw new ValidationError("请填写 1 至 1000 字的处理原因");
   if (!input.evidence.trim() || input.evidence.length > 4000)
     throw new ValidationError("请填写 1 至 4000 字的处理依据");
-  if (!/^\d+$/.test(input.round))
+  if (!/^\d+$/.test(input.round) || BigInt(input.round) > MAX_SIGNED_INT64)
     throw new ValidationError("处理轮次不正确，请刷新详情");
   if (input.action !== "create" && !input.updatedAt)
     throw new ValidationError("缺少记录版本，请刷新详情");

@@ -79,6 +79,7 @@ export {
 export { getProfileOverview, type ProfileOverview } from "./services/profile";
 export {
   createStore,
+  getStore,
   listStores,
   updateStore,
   type CreateStoreInput,
@@ -122,6 +123,7 @@ export {
 export {
   cancelErrandDemand,
   createErrandDemand,
+  getErrandDemandDetail,
   getErrandDemandDetails,
   listErrandDemandStores,
   listErrandDemandStoresPage,
@@ -130,6 +132,7 @@ export {
   type CreateErrandDemandResult,
   type ErrandDemandDetailGroup,
   type ErrandDemandRequester,
+  type ErrandDemandStoreDetail,
   type ErrandDemandStoreSummary,
   type UpdateErrandDemandInput,
 } from "./services/errand-demands";

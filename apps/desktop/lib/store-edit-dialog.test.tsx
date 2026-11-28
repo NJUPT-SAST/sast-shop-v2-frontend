@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ValidationError } from "@sast-shop/api";
 import { StoreEditDialog } from "../components/store-edit-dialog";
 
-const { listStores, updateStore, uploadProductImage, onSaved, onOpenChange } =
+const { getStore, updateStore, uploadProductImage, onSaved, onOpenChange } =
   vi.hoisted(() => ({
-    listStores: vi.fn(),
+    getStore: vi.fn(),
     updateStore: vi.fn(),
     uploadProductImage: vi.fn(),
     onSaved: vi.fn(),
@@ -16,7 +16,7 @@ const { listStores, updateStore, uploadProductImage, onSaved, onOpenChange } =
   }));
 vi.mock("@sast-shop/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sast-shop/api")>()),
-  listStores,
+  getStore,
   updateStore,
 }));
 vi.mock("./product-image-upload", () => ({ uploadProductImage }));
@@ -86,7 +86,7 @@ beforeEach(() => {
   vi.stubGlobal("React", React);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
-  listStores.mockReset().mockResolvedValue([store]);
+  getStore.mockReset().mockResolvedValue(store);
   updateStore.mockReset().mockResolvedValue({ ...store, name: "改名店铺" });
   uploadProductImage
     .mockReset()
@@ -103,8 +103,8 @@ afterEach(async () => {
 
 describe("store editor", () => {
   it("shows the form skeleton while loading and replaces it with fresh fields", async () => {
-    const response = deferred<(typeof store)[]>();
-    listStores.mockReturnValue(response.promise);
+    const response = deferred<typeof store>();
+    getStore.mockReturnValue(response.promise);
     await render();
     const loading = document.body.querySelector(
       '[role="status"][aria-label="正在加载店铺资料"]',
@@ -114,7 +114,7 @@ describe("store editor", () => {
     expect(document.body.querySelector("form")).toBeNull();
     expect(button("保存修改").disabled).toBe(true);
     expect(button("取消").disabled).toBe(true);
-    await act(async () => response.resolve([store]));
+    await act(async () => response.resolve(store));
     expect(
       document.body.querySelector(
         '[role="status"][aria-label="正在加载店铺资料"]',
@@ -134,7 +134,7 @@ describe("store editor", () => {
 
   it("loads fresh data every time the editor opens and sends only changed fields", async () => {
     await render();
-    expect(listStores).toHaveBeenCalledExactlyOnceWith(options);
+    expect(getStore).toHaveBeenCalledExactlyOnceWith("3", options);
     expect(
       document.body.querySelector<HTMLInputElement>("#desktop-edit-store-name")!
         .value,
@@ -149,18 +149,18 @@ describe("store editor", () => {
     expect(onSaved).toHaveBeenCalledWith({ ...store, name: "改名店铺" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
     await render(false);
-    listStores.mockResolvedValue([{ ...store, address: "三牌楼校区" }]);
+    getStore.mockResolvedValue({ ...store, address: "三牌楼校区" });
     await render();
     expect(
       document.body.querySelector<HTMLTextAreaElement>(
         "#desktop-edit-store-address",
       )!.value,
     ).toBe("三牌楼校区");
-    expect(listStores).toHaveBeenCalledTimes(2);
+    expect(getStore).toHaveBeenCalledTimes(2);
   });
 
   it("allows retrying an initial read failure before editing", async () => {
-    listStores.mockRejectedValueOnce(new Error("offline"));
+    getStore.mockRejectedValueOnce(new Error("offline"));
     await render();
     expect(document.body.querySelector("form")).toBeNull();
     expect(updateStore).not.toHaveBeenCalled();
@@ -221,7 +221,7 @@ describe("store editor", () => {
     await change("desktop-edit-store-name", "改名店铺");
     await submit();
     expect(document.body.textContent).toContain("店铺名称过长");
-    expect(listStores).toHaveBeenCalledOnce();
+    expect(getStore).toHaveBeenCalledOnce();
     expect(onSaved).not.toHaveBeenCalled();
     expect(
       document.body.querySelector<HTMLInputElement>("#desktop-edit-store-name")!
@@ -234,16 +234,14 @@ describe("store editor", () => {
 
   it("reconciles a lost write response without rewriting", async () => {
     updateStore.mockRejectedValue(new Error("response lost"));
-    listStores
-      .mockResolvedValueOnce([store])
-      .mockResolvedValue([
-        { ...store, name: "改名店铺", themeColor: "#abcdef" },
-      ]);
+    getStore
+      .mockResolvedValueOnce(store)
+      .mockResolvedValue({ ...store, name: "改名店铺", themeColor: "#abcdef" });
     await render();
     await change("desktop-edit-store-name", "改名店铺");
     await submit();
     expect(updateStore).toHaveBeenCalledOnce();
-    expect(listStores).toHaveBeenCalledTimes(2);
+    expect(getStore).toHaveBeenCalledTimes(2);
     expect(onSaved).toHaveBeenCalledWith({
       ...store,
       name: "改名店铺",
@@ -253,8 +251,8 @@ describe("store editor", () => {
 
   it("locks an unknown result until reading succeeds and preserves the pending patch", async () => {
     updateStore.mockRejectedValue(new Error("response lost"));
-    listStores
-      .mockResolvedValueOnce([store])
+    getStore
+      .mockResolvedValueOnce(store)
       .mockRejectedValueOnce(new Error("offline"));
     await render();
     await change("desktop-edit-store-name", "改名店铺");
@@ -267,7 +265,7 @@ describe("store editor", () => {
     expect(onSaved).not.toHaveBeenCalled();
     await submit();
     expect(updateStore).toHaveBeenCalledOnce();
-    listStores.mockResolvedValue([{ ...store, name: "改名店铺" }]);
+    getStore.mockResolvedValue({ ...store, name: "改名店铺" });
     await act(async () => button("重新核实").click());
     expect(onSaved).toHaveBeenCalledOnce();
     expect(updateStore).toHaveBeenCalledOnce();
@@ -275,9 +273,9 @@ describe("store editor", () => {
 
   it("preserves edits after a nonmatching read and retries only dirty fields against fresh data", async () => {
     updateStore.mockRejectedValueOnce(new Error("write failed"));
-    listStores
-      .mockResolvedValueOnce([store])
-      .mockResolvedValue([{ ...store, address: "新地址" }]);
+    getStore
+      .mockResolvedValueOnce(store)
+      .mockResolvedValue({ ...store, address: "新地址" });
     await render();
     await change("desktop-edit-store-name", "改名店铺");
     await change("desktop-edit-store-address", "新地址");
@@ -316,13 +314,11 @@ describe("store editor", () => {
 
   it("refreshes untouched fields after reconciliation to avoid overwriting concurrent edits", async () => {
     updateStore.mockRejectedValueOnce(new Error("write failed"));
-    listStores.mockResolvedValueOnce([store]).mockResolvedValue([
-      {
-        ...store,
-        address: "另一位用户的新地址",
-        logoUrl: "https://example.com/concurrent.png",
-      },
-    ]);
+    getStore.mockResolvedValueOnce(store).mockResolvedValue({
+      ...store,
+      address: "另一位用户的新地址",
+      logoUrl: "https://example.com/concurrent.png",
+    });
     await render();
     await change("desktop-edit-store-name", "改名店铺");
     await submit();
@@ -416,8 +412,8 @@ describe("store editor", () => {
 
   it("prevents Escape dismissal while an unknown write awaits read verification", async () => {
     updateStore.mockRejectedValue(new Error("response lost"));
-    listStores
-      .mockResolvedValueOnce([store])
+    getStore
+      .mockResolvedValueOnce(store)
       .mockRejectedValueOnce(new Error("offline"));
     await render();
     await change("desktop-edit-store-name", "改名店铺");

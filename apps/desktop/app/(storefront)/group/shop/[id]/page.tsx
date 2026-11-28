@@ -1,8 +1,9 @@
 import {
   getBuyerErrandOrderDetail,
+  getStore,
   listProductCategories,
   listProductTemplatesPage,
-  listStores,
+  ResourceNotFoundError,
   type BuyerErrandOrderProductItem,
   type PageResult,
   type ProductTemplate,
@@ -46,11 +47,31 @@ export default async function GroupShopPage({
   let editInitialItems: EditItem[] | null = null;
   let editDeadline: string | null = null;
 
+  let shouldRedirectNonOpenDemand = false;
+
   try {
-    const stores = await listStores(options);
-    store = stores.find((item) => item.id === id) ?? null;
-    if (store) {
-      const categoryList = await listProductCategories(id, options);
+    const [loadedStore, categoryList, demandDetail] = await Promise.all([
+      getStore(id, options).catch((err) => {
+        if (err instanceof ResourceNotFoundError) return null;
+        throw err;
+      }),
+      listProductCategories(id, options),
+      editDemandId != null
+        ? getBuyerErrandOrderDetail(editDemandId, options).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    store = loadedStore;
+    if (demandDetail) {
+      if (demandDetail.status !== "open") {
+        shouldRedirectNonOpenDemand = true;
+      } else {
+        editUpdatedAt = demandDetail.updatedAt;
+        editLifecycleRound = demandDetail.lifecycleRound;
+        editInitialItems = demandDetail.productItems.map(mapEditItem);
+        editDeadline = demandDetail.deadline;
+      }
+    }
+    if (store && !shouldRedirectNonOpenDemand) {
       categories = categoryList.categories;
       hasUncategorizedProducts = categoryList.hasUncategorizedProducts;
       initialCategoryId = getDefaultProductCategoryId(categories);
@@ -70,19 +91,8 @@ export default async function GroupShopPage({
     error = "店铺商品暂不可用，请稍后再试。";
   }
 
-  if (editDemandId != null) {
-    try {
-      const detail = await getBuyerErrandOrderDetail(editDemandId, options);
-      if (detail.status !== "open") {
-        redirect("/orders?type=errand&view=participant");
-      }
-      editUpdatedAt = detail.updatedAt;
-      editLifecycleRound = detail.lifecycleRound;
-      editInitialItems = detail.productItems.map(mapEditItem);
-      editDeadline = detail.deadline;
-    } catch {
-      // 详情不可用时仍可进入，提交时后端会做 open 状态与并发校验。
-    }
+  if (shouldRedirectNonOpenDemand) {
+    redirect("/orders?type=errand&view=participant");
   }
 
   if (!store && !error) notFound();

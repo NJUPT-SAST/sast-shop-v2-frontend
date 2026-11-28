@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FeatureUnavailableError, ValidationError } from "../errors";
-import { createStore, listStores, updateStore } from "./catalog";
+import { createStore, getStore, listStores, updateStore } from "./catalog";
 import { listProductTemplates } from "./product-templates";
 
 const mockOptions = {
@@ -313,6 +313,38 @@ describe("catalog service", () => {
       title: "矿泉水",
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("loads a single store via CatalogService.GetStore and validates IDs", async () => {
+    const fetchMock = vi.fn(async (input: string | Request) => {
+      const url = typeof input === "string" ? input : input.url;
+      expect(new URL(url).pathname).toBe(
+        "/sast.sastshopv2.catalog.v1.CatalogService/GetStore",
+      );
+      return stubJsonResponse({
+        store: {
+          id: "3001",
+          name: "SAST 小卖部",
+          address: "仙林校区活动室",
+          logoUrl: "https://example.test/store/sast.png",
+          themeColor: "#0071e3",
+        },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getStore("0", mockOptions)).rejects.toThrow("店铺 ID 不正确");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const store = await getStore("3001", mockOptions);
+    expect(store).toEqual({
+      id: "3001",
+      name: "SAST 小卖部",
+      address: "仙林校区活动室",
+      logoUrl: "https://example.test/store/sast.png",
+      themeColor: "#0071e3",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

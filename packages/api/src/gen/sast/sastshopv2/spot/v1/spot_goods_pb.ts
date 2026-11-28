@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sast/sastshopv2/spot/v1/spot_goods.proto.
  */
 export const file_sast_sastshopv2_spot_v1_spot_goods: GenFile = /*@__PURE__*/
-  fileDesc("CihzYXN0L3Nhc3RzaG9wdjIvc3BvdC92MS9zcG90X2dvb2RzLnByb3RvEhdzYXN0LnNhc3RzaG9wdjIuc3BvdC52MSLsAQoOU3BvdEdvb2RzQnJpZWYSCgoCaWQYASABKAMSRQoQcHJvZHVjdF90ZW1wbGF0ZRgCIAEoCzIrLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlByb2R1Y3RUZW1wbGF0ZRIYChBzYWxlX3ByaWNlX2NlbnRzGAMgASgFEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXN0b2NrGAYgASgFIqACCg9TcG90R29vZHNEZXRhaWwSCgoCaWQYASABKAMSRQoQcHJvZHVjdF90ZW1wbGF0ZRgCIAEoCzIrLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlByb2R1Y3RUZW1wbGF0ZRIYChBzYWxlX3ByaWNlX2NlbnRzGAMgASgFEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXN0b2NrGAYgASgFEjEKBnNlbGxlchgHIAEoCzIhLnNhc3Quc2FzdHNob3B2Mi51c2VyLnYxLlVzZXJJbmZvYgZwcm90bzM", [file_google_protobuf_timestamp, file_sast_sastshopv2_catalog_v1_product_template, file_sast_sastshopv2_user_v1_user_info]);
+  fileDesc("CihzYXN0L3Nhc3RzaG9wdjIvc3BvdC92MS9zcG90X2dvb2RzLnByb3RvEhdzYXN0LnNhc3RzaG9wdjIuc3BvdC52MSKAAgoOU3BvdEdvb2RzQnJpZWYSCgoCaWQYASABKAMSRQoQcHJvZHVjdF90ZW1wbGF0ZRgCIAEoCzIrLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlByb2R1Y3RUZW1wbGF0ZRIYChBzYWxlX3ByaWNlX2NlbnRzGAMgASgFEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXN0b2NrGAYgASgFEhIKCnN0b3JlX25hbWUYByABKAkitAIKD1Nwb3RHb29kc0RldGFpbBIKCgJpZBgBIAEoAxJFChBwcm9kdWN0X3RlbXBsYXRlGAIgASgLMisuc2FzdC5zYXN0c2hvcHYyLmNhdGFsb2cudjEuUHJvZHVjdFRlbXBsYXRlEhgKEHNhbGVfcHJpY2VfY2VudHMYAyABKAUSLgoKY3JlYXRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFc3RvY2sYBiABKAUSMQoGc2VsbGVyGAcgASgLMiEuc2FzdC5zYXN0c2hvcHYyLnVzZXIudjEuVXNlckluZm8SEgoKc3RvcmVfbmFtZRgIIAEoCWIGcHJvdG8z", [file_google_protobuf_timestamp, file_sast_sastshopv2_catalog_v1_product_template, file_sast_sastshopv2_user_v1_user_info]);
 
 /**
  * 现货商品列表项，商品描述实时读取 catalog 商品模板
@@ -65,6 +65,13 @@ export type SpotGoodsBrief = Message<"sast.sastshopv2.spot.v1.SpotGoodsBrief"> &
    * @generated from field: int32 stock = 6;
    */
   stock: number;
+
+  /**
+   * 所属店铺名称
+   *
+   * @generated from field: string store_name = 7;
+   */
+  storeName: string;
 };
 
 /**
@@ -118,6 +125,13 @@ export type SpotGoodsDetail = Message<"sast.sastshopv2.spot.v1.SpotGoodsDetail">
    * @generated from field: sast.sastshopv2.user.v1.UserInfo seller = 7;
    */
   seller?: UserInfo | undefined;
+
+  /**
+   * 所属店铺名称
+   *
+   * @generated from field: string store_name = 8;
+   */
+  storeName: string;
 };
 
 /**

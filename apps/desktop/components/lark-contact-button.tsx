@@ -3,12 +3,12 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { RiMessage3Line } from "@remixicon/react";
 import {
-  configureLarkPageJsapi,
   enterLarkChat,
   getBuyerErrandOrderCaptainContact,
   getSpotOrderSellerContact,
   isLarkClientEnvironment,
   subscribeLarkEnvironment,
+  withLarkPageJsapi,
   type DataSource,
   type JSAPIAuthConfig,
 } from "@sast-shop/api";
@@ -58,8 +58,10 @@ export function LarkContactButton({
         dataSource,
         connectBaseUrl,
       });
-      await configureLarkPageJsapi(
-        window.h5sdk,
+      const sdk = window.h5sdk;
+      const client = window.tt;
+      await withLarkPageJsapi(
+        sdk,
         async (signingUrl) => {
           const response = await fetch(
             `/api/auth/jsapi-config?url=${encodeURIComponent(signingUrl)}`,
@@ -75,9 +77,9 @@ export function LarkContactButton({
           }
           return body;
         },
+        () => enterLarkChat(client, contactOpenId),
         ["tt.enterChat"],
       );
-      await enterLarkChat(window.tt, contactOpenId);
     } catch (reason) {
       toast.error(
         reason instanceof Error

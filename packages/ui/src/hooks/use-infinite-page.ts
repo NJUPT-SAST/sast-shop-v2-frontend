@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type Dispatch,
@@ -35,12 +36,25 @@ export function useInfinitePage<T>({
   totalCount: number;
   loadMore: () => Promise<void>;
 } {
-  const [state, setState] = useState(() => createState(initialPage, identity));
+  const [state, setState] = useState(() =>
+    createState(initialPage, identity, getKey),
+  );
+  const stateRef = useRef(state);
   const loadingSourceRef = useRef<object | null>(null);
 
-  if (state.initialPage !== initialPage || state.identity !== identity) {
-    setState(createState(initialPage, identity));
+  if (state.identity !== identity) {
+    setState(createState(initialPage, identity, getKey));
+  } else if (state.initialPage !== initialPage) {
+    setState(
+      state.currentPage > 1 && initialPage.hasMore
+        ? mergeRefreshedFirstPage(state, initialPage, getKey)
+        : createState(initialPage, identity, getKey),
+    );
   }
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   const setItems: Dispatch<SetStateAction<T[]>> = useCallback((action) => {
     setState((current) => ({
@@ -53,9 +67,11 @@ export function useInfinitePage<T>({
   }, []);
 
   const loadMore = useCallback(async () => {
-    if (loadingSourceRef.current === state.source || !state.hasMore) return;
+    const snapshot = stateRef.current;
+    if (loadingSourceRef.current === snapshot.source || !snapshot.hasMore)
+      return;
 
-    const source = state.source;
+    const source = snapshot.source;
     loadingSourceRef.current = source;
     setState((current) =>
       current.source === source
@@ -64,7 +80,7 @@ export function useInfinitePage<T>({
     );
 
     try {
-      const nextPage = await loadPage(state.currentPage + 1);
+      const nextPage = await loadPage(snapshot.currentPage + 1);
       setState((current) =>
         current.source === source
           ? {
@@ -90,7 +106,7 @@ export function useInfinitePage<T>({
           : current,
       );
     }
-  }, [getKey, loadPage, state]);
+  }, [getKey, loadPage]);
 
   return {
     items: state.items,
@@ -107,6 +123,7 @@ interface InfinitePageState<T> {
   source: object;
   initialPage: InfinitePage<T>;
   identity: string;
+  pageOneKeys: Set<string>;
   items: T[];
   currentPage: number;
   totalCount: number;
@@ -118,17 +135,43 @@ interface InfinitePageState<T> {
 function createState<T>(
   initialPage: InfinitePage<T>,
   identity: string,
+  getKey: (item: T) => string,
 ): InfinitePageState<T> {
   return {
     source: {},
     initialPage,
     identity,
+    pageOneKeys: new Set(initialPage.items.map(getKey)),
     items: initialPage.items,
     currentPage: initialPage.currentPage,
     totalCount: initialPage.totalCount,
     hasMore: initialPage.hasMore,
     loadingMore: false,
     loadMoreError: false,
+  };
+}
+
+function mergeRefreshedFirstPage<T>(
+  current: InfinitePageState<T>,
+  initialPage: InfinitePage<T>,
+  getKey: (item: T) => string,
+): InfinitePageState<T> {
+  const nextPageOneKeys = new Set(initialPage.items.map(getKey));
+  const preservedTail = current.items.filter((item) => {
+    const key = getKey(item);
+    return !current.pageOneKeys.has(key) && !nextPageOneKeys.has(key);
+  });
+  const items = [...initialPage.items, ...preservedTail];
+  const hasMore =
+    initialPage.hasMore &&
+    (current.hasMore || items.length < initialPage.totalCount);
+  return {
+    ...current,
+    initialPage,
+    pageOneKeys: nextPageOneKeys,
+    items,
+    totalCount: initialPage.totalCount,
+    hasMore,
   };
 }
 

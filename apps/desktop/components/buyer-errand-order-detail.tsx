@@ -946,14 +946,17 @@ function getBillStatusLabel(status: PaymentBill["status"]): string {
   return "状态异常";
 }
 
+const buyerErrandTimelineFormatter = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 function formatTimelineDateTime(value: string): string {
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(value));
+  return buyerErrandTimelineFormatter.format(new Date(value));
 }
 
 export function BuyerErrandOrderDetailView(

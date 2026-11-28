@@ -110,23 +110,24 @@ const statusLabels: Record<string, string> = {
 export function adminStatus(value: string) {
   return statusLabels[value] ?? value;
 }
+const adminDateFormatter = new Intl.DateTimeFormat("zh-CN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Shanghai",
+});
+const adminMoneyFormatter = new Intl.NumberFormat("zh-CN", {
+  style: "currency",
+  currency: "CNY",
+});
+
 export function adminDate(value: string | null) {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat("zh-CN", {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: "Asia/Shanghai",
-      }).format(date);
+  return Number.isNaN(date.getTime()) ? value : adminDateFormatter.format(date);
 }
 export function adminMoney(value: string | number | null) {
   if (value === null) return "—";
-  return new Intl.NumberFormat("zh-CN", {
-    style: "currency",
-    currency: "CNY",
-  }).format(Number(value) / 100);
+  return adminMoneyFormatter.format(Number(value) / 100);
 }
 
 export interface AdminFormField {

@@ -22,6 +22,12 @@ stubs:
   - id: errand-demand-get-detail
     target: sast.sastshopv2.errand.v1.ErrandDemandService/GetDemandDetail
     content:
+      store:
+        id: "3001"
+        name: SAST 小卖部
+        address: 仙林校区活动室
+        logoUrl: https://avatars.githubusercontent.com/u/37794833?s=200&v=4
+        themeColor: "#0071e3"
       details:
         - errandDemandId: "9001"
           productTemplate:

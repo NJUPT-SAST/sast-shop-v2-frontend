@@ -505,6 +505,14 @@ function nameInitial(name: string): string {
   return normalizedName.slice(0, 1).toUpperCase();
 }
 
+const demandDeadlineFormatter = new Intl.DateTimeFormat("zh-CN", {
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Shanghai",
+});
+
 function formatDeadline(deadline: string | null): string {
   if (!deadline) {
     return "未设置";
@@ -516,13 +524,7 @@ function formatDeadline(deadline: string | null): string {
     return "未设置";
   }
 
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Shanghai",
-  }).format(date);
+  return demandDeadlineFormatter.format(date);
 }
 
 export function ErrandDemandDetail(

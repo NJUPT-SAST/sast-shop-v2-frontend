@@ -5,8 +5,11 @@ import {
   getResourceSnapshot,
   getServerResourceSnapshot,
   loadResource,
+  peekResourceSnapshot,
   subscribeResource,
 } from "../lib/resource-cache";
+
+const noopSubscribe = () => () => {};
 
 export function useCachedResource<T>({
   cacheKey,
@@ -14,12 +17,14 @@ export function useCachedResource<T>({
   staleTime,
   refreshKey,
   invalidateOnWrite = true,
+  enabled = true,
 }: {
   cacheKey: string;
   load: () => Promise<T>;
   staleTime: number;
   refreshKey?: string | object;
   invalidateOnWrite?: boolean;
+  enabled?: boolean;
 }) {
   const loader = useRef(load);
   const previous = useRef({ cacheKey, refreshKey });
@@ -28,25 +33,38 @@ export function useCachedResource<T>({
   });
   const snapshot = useSyncExternalStore(
     useCallback(
-      (listener) => subscribeResource(cacheKey, listener),
-      [cacheKey],
+      (listener) =>
+        enabled ? subscribeResource(cacheKey, listener) : noopSubscribe(),
+      [cacheKey, enabled],
     ),
-    useCallback(() => getResourceSnapshot<T>(cacheKey), [cacheKey]),
+    useCallback(
+      () =>
+        enabled
+          ? getResourceSnapshot<T>(cacheKey)
+          : peekResourceSnapshot<T>(cacheKey),
+      [cacheKey, enabled],
+    ),
     getServerResourceSnapshot<T>,
   );
   const refresh = useCallback(
     () =>
-      loadResource(
-        cacheKey,
-        () => loader.current(),
-        staleTime,
-        true,
-        invalidateOnWrite,
-      ),
-    [cacheKey, staleTime, invalidateOnWrite],
+      enabled
+        ? loadResource(
+            cacheKey,
+            () => loader.current(),
+            staleTime,
+            true,
+            invalidateOnWrite,
+          )
+        : Promise.resolve(),
+    [cacheKey, staleTime, invalidateOnWrite, enabled],
   );
 
   useEffect(() => {
+    if (!enabled) {
+      previous.current = { cacheKey, refreshKey };
+      return;
+    }
     const force =
       previous.current.cacheKey === cacheKey &&
       previous.current.refreshKey !== refreshKey;
@@ -58,9 +76,17 @@ export function useCachedResource<T>({
       force,
       invalidateOnWrite,
     );
-  }, [cacheKey, staleTime, refreshKey, snapshot.revision, invalidateOnWrite]);
+  }, [
+    cacheKey,
+    staleTime,
+    refreshKey,
+    snapshot.revision,
+    invalidateOnWrite,
+    enabled,
+  ]);
 
   useEffect(() => {
+    if (!enabled) return;
     const revalidate = () => {
       if (document.visibilityState === "visible") {
         void loadResource(
@@ -78,7 +104,11 @@ export function useCachedResource<T>({
       window.removeEventListener("focus", revalidate);
       document.removeEventListener("visibilitychange", revalidate);
     };
-  }, [cacheKey, staleTime, invalidateOnWrite]);
+  }, [cacheKey, staleTime, invalidateOnWrite, enabled]);
 
-  return { ...snapshot, refresh };
+  return {
+    ...snapshot,
+    loading: enabled ? snapshot.loading : false,
+    refresh,
+  };
 }

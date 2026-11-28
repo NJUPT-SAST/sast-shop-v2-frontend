@@ -28,20 +28,18 @@ export function CachedProductTemplates({
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
-  refreshKey: string;
+  refreshKey?: string;
   requestedStoreId?: string;
   requestedTemplateId?: string;
   prefillBarcode: string;
   startCreating: boolean;
 }) {
   const [rememberedStoreId] = useState(readTemplateStoreId);
+  const cacheScope = JSON.stringify([dataSource, connectBaseUrl]);
   const { data, error, refresh } = useCachedResource({
-    cacheKey: JSON.stringify([
-      "mobile:templates:stores",
-      dataSource,
-      connectBaseUrl,
-    ]),
+    cacheKey: `group:stores:${cacheScope}`,
     staleTime: 300_000,
+    refreshKey,
     load: () => listStores({ dataSource, connectBaseUrl }),
   });
   if (!data && error) {
@@ -115,7 +113,7 @@ function CachedTemplateList({
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
-  refreshKey: string;
+  refreshKey?: string;
   stores: Store[];
   storesLoading: boolean;
   selectedStoreId: string | null;

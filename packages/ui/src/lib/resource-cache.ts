@@ -27,12 +27,17 @@ const emptySnapshot: ResourceSnapshot<never> = {
 let listening = false;
 let sessionPaused = false;
 
-function entryFor(key: string): ResourceEntry {
+const MAX_CACHE_ENTRIES = 100;
+const MAX_IDLE_AGE_MS = 30 * 60_000;
+const SESSION_EXPIRED_ERROR_MESSAGE = "登录会话已失效，请重新登录";
+
+function ensureListeners() {
   if (!listening && typeof window !== "undefined") {
     listening = true;
     window.addEventListener("sast-shop:data-changed", () =>
       invalidateResources(),
     );
+    window.addEventListener("sast-shop:manual-refresh", refreshActiveResources);
     const pauseSession = () => {
       sessionPaused = true;
       invalidateResources(true);
@@ -40,35 +45,59 @@ function entryFor(key: string): ResourceEntry {
     window.addEventListener("sast-shop:session-expired", pauseSession);
     window.addEventListener("sast-shop:session-changing", pauseSession);
     window.addEventListener("sast-shop:session-changed", clearResourceCache);
+    window.addEventListener("sast-shop:session-resumed", resumeResourceCache);
   }
+}
+
+function evictIdleEntries(now: number) {
+  for (const [oldKey, oldEntry] of entries) {
+    if (
+      oldEntry.listeners.size === 0 &&
+      !oldEntry.pending &&
+      !oldEntry.sessionLifetime &&
+      (entries.size >= MAX_CACHE_ENTRIES ||
+        now - oldEntry.lastUsed > MAX_IDLE_AGE_MS)
+    ) {
+      entries.delete(oldKey);
+    }
+  }
+}
+
+function touchEntry(key: string, entry: ResourceEntry) {
+  entry.lastUsed = Date.now();
+  // Re-insert so Map iteration order tracks LRU recency.
+  entries.delete(key);
+  entries.set(key, entry);
+}
+
+function entryFor(key: string, touch = false): ResourceEntry {
+  ensureListeners();
+  const now = Date.now();
   let entry = entries.get(key);
   if (!entry) {
-    for (const [oldKey, oldEntry] of entries) {
-      if (
-        oldEntry.listeners.size === 0 &&
-        !oldEntry.pending &&
-        !oldEntry.sessionLifetime &&
-        (entries.size >= 100 || Date.now() - oldEntry.lastUsed > 30 * 60_000)
-      )
-        entries.delete(oldKey);
-    }
+    evictIdleEntries(now);
     entry = {
       snapshot: emptySnapshot,
       listeners: new Set(),
       generation: 0,
-      lastUsed: Date.now(),
+      lastUsed: now,
       invalidateOnWrite: true,
       sessionLifetime: false,
     };
     entries.set(key, entry);
+  } else if (touch) {
+    touchEntry(key, entry);
   }
-  entry.lastUsed = Date.now();
   return entry;
 }
 
 function publish(entry: ResourceEntry, snapshot: ResourceSnapshot<unknown>) {
   entry.snapshot = snapshot;
   entry.listeners.forEach((listener) => listener());
+}
+
+export function peekResourceSnapshot<T>(key: string): ResourceSnapshot<T> {
+  return (entries.get(key)?.snapshot ?? emptySnapshot) as ResourceSnapshot<T>;
 }
 
 export function getResourceSnapshot<T>(key: string): ResourceSnapshot<T> {
@@ -80,7 +109,7 @@ export function getServerResourceSnapshot<T>(): ResourceSnapshot<T> {
 }
 
 export function subscribeResource(key: string, listener: () => void) {
-  const entry = entryFor(key);
+  const entry = entryFor(key, true);
   entry.listeners.add(listener);
   return () => {
     entry.listeners.delete(listener);
@@ -94,17 +123,21 @@ export function loadResource<T>(
   force = false,
   invalidateOnWrite = true,
 ): Promise<void> {
-  const entry = entryFor(key);
+  const entry = entryFor(key, true);
   entry.invalidateOnWrite = invalidateOnWrite;
   entry.sessionLifetime = staleTime === Infinity && !invalidateOnWrite;
   if (sessionPaused) return Promise.resolve();
-  if (entry.pending) return entry.pending;
+  if (entry.pending && !force) return entry.pending;
   if (
     !force &&
     entry.snapshot.updatedAt > 0 &&
     Date.now() - entry.snapshot.updatedAt < staleTime
   ) {
     return Promise.resolve();
+  }
+  if (entry.pending && force) {
+    entry.generation += 1;
+    entry.pending = undefined;
   }
   const generation = entry.generation;
   publish(entry, { ...entry.snapshot, loading: true, error: null });
@@ -141,8 +174,41 @@ function invalidateResources(clear = false) {
     publish(entry, {
       ...(clear ? emptySnapshot : entry.snapshot),
       ...(sessionPaused
-        ? { error: new Error("登录会话已失效，请重新登录"), loading: false }
+        ? { error: new Error(SESSION_EXPIRED_ERROR_MESSAGE), loading: false }
         : {}),
+      updatedAt: 0,
+      revision: entry.snapshot.revision + 1,
+    });
+  }
+}
+
+export function resumeResourceCache() {
+  if (!sessionPaused) return;
+  sessionPaused = false;
+  for (const entry of entries.values()) {
+    const isSessionError =
+      entry.snapshot.error instanceof Error &&
+      entry.snapshot.error.message === SESSION_EXPIRED_ERROR_MESSAGE;
+    if (isSessionError || entry.snapshot.updatedAt === 0) {
+      publish(entry, {
+        ...entry.snapshot,
+        error: isSessionError ? null : entry.snapshot.error,
+        loading: entry.snapshot.data === undefined,
+        updatedAt: 0,
+        revision: entry.snapshot.revision + 1,
+      });
+    }
+  }
+}
+
+export function refreshActiveResources() {
+  if (sessionPaused) return;
+  for (const entry of entries.values()) {
+    if (entry.listeners.size === 0) continue;
+    entry.generation += 1;
+    entry.pending = undefined;
+    publish(entry, {
+      ...entry.snapshot,
       updatedAt: 0,
       revision: entry.snapshot.revision + 1,
     });

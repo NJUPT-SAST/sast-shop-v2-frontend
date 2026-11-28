@@ -218,4 +218,15 @@ describe("errand task card", () => {
     expect(container.querySelector('[aria-label="1 人拼单"]')).not.toBeNull();
     expect(getErrandTaskParticipants).toHaveBeenCalledTimes(2);
   });
+
+  it("renders inline participant summaries from GetErrandTaskList without extra RPCs", async () => {
+    await render({
+      ...task,
+      participantCount: 4,
+      participantAvatars: ["https://example.test/a.png"],
+    });
+    expect(getErrandTaskParticipants).not.toHaveBeenCalled();
+    expect(container.querySelector('[aria-label="4 人拼单"]')).not.toBeNull();
+    expect(container.textContent).toContain("+1");
+  });
 });

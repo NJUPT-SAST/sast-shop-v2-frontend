@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sast/sastshopv2/catalog/v1/store_service.proto.
  */
 export const file_sast_sastshopv2_catalog_v1_store_service: GenFile = /*@__PURE__*/
-  fileDesc("Ci5zYXN0L3Nhc3RzaG9wdjIvY2F0YWxvZy92MS9zdG9yZV9zZXJ2aWNlLnByb3RvEhpzYXN0LnNhc3RzaG9wdjIuY2F0YWxvZy52MSIVChNHZXRTdG9yZUxpc3RSZXF1ZXN0IkkKFEdldFN0b3JlTGlzdFJlc3BvbnNlEjEKBnN0b3JlcxgBIAMoCzIhLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlN0b3JlIloKEkNyZWF0ZVN0b3JlUmVxdWVzdBIMCgRuYW1lGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIbG9nb191cmwYAyABKAkSEwoLdGhlbWVfY29sb3IYBCABKAkiRwoTQ3JlYXRlU3RvcmVSZXNwb25zZRIwCgVzdG9yZRgBIAEoCzIhLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlN0b3JlIncKElVwZGF0ZVN0b3JlUmVxdWVzdBIwCgVzdG9yZRgBIAEoCzIhLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlN0b3JlEi8KC3VwZGF0ZV9tYXNrGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJHChNVcGRhdGVTdG9yZVJlc3BvbnNlEjAKBXN0b3JlGAEgASgLMiEuc2FzdC5zYXN0c2hvcHYyLmNhdGFsb2cudjEuU3RvcmUy4wIKDkNhdGFsb2dTZXJ2aWNlEnEKDEdldFN0b3JlTGlzdBIvLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLkdldFN0b3JlTGlzdFJlcXVlc3QaMC5zYXN0LnNhc3RzaG9wdjIuY2F0YWxvZy52MS5HZXRTdG9yZUxpc3RSZXNwb25zZRJuCgtDcmVhdGVTdG9yZRIuLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLkNyZWF0ZVN0b3JlUmVxdWVzdBovLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLkNyZWF0ZVN0b3JlUmVzcG9uc2USbgoLVXBkYXRlU3RvcmUSLi5zYXN0LnNhc3RzaG9wdjIuY2F0YWxvZy52MS5VcGRhdGVTdG9yZVJlcXVlc3QaLy5zYXN0LnNhc3RzaG9wdjIuY2F0YWxvZy52MS5VcGRhdGVTdG9yZVJlc3BvbnNlYgZwcm90bzM", [file_google_protobuf_field_mask, file_sast_sastshopv2_catalog_v1_store]);
+  fileDesc("Ci5zYXN0L3Nhc3RzaG9wdjIvY2F0YWxvZy92MS9zdG9yZV9zZXJ2aWNlLnByb3RvEhpzYXN0LnNhc3RzaG9wdjIuY2F0YWxvZy52MSIVChNHZXRTdG9yZUxpc3RSZXF1ZXN0IkkKFEdldFN0b3JlTGlzdFJlc3BvbnNlEjEKBnN0b3JlcxgBIAMoCzIhLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlN0b3JlIjEKHUNhdGFsb2dTZXJ2aWNlR2V0U3RvcmVSZXF1ZXN0EhAKCHN0b3JlX2lkGAEgASgDIlIKHkNhdGFsb2dTZXJ2aWNlR2V0U3RvcmVSZXNwb25zZRIwCgVzdG9yZRgBIAEoCzIhLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlN0b3JlIloKEkNyZWF0ZVN0b3JlUmVxdWVzdBIMCgRuYW1lGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIbG9nb191cmwYAyABKAkSEwoLdGhlbWVfY29sb3IYBCABKAkiRwoTQ3JlYXRlU3RvcmVSZXNwb25zZRIwCgVzdG9yZRgBIAEoCzIhLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlN0b3JlIncKElVwZGF0ZVN0b3JlUmVxdWVzdBIwCgVzdG9yZRgBIAEoCzIhLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLlN0b3JlEi8KC3VwZGF0ZV9tYXNrGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJHChNVcGRhdGVTdG9yZVJlc3BvbnNlEjAKBXN0b3JlGAEgASgLMiEuc2FzdC5zYXN0c2hvcHYyLmNhdGFsb2cudjEuU3RvcmUy5wMKDkNhdGFsb2dTZXJ2aWNlEnEKDEdldFN0b3JlTGlzdBIvLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLkdldFN0b3JlTGlzdFJlcXVlc3QaMC5zYXN0LnNhc3RzaG9wdjIuY2F0YWxvZy52MS5HZXRTdG9yZUxpc3RSZXNwb25zZRKBAQoIR2V0U3RvcmUSOS5zYXN0LnNhc3RzaG9wdjIuY2F0YWxvZy52MS5DYXRhbG9nU2VydmljZUdldFN0b3JlUmVxdWVzdBo6LnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLkNhdGFsb2dTZXJ2aWNlR2V0U3RvcmVSZXNwb25zZRJuCgtDcmVhdGVTdG9yZRIuLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLkNyZWF0ZVN0b3JlUmVxdWVzdBovLnNhc3Quc2FzdHNob3B2Mi5jYXRhbG9nLnYxLkNyZWF0ZVN0b3JlUmVzcG9uc2USbgoLVXBkYXRlU3RvcmUSLi5zYXN0LnNhc3RzaG9wdjIuY2F0YWxvZy52MS5VcGRhdGVTdG9yZVJlcXVlc3QaLy5zYXN0LnNhc3RzaG9wdjIuY2F0YWxvZy52MS5VcGRhdGVTdG9yZVJlc3BvbnNlYgZwcm90bzM", [file_google_protobuf_field_mask, file_sast_sastshopv2_catalog_v1_store]);
 
 /**
  * @generated from message sast.sastshopv2.catalog.v1.GetStoreListRequest
@@ -47,6 +47,40 @@ export const GetStoreListResponseSchema: GenMessage<GetStoreListResponse> = /*@_
   messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 1);
 
 /**
+ * @generated from message sast.sastshopv2.catalog.v1.CatalogServiceGetStoreRequest
+ */
+export type CatalogServiceGetStoreRequest = Message<"sast.sastshopv2.catalog.v1.CatalogServiceGetStoreRequest"> & {
+  /**
+   * @generated from field: int64 store_id = 1;
+   */
+  storeId: bigint;
+};
+
+/**
+ * Describes the message sast.sastshopv2.catalog.v1.CatalogServiceGetStoreRequest.
+ * Use `create(CatalogServiceGetStoreRequestSchema)` to create a new message.
+ */
+export const CatalogServiceGetStoreRequestSchema: GenMessage<CatalogServiceGetStoreRequest> = /*@__PURE__*/
+  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 2);
+
+/**
+ * @generated from message sast.sastshopv2.catalog.v1.CatalogServiceGetStoreResponse
+ */
+export type CatalogServiceGetStoreResponse = Message<"sast.sastshopv2.catalog.v1.CatalogServiceGetStoreResponse"> & {
+  /**
+   * @generated from field: sast.sastshopv2.catalog.v1.Store store = 1;
+   */
+  store?: Store | undefined;
+};
+
+/**
+ * Describes the message sast.sastshopv2.catalog.v1.CatalogServiceGetStoreResponse.
+ * Use `create(CatalogServiceGetStoreResponseSchema)` to create a new message.
+ */
+export const CatalogServiceGetStoreResponseSchema: GenMessage<CatalogServiceGetStoreResponse> = /*@__PURE__*/
+  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 3);
+
+/**
  * @generated from message sast.sastshopv2.catalog.v1.CreateStoreRequest
  */
 export type CreateStoreRequest = Message<"sast.sastshopv2.catalog.v1.CreateStoreRequest"> & {
@@ -76,7 +110,7 @@ export type CreateStoreRequest = Message<"sast.sastshopv2.catalog.v1.CreateStore
  * Use `create(CreateStoreRequestSchema)` to create a new message.
  */
 export const CreateStoreRequestSchema: GenMessage<CreateStoreRequest> = /*@__PURE__*/
-  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 2);
+  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 4);
 
 /**
  * @generated from message sast.sastshopv2.catalog.v1.CreateStoreResponse
@@ -93,7 +127,7 @@ export type CreateStoreResponse = Message<"sast.sastshopv2.catalog.v1.CreateStor
  * Use `create(CreateStoreResponseSchema)` to create a new message.
  */
 export const CreateStoreResponseSchema: GenMessage<CreateStoreResponse> = /*@__PURE__*/
-  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 3);
+  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 5);
 
 /**
  * @generated from message sast.sastshopv2.catalog.v1.UpdateStoreRequest
@@ -115,7 +149,7 @@ export type UpdateStoreRequest = Message<"sast.sastshopv2.catalog.v1.UpdateStore
  * Use `create(UpdateStoreRequestSchema)` to create a new message.
  */
 export const UpdateStoreRequestSchema: GenMessage<UpdateStoreRequest> = /*@__PURE__*/
-  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 4);
+  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 6);
 
 /**
  * @generated from message sast.sastshopv2.catalog.v1.UpdateStoreResponse
@@ -132,7 +166,7 @@ export type UpdateStoreResponse = Message<"sast.sastshopv2.catalog.v1.UpdateStor
  * Use `create(UpdateStoreResponseSchema)` to create a new message.
  */
 export const UpdateStoreResponseSchema: GenMessage<UpdateStoreResponse> = /*@__PURE__*/
-  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 5);
+  messageDesc(file_sast_sastshopv2_catalog_v1_store_service, 7);
 
 /**
  * @generated from service sast.sastshopv2.catalog.v1.CatalogService
@@ -147,6 +181,16 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof GetStoreListRequestSchema;
     output: typeof GetStoreListResponseSchema;
+  },
+  /**
+   * 按 ID 获取店铺信息
+   *
+   * @generated from rpc sast.sastshopv2.catalog.v1.CatalogService.GetStore
+   */
+  getStore: {
+    methodKind: "unary";
+    input: typeof CatalogServiceGetStoreRequestSchema;
+    output: typeof CatalogServiceGetStoreResponseSchema;
   },
   /**
    * 创建店铺

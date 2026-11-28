@@ -251,18 +251,17 @@ export function ProductTemplateManager({
     ]),
     staleTime: 60_000,
     refreshKey: initialPage,
+    enabled: hasListQuery && Boolean(selectedStoreId),
     load: () =>
-      hasListQuery && selectedStoreId
-        ? listProductTemplatesPage({
-            dataSource,
-            connectBaseUrl,
-            storeId: selectedStoreId,
-            ...filterOptions,
-            keyword,
-            page: 1,
-            pageSize: initialPage.pageSize,
-          })
-        : Promise.resolve(initialPage),
+      listProductTemplatesPage({
+        dataSource,
+        connectBaseUrl,
+        storeId: selectedStoreId!,
+        ...filterOptions,
+        keyword,
+        page: 1,
+        pageSize: initialPage.pageSize,
+      }),
   });
   const searching =
     normalizedQuery !== keyword ||
@@ -372,7 +371,7 @@ export function ProductTemplateManager({
   const activeStoreId = useWatch({ control: form.control, name: "storeId" });
   useEffect(() => {
     let active = true;
-    if (!activeStoreId) {
+    if (!drawerOpen || !activeStoreId) {
       return () => {
         active = false;
       };
@@ -412,7 +411,7 @@ export function ProductTemplateManager({
     return () => {
       active = false;
     };
-  }, [activeStoreId, editingTemplate, form, serviceOptions]);
+  }, [activeStoreId, drawerOpen, editingTemplate, form, serviceOptions]);
   const handleImageUploadingChange = useCallback((uploading: boolean) => {
     imageUploadCountRef.current = Math.max(
       0,

@@ -15,10 +15,13 @@ import {
   listErrandTasksPage,
   listSpotOrdersPage,
   BuyerErrandOrder,
+  type BuyerErrandOrderStatusFilter,
   type DataSource,
   ErrandTaskBrief,
+  type ErrandTaskStatusFilter,
   type PageResult,
   SpotOrder,
+  type SpotOrderStatusValue,
 } from "@sast-shop/api";
 import { formatPrice } from "@sast-shop/domain";
 import Link from "@/components/mobile-link";
@@ -52,6 +55,7 @@ import {
 import { Spinner } from "@workspace/ui/components/spinner";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { toast } from "sonner";
+import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import { useInfinitePage } from "@workspace/ui/hooks/use-infinite-page";
 
 import { getBuyerErrandOrderAmountCents } from "@/lib/buyer-errand-order-detail";
@@ -112,6 +116,7 @@ type OrdersViewProps = {
   initialPocketTab?: boolean;
   initialPocketPerspective?: "owner" | "member";
   refreshKey?: string;
+  onRetry?: () => void;
   spotBuyerPage: PageResult<SpotOrder>;
   spotSellerPage: PageResult<SpotOrder>;
   buyerErrandPage: PageResult<BuyerErrandOrder>;
@@ -138,6 +143,7 @@ export function OrdersView({
   initialPocketTab = false,
   initialPocketPerspective = "owner",
   refreshKey,
+  onRetry,
 }: OrdersViewProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -267,6 +273,149 @@ export function OrdersView({
       : filters.view === "captain"
         ? errandTaskFeed
         : buyerErrandFeed;
+  const normalizedSearchQuery = filters.query.trim();
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(
+    normalizedSearchQuery,
+  );
+  useEffect(() => {
+    if (!normalizedSearchQuery) {
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setDebouncedSearchQuery(normalizedSearchQuery),
+      250,
+    );
+    return () => window.clearTimeout(timer);
+  }, [normalizedSearchQuery]);
+  const effectiveSearchQuery = normalizedSearchQuery
+    ? debouncedSearchQuery
+    : "";
+  const isServerSearchActive = Boolean(
+    !pocketTab &&
+    normalizedSearchQuery &&
+    effectiveSearchQuery === normalizedSearchQuery,
+  );
+  const searchPageSize =
+    filters.type === "spot"
+      ? filters.view === "seller"
+        ? spotSellerPage.pageSize
+        : spotBuyerPage.pageSize
+      : filters.view === "captain"
+        ? errandTaskPage.pageSize
+        : buyerErrandPage.pageSize;
+  const loadSearchOrderPage = useCallback(
+    async (page: number): Promise<PageResult<RenderableOrder>> => {
+      if (filters.type === "spot") {
+        const spotStatus: SpotOrderStatusValue | undefined =
+          filters.status === "all"
+            ? undefined
+            : filters.status === "processing"
+              ? "paid"
+              : (filters.status as SpotOrderStatusValue);
+        const result = await listSpotOrdersPage({
+          dataSource,
+          connectBaseUrl,
+          perspective: filters.view === "seller" ? "seller" : "purchaser",
+          status: spotStatus,
+          keyword: effectiveSearchQuery,
+          page,
+          pageSize: searchPageSize,
+        });
+        return {
+          ...result,
+          items: result.items.map((order) =>
+            mapSpotOrder(order, filters.view === "seller" ? "seller" : "buyer"),
+          ),
+        };
+      }
+      if (filters.view === "captain") {
+        const taskStatus: ErrandTaskStatusFilter | undefined =
+          filters.status === "all"
+            ? undefined
+            : (filters.status as ErrandTaskStatusFilter);
+        const result = await listErrandTasksPage({
+          dataSource,
+          connectBaseUrl,
+          status: taskStatus,
+          keyword: effectiveSearchQuery,
+          page,
+          pageSize: searchPageSize,
+        });
+        return {
+          ...result,
+          items: result.items.map(mapErrandTaskBrief),
+        };
+      }
+      const demandStatus: BuyerErrandOrderStatusFilter | undefined =
+        filters.status === "all"
+          ? undefined
+          : (filters.status as BuyerErrandOrderStatusFilter);
+      const result = await listBuyerErrandOrdersPage({
+        dataSource,
+        connectBaseUrl,
+        status: demandStatus,
+        keyword: effectiveSearchQuery,
+        page,
+        pageSize: searchPageSize,
+      });
+      return {
+        ...result,
+        items: result.items.map(mapBuyerErrandOrder),
+      };
+    },
+    [
+      connectBaseUrl,
+      dataSource,
+      effectiveSearchQuery,
+      filters.status,
+      filters.type,
+      filters.view,
+      searchPageSize,
+    ],
+  );
+  const searchCacheKey = JSON.stringify([
+    "mobile:orders:search",
+    dataSource,
+    connectBaseUrl,
+    filters.type,
+    filters.view,
+    filters.status,
+    effectiveSearchQuery,
+    searchPageSize,
+  ]);
+  const searchResource = useCachedResource({
+    cacheKey: searchCacheKey,
+    staleTime: 15_000,
+    refreshKey,
+    enabled: isServerSearchActive,
+    load: () => loadSearchOrderPage(1),
+  });
+  const emptySearchPage = useMemo<PageResult<RenderableOrder>>(
+    () => ({
+      items: [],
+      currentPage: 1,
+      pageSize: searchPageSize,
+      totalCount: 0,
+      hasMore: false,
+    }),
+    [searchPageSize],
+  );
+  const searchFeed = useInfinitePage({
+    initialPage: searchResource.data ?? emptySearchPage,
+    loadPage: loadSearchOrderPage,
+    getKey: getOrderKey,
+    identity: searchCacheKey,
+  });
+  const displayedOrders = isServerSearchActive
+    ? searchFeed.items
+    : filteredOrders;
+  const activeFeed = isServerSearchActive ? searchFeed : currentFeed;
+  const activeError = isServerSearchActive
+    ? Boolean(searchResource.error && !searchResource.data)
+    : currentError;
+  const activeLoading = isServerSearchActive
+    ? !searchResource.data && !searchResource.error
+    : currentLoading;
   const {
     hasMore: currentFeedHasMore,
     loadingMore: currentFeedLoadingMore,
@@ -282,6 +431,46 @@ export function OrdersView({
         element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
     });
   }, []);
+
+  const initialPropsKey = JSON.stringify([
+    initialFilters.type,
+    initialFilters.view,
+    initialFilters.status,
+    initialFilters.query,
+    initialPocketTab,
+    initialPocketPerspective,
+  ]);
+  const prevInitialPropsKeyRef = useRef(initialPropsKey);
+  const lastLocalPropsKeyRef = useRef<string | null>(null);
+  const autoLoadCountRef = useRef<{ key: string; count: number }>({
+    key: "",
+    count: 0,
+  });
+
+  useEffect(() => {
+    if (prevInitialPropsKeyRef.current === initialPropsKey) return;
+    prevInitialPropsKeyRef.current = initialPropsKey;
+    if (lastLocalPropsKeyRef.current === initialPropsKey) {
+      lastLocalPropsKeyRef.current = null;
+      return;
+    }
+    if (searchRouteTimerRef.current !== null) {
+      window.clearTimeout(searchRouteTimerRef.current);
+      searchRouteTimerRef.current = null;
+    }
+    pendingSearchHrefRef.current = null;
+    setPocketTab(initialPocketTab);
+    setPocketPerspective(initialPocketPerspective);
+    setFilters(initialFilters);
+    setRememberedViews((current) =>
+      rememberOrderView(current, initialFilters.type, initialFilters.view),
+    );
+  }, [
+    initialFilters,
+    initialPocketPerspective,
+    initialPocketTab,
+    initialPropsKey,
+  ]);
 
   useEffect(() => {
     const syncFiltersFromLocation = () => {
@@ -336,20 +525,28 @@ export function OrdersView({
   }, [filters.type, filters.view, pocketTab, updateStatusScrollState]);
 
   useEffect(() => {
-    const shouldContinueSearching = filters.query.trim().length > 0;
+    const trimmedQuery = filters.query.trim();
     const shouldFillEmptyFilter = filteredOrders.length === 0;
+    const autoLoadKey = `${filters.type}:${filters.view}:${filters.status}:${trimmedQuery}`;
+
+    if (autoLoadCountRef.current.key !== autoLoadKey) {
+      autoLoadCountRef.current = { key: autoLoadKey, count: 0 };
+    }
 
     if (
       pocketTab ||
-      (!shouldContinueSearching && !shouldFillEmptyFilter) ||
+      trimmedQuery.length > 0 ||
+      !shouldFillEmptyFilter ||
       !currentFeedHasMore ||
       currentFeedLoadingMore ||
-      currentFeedLoadMoreError
+      currentFeedLoadMoreError ||
+      autoLoadCountRef.current.count >= 5
     ) {
       return;
     }
 
     const timer = window.setTimeout(() => {
+      autoLoadCountRef.current.count += 1;
       void loadMoreCurrentFeed();
     }, 150);
 
@@ -360,6 +557,9 @@ export function OrdersView({
     currentFeedLoadingMore,
     filteredOrders.length,
     filters.query,
+    filters.status,
+    filters.type,
+    filters.view,
     loadMoreCurrentFeed,
     pocketTab,
   ]);
@@ -419,6 +619,15 @@ export function OrdersView({
       }, 250);
     } else {
       pendingSearchHrefRef.current = null;
+      const nextPocketTab = updates.type !== undefined ? false : pocketTab;
+      lastLocalPropsKeyRef.current = JSON.stringify([
+        nextFilters.type,
+        nextFilters.view,
+        nextFilters.status,
+        nextFilters.query,
+        nextPocketTab,
+        pocketPerspective,
+      ]);
       window.history.replaceState(window.history.state, "", nextHref);
     }
   }
@@ -432,6 +641,19 @@ export function OrdersView({
     const pendingHref = pendingSearchHrefRef.current;
     pendingSearchHrefRef.current = null;
     if (pendingHref) {
+      const searchString = pendingHref.includes("?")
+        ? pendingHref.slice(pendingHref.indexOf("?") + 1)
+        : "";
+      const parsed = new URLSearchParams(searchString);
+      const parsedFilters = getOrderFiltersFromParams(parsed);
+      lastLocalPropsKeyRef.current = JSON.stringify([
+        parsedFilters.type,
+        parsedFilters.view,
+        parsedFilters.status,
+        parsedFilters.query,
+        parsed.get("tab") === "pocket",
+        parsed.get("pocketView") === "member" ? "member" : "owner",
+      ]);
       window.history.replaceState(window.history.state, "", pendingHref);
     }
   }
@@ -448,6 +670,15 @@ export function OrdersView({
     flushPendingSearchRoute();
     const params = new URLSearchParams(window.location.search);
     params.set("tab", "pocket");
+    const parsedFilters = getOrderFiltersFromParams(params);
+    lastLocalPropsKeyRef.current = JSON.stringify([
+      parsedFilters.type,
+      parsedFilters.view,
+      parsedFilters.status,
+      parsedFilters.query,
+      true,
+      params.get("pocketView") === "member" ? "member" : "owner",
+    ]);
     window.history.replaceState(
       window.history.state,
       "",
@@ -461,6 +692,15 @@ export function OrdersView({
     const params = new URLSearchParams(window.location.search);
     if (next === "member") params.set("pocketView", next);
     else params.delete("pocketView");
+    const parsedFilters = getOrderFiltersFromParams(params);
+    lastLocalPropsKeyRef.current = JSON.stringify([
+      parsedFilters.type,
+      parsedFilters.view,
+      parsedFilters.status,
+      parsedFilters.query,
+      params.get("tab") === "pocket",
+      next,
+    ]);
     window.history.replaceState(
       window.history.state,
       "",
@@ -628,26 +868,34 @@ export function OrdersView({
             }
           }}
         >
-          {currentLoading ? (
-            <OrderLoadingSkeletons label="正在加载该视角订单" />
+          {activeLoading ? (
+            <OrderLoadingSkeletons
+              label={
+                isServerSearchActive ? "正在搜索订单" : "正在加载该视角订单"
+              }
+            />
           ) : (
             <OrderList
               filters={filters}
-              orders={filteredOrders}
-              hasError={currentError}
-              showEmpty={!currentFeed.loadingMore && !currentFeed.hasMore}
-              onRetry={() => router.refresh()}
+              orders={displayedOrders}
+              hasError={activeError}
+              showEmpty={!activeFeed.loadingMore && !activeFeed.hasMore}
+              onRetry={() => {
+                if (isServerSearchActive) void searchResource.refresh();
+                else if (onRetry) onRetry();
+                else router.refresh();
+              }}
             />
           )}
-          {!currentError && !currentLoading ? (
+          {!activeError && !activeLoading ? (
             <InfiniteListStatus
-              hasMore={currentFeed.hasMore}
-              loading={currentFeed.loadingMore}
-              error={currentFeed.loadMoreError}
-              hasItems={filteredOrders.length > 0}
-              onLoadMore={() => void currentFeed.loadMore()}
+              hasMore={activeFeed.hasMore}
+              loading={activeFeed.loadingMore}
+              error={activeFeed.loadMoreError}
+              hasItems={displayedOrders.length > 0}
+              onLoadMore={() => void activeFeed.loadMore()}
               loadingFallback={<OrderLoadingSkeletons />}
-              endMessage={`已经到底，共 ${filteredOrders.length} 笔订单`}
+              endMessage={`已经到底，共 ${displayedOrders.length} 笔订单`}
               endMessageClassName="pt-6"
             />
           ) : null}

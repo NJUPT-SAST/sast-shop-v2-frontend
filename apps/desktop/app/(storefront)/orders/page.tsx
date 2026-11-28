@@ -1,31 +1,14 @@
-import { randomUUID } from "node:crypto";
-import { CachedOrdersView } from "@/components/cached-orders-view";
+import { Suspense } from "react";
+import { OrdersPageClient } from "@/components/orders-page-client";
 import { desktopAppConfig } from "@/lib/app-config";
-import { getOrderFiltersFromParams } from "@/lib/order-filters";
 
-export const dynamic = "force-dynamic";
-
-type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-export default async function OrdersPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}) {
-  const rawParams = await searchParams;
-  const filters = getOrderFiltersFromParams(
-    new URLSearchParams(
-      Object.entries(rawParams).flatMap(([key, value]) =>
-        typeof value === "string" ? [[key, value]] : [],
-      ),
-    ),
-  );
+export default function OrdersPage() {
   return (
-    <CachedOrdersView
-      dataSource={desktopAppConfig.dataSource}
-      connectBaseUrl={desktopAppConfig.connectBaseUrl}
-      initialFilters={filters}
-      refreshKey={randomUUID()}
-    />
+    <Suspense fallback={null}>
+      <OrdersPageClient
+        dataSource={desktopAppConfig.dataSource}
+        connectBaseUrl={desktopAppConfig.connectBaseUrl}
+      />
+    </Suspense>
   );
 }

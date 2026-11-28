@@ -94,13 +94,17 @@ export function AdminActionDialog({
       alive.current = false;
     };
   }, []);
+  const reconcileRef = useRef(reconcile);
+  useEffect(() => {
+    reconcileRef.current = reconcile;
+  });
   useEffect(() => {
     if (!activeCorrection || !correction) return;
     const timer = window.setInterval(() => {
-      void reconcile();
+      void reconcileRef.current();
     }, 2500);
     return () => clearInterval(timer);
-  });
+  }, [activeCorrection, correction]);
   function input() {
     return {
       resource: record.resource,
@@ -405,6 +409,8 @@ export function AdminActionDialog({
                   onChange={(event) => {
                     setReason(event.target.value);
                     setPreview(null);
+                    requestId.current = null;
+                    serverExecutionRequestId.current = undefined;
                   }}
                   placeholder="说明发现的问题和本次处理目的"
                 />
@@ -420,6 +426,8 @@ export function AdminActionDialog({
                   onChange={(event) => {
                     setEvidence(event.target.value);
                     setPreview(null);
+                    requestId.current = null;
+                    serverExecutionRequestId.current = undefined;
                   }}
                   placeholder="填写凭据编号、核查记录或证据链接"
                 />

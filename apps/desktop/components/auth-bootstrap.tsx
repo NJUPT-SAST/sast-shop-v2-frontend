@@ -63,6 +63,9 @@ export function AuthBootstrap({
   const recoveredAtRef = useRef(0);
   const retryAfterRef = useRef(0);
   const sessionUserIdRef = useRef<string | null>(null);
+  const sessionCheckRef = useRef<Promise<boolean> | null>(null);
+  const sessionGenerationRef = useRef(0);
+  const verifiedPathRef = useRef<string | null>(null);
   const isInLark = useSyncExternalStore(
     subscribeLarkEnvironment,
     () => !enabled || isLarkClientEnvironment(window.h5sdk),
@@ -77,19 +80,38 @@ export function AuthBootstrap({
     openFeishuAppOnce(appId, window);
   }, [appId, enabled, isInLark, pathname]);
 
-  const verifyCurrentSession = useCallback(async () => {
-    const status = await fetch("/api/auth/session", { cache: "no-store" });
-    const current = (await status.json()) as {
-      authenticated?: boolean;
-      user?: { id?: string } | null;
-    };
-    if (!status.ok || !current.authenticated || !current.user?.id) return false;
-    await validateSessionUser(current.user.id, { dataSource, connectBaseUrl });
-    if (sessionUserIdRef.current !== current.user.id) {
-      sessionUserIdRef.current = current.user.id;
-      window.dispatchEvent(new Event("sast-shop:session-changed"));
-    }
-    return true;
+  const verifyCurrentSession = useCallback(() => {
+    if (sessionCheckRef.current) return sessionCheckRef.current;
+    const generation = sessionGenerationRef.current;
+    const check = (async () => {
+      const status = await fetch("/api/auth/session", { cache: "no-store" });
+      const current = (await status.json()) as {
+        authenticated?: boolean;
+        user?: { id?: string } | null;
+      };
+      if (generation !== sessionGenerationRef.current) return true;
+      if (!status.ok || !current.authenticated || !current.user?.id)
+        return false;
+      await validateSessionUser(current.user.id, {
+        dataSource,
+        connectBaseUrl,
+      });
+      if (generation !== sessionGenerationRef.current) return true;
+      if (sessionUserIdRef.current !== current.user.id) {
+        sessionUserIdRef.current = current.user.id;
+        window.dispatchEvent(new Event("sast-shop:session-changed"));
+      }
+      return true;
+    })()
+      .catch((reason: unknown) => {
+        if (generation !== sessionGenerationRef.current) return true;
+        throw reason;
+      })
+      .finally(() => {
+        if (sessionCheckRef.current === check) sessionCheckRef.current = null;
+      });
+    sessionCheckRef.current = check;
+    return check;
   }, [connectBaseUrl, dataSource]);
 
   const authenticate = useCallback(
@@ -105,6 +127,8 @@ export function AuthBootstrap({
           return false;
         }
         if (clearSession) {
+          sessionGenerationRef.current += 1;
+          sessionCheckRef.current = null;
           sessionUserIdRef.current = null;
           window.dispatchEvent(new Event("sast-shop:session-changing"));
           const cleared = await fetch("/api/auth/session", {
@@ -115,6 +139,7 @@ export function AuthBootstrap({
         if (!clearSession) {
           try {
             if (await verifyCurrentSession()) {
+              window.dispatchEvent(new Event("sast-shop:session-resumed"));
               setState("authenticated");
               return true;
             }
@@ -157,6 +182,16 @@ export function AuthBootstrap({
           throw new Error(`登录请求过于频繁，请 ${seconds} 秒后重试`);
         }
         if (!response.ok) throw new Error("登录会话建立失败，请重新授权");
+        try {
+          const payload = (await response.json()) as {
+            user?: { id?: string } | null;
+          };
+          if (payload?.user?.id) {
+            sessionUserIdRef.current = payload.user.id;
+          }
+        } catch {
+          // Response body is optional; session probe will populate user ID.
+        }
         window.dispatchEvent(new Event("sast-shop:session-changed"));
         setState("authenticated");
         router.refresh();
@@ -227,7 +262,10 @@ export function AuthBootstrap({
         window.dispatchEvent(new Event(AuthRequiredError.browserEventName));
       }
     };
-    void verify();
+    if (verifiedPathRef.current !== pathname) {
+      verifiedPathRef.current = pathname;
+      void verify();
+    }
     const handleVisibility = () => {
       if (document.visibilityState === "visible") void verify();
     };
@@ -249,11 +287,11 @@ export function AuthBootstrap({
     if (!enabled) return;
 
     const handleSessionExpired = async () => {
-      if (
-        recoveringRef.current ||
-        Date.now() - recoveredAtRef.current < staleRequestWindowMs
-      )
+      if (recoveringRef.current) return;
+      if (Date.now() - recoveredAtRef.current < staleRequestWindowMs) {
+        window.dispatchEvent(new Event("sast-shop:session-resumed"));
         return;
+      }
       recoveringRef.current = true;
       try {
         if (await authenticate(true)) recoveredAtRef.current = Date.now();
@@ -356,7 +394,14 @@ export function AuthBootstrap({
 
 function SearchParamsSessionProbe() {
   const searchParams = useSearchParams().toString();
+  const previousRef = useRef<string | null>(null);
   useEffect(() => {
+    if (previousRef.current === null) {
+      previousRef.current = searchParams;
+      return;
+    }
+    if (previousRef.current === searchParams) return;
+    previousRef.current = searchParams;
     window.dispatchEvent(new Event(sessionProbeEventName));
   }, [searchParams]);
   return null;

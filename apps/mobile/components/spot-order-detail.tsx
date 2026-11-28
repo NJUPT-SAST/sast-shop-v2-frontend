@@ -213,6 +213,7 @@ function SpotOrderDetailContent({
             {
               spotOrderId: orderId,
               lifecycleRound: resolvedOrder.lifecycleRound,
+              updatedAt: resolvedOrder.updatedAt,
             },
             { dataSource, connectBaseUrl },
           );
@@ -227,6 +228,7 @@ function SpotOrderDetailContent({
             {
               spotOrderId: orderId,
               lifecycleRound: resolvedOrder.lifecycleRound,
+              updatedAt: resolvedOrder.updatedAt,
             },
             { dataSource, connectBaseUrl },
           );
@@ -654,14 +656,17 @@ function buildSpotOrderTimeline(order: SpotOrder) {
   );
 }
 
+const spotOrderDateTimeFormatter = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(value));
+  return spotOrderDateTimeFormatter.format(new Date(value));
 }
 
 function isValidTimestamp(value: string | null): value is string {

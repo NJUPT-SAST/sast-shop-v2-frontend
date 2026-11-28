@@ -91,6 +91,7 @@ export async function GET(request: NextRequest) {
     const response = NextResponse.redirect(
       new URL(parsedState.returnTo, new URL(config.redirectUri).origin),
     );
+    response.headers.set("cache-control", "no-store");
     setDesktopAuthSessionCookies(response, session, sessionUserCookie);
     return clearStateCookie(response);
   } catch (error) {

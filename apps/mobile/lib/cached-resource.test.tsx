@@ -8,6 +8,7 @@ import {
   clearResourceCache,
   getResourceSnapshot,
   loadResource,
+  refreshActiveResources,
 } from "@workspace/ui/lib/resource-cache";
 
 type ProbeProps = Parameters<typeof useCachedResource<string>>[0] & {
@@ -293,5 +294,89 @@ describe("cached resources", () => {
     );
     expect(value()).toBe("after");
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("resumes cached resources after sast-shop:session-resumed clears a stale session pause", async () => {
+    const load = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce("initial")
+      .mockResolvedValueOnce("recovered");
+    await render({ cacheKey: key(), load, staleTime: 60_000 });
+    expect(value()).toBe("initial");
+
+    await act(async () =>
+      window.dispatchEvent(new Event("sast-shop:session-expired")),
+    );
+    expect(value()).toBe("empty");
+    expect(container.querySelector("[data-error]")?.textContent).toBe("failed");
+
+    await act(async () =>
+      window.dispatchEvent(new Event("sast-shop:session-resumed")),
+    );
+    expect(value()).toBe("recovered");
+    expect(container.querySelector("[data-error]")?.textContent).toBe("ok");
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips loading while disabled and supersedes stale pending requests on forced refresh", async () => {
+    const first = deferred<string>();
+    const load = vi
+      .fn<() => Promise<string>>()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce("fresh");
+    const cacheKey = key();
+    await render({ cacheKey, load, staleTime: 60_000, enabled: false });
+    expect(load).not.toHaveBeenCalled();
+
+    await render({ cacheKey, load, staleTime: 60_000, enabled: true });
+    expect(load).toHaveBeenCalledTimes(1);
+    await act(async () => container.querySelector("button")!.click());
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(value()).toBe("fresh");
+
+    await act(async () => first.resolve("stale"));
+    expect(value()).toBe("fresh");
+  });
+
+  it("refreshes only mounted resources (including session-lifetime entries) on refreshActiveResources", async () => {
+    const mountedKey = key();
+    const unmountedKey = key();
+    const mountedLoad = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce("v1")
+      .mockResolvedValueOnce("v2")
+      .mockResolvedValueOnce("v3");
+    await loadResource(unmountedKey, async () => "bg-cached", 60_000);
+    const beforeUnmounted = getResourceSnapshot<string>(unmountedKey);
+
+    await render({
+      cacheKey: mountedKey,
+      load: mountedLoad,
+      staleTime: Infinity,
+      invalidateOnWrite: false,
+    });
+    expect(value()).toBe("v1");
+    expect(mountedLoad).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      refreshActiveResources();
+    });
+    expect(value()).toBe("v2");
+    expect(mountedLoad).toHaveBeenCalledTimes(2);
+    expect(getResourceSnapshot<string>(unmountedKey)).toBe(beforeUnmounted);
+
+    await act(async () => {
+      window.dispatchEvent(new Event("sast-shop:manual-refresh"));
+    });
+    expect(value()).toBe("v3");
+    expect(mountedLoad).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      window.dispatchEvent(new Event("sast-shop:session-expired"));
+    });
+    await act(async () => {
+      refreshActiveResources();
+    });
+    expect(mountedLoad).toHaveBeenCalledTimes(3);
   });
 });

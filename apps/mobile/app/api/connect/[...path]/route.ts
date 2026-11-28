@@ -248,9 +248,7 @@ async function proxyConnectRequest(
     });
 
     const responseHeaders = buildResponseHeaders(upstreamResponse.headers);
-    if (upstreamResponse.status === 401) {
-      responseHeaders.set("cache-control", "no-store");
-    }
+    responseHeaders.set("cache-control", "no-store");
 
     return new NextResponse(upstreamResponse.body, {
       status: upstreamResponse.status,
@@ -261,7 +259,7 @@ async function proxyConnectRequest(
     if (error instanceof RangeError) {
       return NextResponse.json(
         { error: "Request body is too large" },
-        { status: 413 },
+        { status: 413, headers: { "cache-control": "no-store" } },
       );
     }
     if (upstreamAbort.didTimeout()) {

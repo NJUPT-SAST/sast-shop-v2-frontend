@@ -18,7 +18,7 @@ export function CachedSpotMarketplace({
   dataSource: DataSource;
   connectBaseUrl: string;
   authRequired?: boolean;
-  refreshKey: string;
+  refreshKey?: string;
   query?: string;
   onQueryChange?: (next: string) => void;
 }) {
@@ -33,7 +33,6 @@ export function CachedSpotMarketplace({
     cacheKey: `profile:user:${JSON.stringify([dataSource, connectBaseUrl, authRequired])}`,
     staleTime: Infinity,
     invalidateOnWrite: false,
-    refreshKey,
     load: () => loadCurrentUser({ dataSource, connectBaseUrl }, authRequired),
   });
   if (!data) {

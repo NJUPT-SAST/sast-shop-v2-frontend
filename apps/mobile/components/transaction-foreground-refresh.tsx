@@ -2,11 +2,14 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+const serverRenderedTransactionRoute =
+  /^\/(orders\/(spot|errand)\/|group\/(shop|purchase|errand\/[^/]+))/;
+
 export function TransactionForegroundRefresh() {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (!/^\/(orders|group)(\/|$)/.test(pathname)) return;
+    if (!serverRenderedTransactionRoute.test(pathname)) return;
     let lastRefresh = 0;
     const refresh = () => {
       if (

@@ -54,12 +54,14 @@ export function ErrandDemandHall({
   initialPage,
   loading = false,
   error,
+  onRetry,
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
   initialPage: PageResult<ErrandDemandStoreSummary>;
   loading?: boolean;
   error: string | null;
+  onRetry?: () => void;
 }) {
   const router = useRouter();
   const [keyword, setKeyword] = useState("");
@@ -167,12 +169,15 @@ export function ErrandDemandHall({
           description={displayError}
           onRetry={() => {
             if (storeName) void search.refresh();
+            else if (onRetry) onRetry();
             else router.refresh();
           }}
         />
       ) : loading || searching ? (
         <DemandLoadingSkeletons
-          label={loading && !searching ? "跑腿大厅加载中" : "正在加载更多跑腿需求"}
+          label={
+            loading && !searching ? "跑腿大厅加载中" : "正在加载更多跑腿需求"
+          }
         />
       ) : demands.length === 0 && !loadingMore && !hasMore ? (
         <Empty

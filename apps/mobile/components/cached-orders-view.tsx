@@ -31,7 +31,7 @@ export function CachedOrdersView({
   dataSource: DataSource;
   connectBaseUrl: string;
   initialFilters: OrderFilters;
-  refreshKey: string;
+  refreshKey?: string;
   initialPocketTab?: boolean;
   initialPocketPerspective?: "owner" | "member";
 }) {
@@ -61,12 +61,20 @@ export function CachedOrdersView({
     staleTime: 15_000,
     refreshKey,
   });
-  const failedUpdates = [
+  const allResources = [
     spotBuyer,
     spotSeller,
     errandParticipant,
     errandCaptain,
-  ].filter((resource) => resource.data && resource.error);
+  ];
+  const failedUpdates = allResources.filter(
+    (resource) => resource.data && resource.error,
+  );
+  const retryOrders = () => {
+    const failed = allResources.filter((resource) => resource.error);
+    const targets = failed.length > 0 ? failed : allResources;
+    void Promise.all(targets.map((resource) => resource.refresh()));
+  };
 
   return (
     <>
@@ -89,6 +97,7 @@ export function CachedOrdersView({
         initialPocketTab={initialPocketTab}
         initialPocketPerspective={initialPocketPerspective}
         refreshKey={refreshKey}
+        onRetry={retryOrders}
         spotBuyerPage={spotBuyer.data ?? emptyPage}
         spotSellerPage={spotSeller.data ?? emptyPage}
         buyerErrandPage={errandParticipant.data ?? emptyPage}

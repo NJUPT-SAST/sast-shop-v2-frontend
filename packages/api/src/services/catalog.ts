@@ -55,6 +55,31 @@ export async function listStores(
   throw new FeatureUnavailableError("listStores");
 }
 
+export async function getStore(
+  storeId: string,
+  options: ServiceOptions = {},
+): Promise<Store> {
+  if (!/^[1-9]\d*$/.test(storeId) || BigInt(storeId) > MAX_SIGNED_INT64) {
+    throw new ValidationError("店铺 ID 不正确");
+  }
+  const dataSource = resolveDataSource(options);
+
+  if (dataSource === "mock" || dataSource === "local") {
+    const client = createClient(CatalogService, createLocalTransport(options));
+    const response = await requestLocal("getStore", () =>
+      client.getStore({ storeId: BigInt(storeId) }),
+    );
+
+    if (!response.store) {
+      throw new FeatureUnavailableError("getStore");
+    }
+
+    return mapStore(response.store);
+  }
+
+  throw new FeatureUnavailableError("getStore");
+}
+
 export async function createStore(
   input: CreateStoreInput,
   options: ServiceOptions = {},
@@ -119,7 +144,9 @@ function validateUpdateStoreInput(input: UpdateStoreInput) {
     throw new ValidationError("店铺更新字段不正确");
   }
 
-  const store: Partial<Omit<ProtoStore, "$typeName">> = { id: BigInt(input.id) };
+  const store: Partial<Omit<ProtoStore, "$typeName">> = {
+    id: BigInt(input.id),
+  };
   if (input.patch.name !== undefined)
     store.name = normalizeStoreName(input.patch.name);
   if (input.patch.address !== undefined)

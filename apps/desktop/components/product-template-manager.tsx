@@ -102,6 +102,7 @@ export function ProductTemplateManager({
   prefillBarcode,
   startCreating,
   error,
+  onRetry,
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
@@ -113,6 +114,7 @@ export function ProductTemplateManager({
   prefillBarcode: string;
   startCreating: boolean;
   error: string | null;
+  onRetry?: () => void;
 }) {
   const router = useRouter();
   const mounted = useRef(true);
@@ -574,7 +576,10 @@ export function ProductTemplateManager({
           variant="compact"
           title="商品模板加载失败"
           description={error}
-          onRetry={() => router.refresh()}
+          onRetry={() => {
+            if (onRetry) onRetry();
+            else router.refresh();
+          }}
         />
       ) : null}
 
@@ -853,6 +858,7 @@ export function ProductTemplateManager({
                       disabled={Boolean(editing) || submitting || uploading}
                       onValueChange={(storeId) => {
                         rememberTemplateStoreId(storeId);
+                        setCategories([]);
                         setDraft((current) => ({
                           ...current,
                           storeId,
@@ -980,7 +986,9 @@ export function ProductTemplateManager({
                         <SelectTrigger aria-label="二级分类">
                           <span className="truncate">
                             {categories.find(
-                              (category) => category.id === draft.categoryId,
+                              (category) =>
+                                category.id === draft.categoryId &&
+                                category.parentId !== null,
                             )?.name ?? "选择二级分类"}
                           </span>
                         </SelectTrigger>

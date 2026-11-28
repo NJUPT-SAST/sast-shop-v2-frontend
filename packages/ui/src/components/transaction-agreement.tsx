@@ -2,8 +2,10 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -57,10 +59,12 @@ export function TransactionAgreementProvider({
   children,
   requireUserIdentity = false,
   presentation = "drawer",
+  resetKey,
 }: {
   children: ReactNode;
   requireUserIdentity?: boolean;
   presentation?: "drawer" | "dialog";
+  resetKey?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"view" | "consent">("view");
@@ -68,6 +72,7 @@ export function TransactionAgreementProvider({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mountedRef = useRef(true);
+  const previousResetKeyRef = useRef(resetKey);
   const deadlineRef = useRef(0);
   const savingRef = useRef(false);
   const pendingRef = useRef<{
@@ -86,6 +91,18 @@ export function TransactionAgreementProvider({
   }, []);
 
   useEffect(() => {
+    if (previousResetKeyRef.current === resetKey) return;
+    previousResetKeyRef.current = resetKey;
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    savingRef.current = false;
+    setOpen(false);
+    setSaving(false);
+    setError(null);
+    pending?.resolve(false);
+  }, [resetKey]);
+
+  useEffect(() => {
     if (!open || mode !== "consent") return;
     const timer = window.setInterval(() => {
       const remaining = Math.max(0, deadlineRef.current - performance.now());
@@ -95,7 +112,7 @@ export function TransactionAgreementProvider({
     return () => window.clearInterval(timer);
   }, [mode, open]);
 
-  async function currentUserId() {
+  const currentUserId = useCallback(async () => {
     if (!requireUserIdentity) return undefined;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 10_000);
@@ -120,49 +137,52 @@ export function TransactionAgreementProvider({
     } finally {
       window.clearTimeout(timeout);
     }
-  }
+  }, [requireUserIdentity]);
 
-  function finish(accepted: boolean) {
+  const finish = useCallback((accepted: boolean) => {
     const pending = pendingRef.current;
     pendingRef.current = null;
     setOpen(false);
     pending?.resolve(accepted);
-  }
+  }, []);
 
-  function ensureAgreement(beforePrompt?: () => void): Promise<boolean> {
-    if (pendingRef.current) return Promise.resolve(false);
-    return new Promise((resolve) => {
-      const pending = { resolve, userId: undefined as string | undefined };
-      pendingRef.current = pending;
-      void currentUserId()
-        .then((userId) => {
-          if (!mountedRef.current || pendingRef.current !== pending) return;
-          pending.userId = userId;
-          if (hasAcceptedTransactionAgreement(userId)) {
+  const ensureAgreement = useCallback(
+    (beforePrompt?: () => void): Promise<boolean> => {
+      if (pendingRef.current) return Promise.resolve(false);
+      return new Promise((resolve) => {
+        const pending = { resolve, userId: undefined as string | undefined };
+        pendingRef.current = pending;
+        void currentUserId()
+          .then((userId) => {
+            if (!mountedRef.current || pendingRef.current !== pending) return;
+            pending.userId = userId;
+            if (hasAcceptedTransactionAgreement(userId)) {
+              pendingRef.current = null;
+              resolve(true);
+              return;
+            }
+            beforePrompt?.();
+            setMode("consent");
+            setError(null);
+            setSeconds(5);
+            deadlineRef.current =
+              performance.now() + TRANSACTION_AGREEMENT_READING_MS;
+            setOpen(true);
+          })
+          .catch((reason: unknown) => {
+            if (!mountedRef.current || pendingRef.current !== pending) return;
             pendingRef.current = null;
-            resolve(true);
-            return;
-          }
-          beforePrompt?.();
-          setMode("consent");
-          setError(null);
-          setSeconds(5);
-          deadlineRef.current =
-            performance.now() + TRANSACTION_AGREEMENT_READING_MS;
-          setOpen(true);
-        })
-        .catch((reason: unknown) => {
-          if (!mountedRef.current || pendingRef.current !== pending) return;
-          pendingRef.current = null;
-          toast.error(
-            reason instanceof Error
-              ? reason.message
-              : "暂时无法确认登录状态，请稍后重试",
-          );
-          resolve(false);
-        });
-    });
-  }
+            toast.error(
+              reason instanceof Error
+                ? reason.message
+                : "暂时无法确认登录状态，请稍后重试",
+            );
+            resolve(false);
+          });
+      });
+    },
+    [currentUserId],
+  );
 
   async function acceptAgreement() {
     const pending = pendingRef.current;
@@ -203,12 +223,17 @@ export function TransactionAgreementProvider({
     }
   }
 
-  function openAgreement() {
+  const openAgreement = useCallback(() => {
     if (pendingRef.current) return;
     setMode("view");
     setError(null);
     setOpen(true);
-  }
+  }, []);
+
+  const contextValue = useMemo(
+    () => ({ ensureAgreement, openAgreement }),
+    [ensureAgreement, openAgreement],
+  );
 
   const desktop = presentation === "dialog";
   const Overlay = desktop ? Dialog : Drawer;
@@ -219,7 +244,7 @@ export function TransactionAgreementProvider({
   const Footer = desktop ? DialogFooter : DrawerFooter;
 
   return (
-    <AgreementContext.Provider value={{ ensureAgreement, openAgreement }}>
+    <AgreementContext.Provider value={contextValue}>
       {children}
       <Overlay
         open={open}

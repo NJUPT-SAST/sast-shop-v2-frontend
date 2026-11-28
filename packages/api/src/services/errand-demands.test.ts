@@ -7,6 +7,7 @@ import {
 } from "../errors";
 import {
   createErrandDemand,
+  getErrandDemandDetail,
   getErrandDemandDetails,
   listErrandDemandStores,
   listErrandDemandStoresPage,
@@ -329,6 +330,38 @@ describe("errand demand service", () => {
     await expect(
       getErrandDemandDetails({ storeId: "3001" }, localOptions),
     ).rejects.toBeInstanceOf(FeatureUnavailableError);
+  });
+
+  it("maps embedded store metadata from GetDemandDetail without an extra GetStoreList call", async () => {
+    const fetchMock = vi.fn(async () =>
+      stubJsonResponse({
+        store: {
+          id: "3001",
+          name: "SAST 小卖部",
+          address: "仙林校区活动室",
+          logoUrl: "https://example.test/store.png",
+          themeColor: "#0071e3",
+        },
+        details: [],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await getErrandDemandDetail(
+      { storeId: "3001" },
+      localOptions,
+    );
+    expect(result).toEqual({
+      store: {
+        id: "3001",
+        name: "SAST 小卖部",
+        address: "仙林校区活动室",
+        logoUrl: "https://example.test/store.png",
+        themeColor: "#0071e3",
+      },
+      details: [],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("requires a configured Connect base URL for local create mode", async () => {

@@ -46,7 +46,16 @@ export function PocketAlbum({
       activePocketId.current = null;
     };
   }, [pocketId]);
-  const [accepted, setAccepted] = useState(initiallyAccepted);
+  const [acceptedOverride, setAcceptedOverride] = useState<{
+    base: boolean;
+    value: boolean;
+  } | null>(null);
+  const accepted =
+    acceptedOverride?.base === initiallyAccepted
+      ? acceptedOverride.value
+      : initiallyAccepted;
+  const setAccepted = (value: boolean) =>
+    setAcceptedOverride({ base: initiallyAccepted, value });
   const [loading, setLoading] = useState<"first" | "more" | null>(null);
   const [retryPage, setRetryPage] = useState<"first" | "more" | null>(null);
   const [photos, setPhotos] = useState<PocketPhoto[] | null>(null);
@@ -258,6 +267,7 @@ export function PocketAlbum({
       {deletingPhoto ? (
         <PocketPhotoDeleteDialog
           pocketId={pocketId}
+          lifecycleRound={lifecycleRound}
           photoId={deletingPhoto}
           onClose={() => setDeletingPhoto(null)}
           onDeleted={() => {

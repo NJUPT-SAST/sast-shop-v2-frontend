@@ -55,7 +55,10 @@ function mergeVersioned<T>(
     ...incoming.map((item) => {
       const prior = currentById.get(getId(item));
       if (!prior) return item;
-      return compareUpdatedAt(getVersion(item), getVersion(prior)) > 0
+      const incomingVersion = getVersion(item);
+      const priorVersion = getVersion(prior);
+      if (!incomingVersion && !priorVersion) return item;
+      return compareUpdatedAt(incomingVersion, priorVersion) > 0
         ? item
         : mergeCurrent(prior, item);
     }),
@@ -128,8 +131,17 @@ export function mergeCollectingPaymentBills(
   current: CollectingPaymentBill[],
   incoming: CollectingPaymentBill[],
 ): CollectingPaymentBill[] {
+  const incomingRequestersWithBill = new Set(
+    incoming
+      .filter((bill) => bill.billId !== null)
+      .map((bill) => bill.requesterId),
+  );
+  const normalizedCurrent = current.filter(
+    (bill) =>
+      bill.billId !== null || !incomingRequestersWithBill.has(bill.requesterId),
+  );
   return mergeVersioned(
-    current,
+    normalizedCurrent,
     incoming,
     (bill) => bill.billId ?? bill.requesterId,
     (bill) => bill.billUpdatedAt,

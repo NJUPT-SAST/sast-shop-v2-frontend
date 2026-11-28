@@ -77,7 +77,14 @@ export function AdminAuditView() {
   function switchTab(value: typeof tab) {
     setTab(value);
     setExpanded(null);
-    setFilters((current) => ({ ...current, page: 1 }));
+    setFilters((current) => ({
+      page: 1,
+      resourceId: current.resourceId,
+      actorId: "",
+      status: "",
+      createdFrom: "",
+      createdTo: "",
+    }));
   }
   return (
     <div className="space-y-5">

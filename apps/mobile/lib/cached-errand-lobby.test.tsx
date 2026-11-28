@@ -106,14 +106,13 @@ describe("cached errand lobby", () => {
     expect(container.textContent).not.toContain("跑腿需求更新失败");
   });
 
-  it("does not cache a first-load failure and retries after route refresh", async () => {
+  it("does not cache a first-load failure and retries directly without route refresh", async () => {
     listErrandDemandStoresPage.mockRejectedValueOnce(new Error("offline"));
     await render();
     expect(container.textContent).toContain("跑腿需求加载失败");
     expect(container.textContent).not.toContain("暂无待接单需求");
     await clickRetry();
-    expect(refresh).toHaveBeenCalledTimes(1);
-    await render("retry");
+    expect(refresh).not.toHaveBeenCalled();
     expect(container.textContent).toContain("SAST 小卖部");
     expect(listErrandDemandStoresPage).toHaveBeenCalledTimes(2);
   });

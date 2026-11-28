@@ -134,6 +134,7 @@ function SpotOrderDetailContent({
             {
               spotOrderId: orderId,
               lifecycleRound: resolvedOrder.lifecycleRound,
+              updatedAt: resolvedOrder.updatedAt,
             },
             { dataSource, connectBaseUrl },
           ),
@@ -145,39 +146,18 @@ function SpotOrderDetailContent({
             {
               spotOrderId: orderId,
               lifecycleRound: resolvedOrder.lifecycleRound,
+              updatedAt: resolvedOrder.updatedAt,
             },
             { dataSource, connectBaseUrl },
           ),
         );
         toast.success("订单已完成");
       } else if (billToConfirm?.updatedAt) {
-        // 如果账单状态是 unpaid，需要先调用 payBill 变为 submitted，再调用 confirmBill
-        let currentBill = billToConfirm;
-
-        if (billToConfirm.status === "unpaid") {
-          // 先支付（付款人操作）
-          const defaultChannel = readDefaultPaymentPlatform() ?? "wechat";
-          currentBill = await payBill(
-            {
-              billId: billToConfirm.id,
-              lifecycleRound: billToConfirm.lifecycleRound,
-              channel: defaultChannel,
-              updatedAt: billToConfirm.updatedAt,
-            },
-            { dataSource, connectBaseUrl },
-          );
-        }
-
-        // 再确认收款（收款人操作）
-        if (!currentBill.updatedAt) {
-          throw new Error("账单更新时间不存在");
-        }
-
         const updatedBill = await confirmBill(
           {
-            billId: currentBill.id,
-            lifecycleRound: currentBill.lifecycleRound,
-            updatedAt: currentBill.updatedAt,
+            billId: billToConfirm.id,
+            lifecycleRound: billToConfirm.lifecycleRound,
+            updatedAt: billToConfirm.updatedAt,
           },
           { dataSource, connectBaseUrl },
         );
@@ -957,11 +937,14 @@ function buildSpotOrderTimeline(order: SpotOrder) {
   );
 }
 
+const desktopSpotDateFormatter = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  return desktopSpotDateFormatter.format(new Date(value));
 }
 
 function isValidTimestamp(value: string | null): value is string {

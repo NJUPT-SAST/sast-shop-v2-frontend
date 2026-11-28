@@ -691,6 +691,10 @@ function DraftPocketForm({
       },
     );
   };
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
   useEffect(() => {
     const key = `${pocket.revision}:${amountCents}`;
     if (
@@ -706,10 +710,19 @@ function DraftPocketForm({
       return;
     const timer = window.setTimeout(() => {
       attempted.current = key;
-      void save("totalCents", amountCents);
+      void saveRef.current("totalCents", amountCents);
     }, 700);
     return () => window.clearTimeout(timer);
-  });
+  }, [
+    pocket.revision,
+    amountCents,
+    dirty,
+    focused,
+    titleOpen,
+    paused,
+    action.busy,
+    action.error,
+  ]);
   return (
     <div className="flex flex-col gap-3 border-t border-border/70 py-3">
       <FieldGroup className="gap-3">

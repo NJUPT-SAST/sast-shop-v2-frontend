@@ -5,12 +5,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useTransition,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { refreshActiveResources } from "@workspace/ui/lib/resource-cache";
 import { resolveCurrentRoutePress } from "../lib/current-route-press";
 
 const REFRESH_DEBOUNCE_MS = 2500;
@@ -37,6 +39,10 @@ interface MobileScrollContextValue {
 const MobileScrollContext = createContext<MobileScrollContextValue | null>(
   null,
 );
+const MobileScrollAtTopContext = createContext<boolean>(true);
+const MobileFooterSetterContext = createContext<
+  ((height: number) => void) | undefined
+>(undefined);
 
 export function MobileScrollProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -85,6 +91,7 @@ export function MobileScrollProvider({ children }: { children: ReactNode }) {
       setPullDistance(autoPull ? 56 : 48);
       viewportRef.current?.scrollTo({ top: 0, behavior: "smooth" });
       refreshStartedAtRef.current = now;
+      refreshActiveResources();
       startRefreshTransition(() => router.refresh());
       return true;
     },
@@ -124,24 +131,41 @@ export function MobileScrollProvider({ children }: { children: ReactNode }) {
     refresh({ autoPull: true });
   }, [isAtTop, refresh, scrollToTop]);
 
+  const contextValue = useMemo<MobileScrollContextValue>(
+    () => ({
+      isAtTop,
+      footerHeight,
+      setFooterHeight,
+      isRefreshing,
+      pullDistance,
+      registerViewport,
+      setPullDistance,
+      syncScrollState,
+      scrollToTop,
+      refresh,
+      handleCurrentRoutePress,
+    }),
+    [
+      isAtTop,
+      footerHeight,
+      isRefreshing,
+      pullDistance,
+      registerViewport,
+      syncScrollState,
+      scrollToTop,
+      refresh,
+      handleCurrentRoutePress,
+    ],
+  );
+
   return (
-    <MobileScrollContext.Provider
-      value={{
-        isAtTop,
-        footerHeight,
-        setFooterHeight,
-        isRefreshing,
-        pullDistance,
-        registerViewport,
-        setPullDistance,
-        syncScrollState,
-        scrollToTop,
-        refresh,
-        handleCurrentRoutePress,
-      }}
-    >
-      {children}
-    </MobileScrollContext.Provider>
+    <MobileFooterSetterContext.Provider value={setFooterHeight}>
+      <MobileScrollAtTopContext.Provider value={isAtTop}>
+        <MobileScrollContext.Provider value={contextValue}>
+          {children}
+        </MobileScrollContext.Provider>
+      </MobileScrollAtTopContext.Provider>
+    </MobileFooterSetterContext.Provider>
   );
 }
 
@@ -156,11 +180,9 @@ export function useMobileScroll() {
 }
 
 export function useMobileScrollAtTop() {
-  const context = useContext(MobileScrollContext);
-  return context?.isAtTop ?? true;
+  return useContext(MobileScrollAtTopContext);
 }
 
 export function useMobileFooter() {
-  const context = useContext(MobileScrollContext);
-  return context?.setFooterHeight;
+  return useContext(MobileFooterSetterContext);
 }

@@ -59,7 +59,9 @@ export function useImageGestures(active: boolean) {
   }, []);
 
   const localPoint = useCallback((point: Point) => {
-    const rect = viewportRef.current!.getBoundingClientRect();
+    const viewport = viewportRef.current;
+    if (!viewport) return { x: 0, y: 0 };
+    const rect = viewport.getBoundingClientRect();
     return {
       x: point.x - rect.left - rect.width / 2,
       y: point.y - rect.top - rect.height / 2,
@@ -140,7 +142,11 @@ export function useImageGestures(active: boolean) {
     if (pointers.current.size >= 2) return;
     const point = { x: event.clientX, y: event.clientY };
     pointers.current.set(event.pointerId, point);
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic or cancelled pointers can reject capture in some WebViews.
+    }
     event.currentTarget.focus({ preventScroll: true });
     if (pointers.current.size === 1) {
       tapStart.current = { point, time: Date.now(), eligible: true };

@@ -100,6 +100,8 @@ describe("listErrandTasks", () => {
             purchasedQuantity: null,
           },
         ],
+        participantCount: 0,
+        participantAvatars: [],
         updatedAt: "2026-06-09T08:31:00.123456Z",
         createdAt: "2026-06-09T08:30:00.000Z",
       },
@@ -226,10 +228,64 @@ describe("listErrandTasks", () => {
         status: "pending_distributing",
         itemCount: 0,
         items: [],
+        participantCount: 0,
+        participantAvatars: [],
         updatedAt: null,
         createdAt: "2026-07-17T08:00:00.000Z",
       },
     ]);
+  });
+
+  it("supports multi-status filter_statuses, keyword search, and embedded participant summary", async () => {
+    const fetchMock = vi.fn(async () =>
+      stubJsonResponse({
+        errandTasks: [
+          {
+            taskId: "7010",
+            storeId: "3001",
+            storeName: "SAST 小卖部",
+            status: "ERRAND_TASK_STATUS_SHOPPING",
+            items: [],
+            participantCount: 3,
+            participantAvatars: ["https://example.test/1.png"],
+            createdAt: "2026-07-18T02:00:00Z",
+          },
+        ],
+        currentPage: 1,
+        totalCount: 1,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      listErrandTasksPage({ ...localOptions, keyword: "单".repeat(201) }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const page = await listErrandTasksPage({
+      ...localOptions,
+      statuses: ["shopping", "distributing"],
+      keyword: "  小卖部  ",
+      page: 1,
+      pageSize: 4,
+    });
+    expect(page.items[0]).toMatchObject({
+      id: "7010",
+      participantCount: 3,
+      participantAvatars: ["https://example.test/1.png"],
+    });
+    await expectConnectRequest(fetchMock, {
+      path: "/sast.sastshopv2.errand.v1.ErrandTaskService/GetErrandTaskList",
+      body: {
+        page: 1,
+        pageSize: 4,
+        filterStatuses: [
+          "ERRAND_TASK_STATUS_SHOPPING",
+          "ERRAND_TASK_STATUS_DISTRIBUTING",
+        ],
+        keyword: "小卖部",
+      },
+    });
   });
 
   it("reads raw proto-name task timestamps for concurrency tokens", async () => {
@@ -644,16 +700,16 @@ describe("captain task detail facades", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     await expectConnectRequestAt(fetchMock, 0, {
-      path: "/sast.sastshopv2.errand.v1.ErrandTaskService/GetErrandTaskList",
-      body: { page: 1, pageSize: 50 },
-    });
-    await expectConnectRequestAt(fetchMock, 1, {
       path: "/sast.sastshopv2.errand.v1.ErrandTaskService/GetDistributingTaskDetail",
       body: { errandTaskId: "7002" },
     });
+    await expectConnectRequestAt(fetchMock, 1, {
+      path: "/sast.sastshopv2.errand.v1.ErrandTaskService/GetErrandTaskList",
+      body: { page: 1, pageSize: 50 },
+    });
   });
 
-  it("uses raw distributing detail timestamp when brief timestamp is missing", async () => {
+  it("uses raw distributing detail timestamp without extra list scan when items are empty", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url =
         typeof input === "string"
@@ -697,7 +753,7 @@ describe("captain task detail facades", () => {
     });
 
     expect(detail.taskUpdatedAt).toBe("2026-07-17T08:00:00.000Z");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("uses provided task item timestamps for distributing detail", async () => {

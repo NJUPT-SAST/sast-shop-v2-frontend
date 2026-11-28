@@ -109,6 +109,7 @@ export function ProfileManagement({
   dataSource,
   connectBaseUrl,
   feedbackFormUrl,
+  onRetry,
 }: {
   initialOverview: ProfileOverview | null;
   error: string | null;
@@ -117,6 +118,7 @@ export function ProfileManagement({
   dataSource: DataSource;
   connectBaseUrl: string;
   feedbackFormUrl: string | null;
+  onRetry?: () => void;
 }) {
   const router = useRouter();
   const { openAgreement } = useTransactionAgreement();
@@ -328,7 +330,9 @@ export function ProfileManagement({
       setAddresses((current) => applySavedAddress(current, saved));
       toast.success("默认地址已更新");
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "默认地址设置失败");
+      toast.error(
+        caught instanceof Error ? caught.message : "默认地址设置失败",
+      );
     } finally {
       actionRef.current = false;
       setPendingAction(null);
@@ -420,7 +424,10 @@ export function ProfileManagement({
           variant="compact"
           title="资料加载失败"
           description={error}
-          onRetry={() => router.refresh()}
+          onRetry={() => {
+            if (onRetry) onRetry();
+            else router.refresh();
+          }}
         />
       ) : null}
 

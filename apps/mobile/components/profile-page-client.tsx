@@ -23,7 +23,7 @@ export function ProfilePageClient({
   connectBaseUrl: string;
   feedbackFormUrl: string | null;
   authRequired: boolean;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const resource = useCachedResource({
     cacheKey: `profile:user:${JSON.stringify([dataSource, connectBaseUrl, authRequired])}`,

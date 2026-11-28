@@ -19,7 +19,7 @@ export function TransactionAgreementProvider({
   const pathname = usePathname();
   return (
     <SharedTransactionAgreementProvider
-      key={pathname}
+      resetKey={pathname}
       presentation="dialog"
       requireUserIdentity={requireUserIdentity}
     >

@@ -22,7 +22,7 @@ export function ProfilePageClient({
   connectBaseUrl: string;
   feedbackFormUrl: string | null;
   authRequired: boolean;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const options = { dataSource, connectBaseUrl };
   const cacheScope = JSON.stringify([dataSource, connectBaseUrl, authRequired]);
@@ -73,6 +73,7 @@ export function ProfilePageClient({
       dataSource={dataSource}
       connectBaseUrl={connectBaseUrl}
       feedbackFormUrl={feedbackFormUrl}
+      onRetry={() => void userResource.refresh()}
     />
   );
 }

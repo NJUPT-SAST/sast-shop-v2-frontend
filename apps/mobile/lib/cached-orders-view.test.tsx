@@ -234,10 +234,8 @@ describe("cached orders list", () => {
       "/orders?tab=pocket&pocketView=member",
     );
     await act(async () => window.dispatchEvent(new PopStateEvent("popstate")));
-    expect(listMyPockets).toHaveBeenLastCalledWith(
-      { perspective: "member" },
-      { dataSource: "mock", connectBaseUrl: "http://localhost/api/connect" },
-    );
+    expect(perspective.textContent).toContain("我参与的");
+    expect(listMyPockets).toHaveBeenCalledTimes(2);
   });
 
   it("loads a restored Pocket tab while ordinary orders are still loading", async () => {
@@ -291,8 +289,9 @@ describe("cached orders list", () => {
     window.history.replaceState(null, "", "/orders?tab=pocket");
     await act(async () => window.dispatchEvent(new PopStateEvent("popstate")));
     expect(container.textContent).toContain("晚餐分摊");
+    expect(listMyPockets).toHaveBeenCalledTimes(1);
     await render("manual-refresh");
-    expect(listMyPockets).toHaveBeenCalledTimes(3);
+    expect(listMyPockets).toHaveBeenCalledTimes(2);
   });
 
   it("shows cached orders on the first commit after navigating back without another request", async () => {

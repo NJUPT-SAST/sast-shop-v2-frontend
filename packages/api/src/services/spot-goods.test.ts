@@ -149,7 +149,43 @@ describe("spot goods service", () => {
       pageSize: 30,
     });
     expect(requests).toEqual([{ page: 2, pageSize: 30, keyword: "ABC_%" }]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses embedded store_name on ListSpotGoods without calling GetStoreList", async () => {
+    const fetchMock = vi.fn(async (input: string | Request) => {
+      const pathname = new URL(typeof input === "string" ? input : input.url)
+        .pathname;
+      expect(pathname).toBe(
+        "/sast.sastshopv2.spot.v1.SpotGoodsService/ListSpotGoods",
+      );
+      return stubJsonResponse({
+        spotGoodsList: [
+          {
+            id: "6001",
+            productTemplate: {
+              id: "4001",
+              title: "矿泉水",
+              storeId: "3001",
+            },
+            salePriceCents: 200,
+            stock: 5,
+            storeName: "SAST 小卖部",
+          },
+        ],
+        currentPage: 1,
+        totalCount: 1,
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await listSpotGoods(localOptions);
+    expect(result.goods).toHaveLength(1);
+    expect(result.goods[0]?.store).toMatchObject({
+      id: "3001",
+      name: "SAST 小卖部",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("lists the authenticated seller in one paginated RPC and keeps zero stock", async () => {

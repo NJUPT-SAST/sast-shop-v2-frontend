@@ -36,7 +36,7 @@ export function ErrandTaskParticipants({
     participantCount: number;
     participantAvatars: string[];
   }>;
-  refreshKey: object;
+  refreshKey: string | object;
 }) {
   const resource = useCachedResource({
     cacheKey,
@@ -74,6 +74,21 @@ export function ErrandTaskParticipants({
     );
   }
   const { participantCount, participantAvatars } = resource.data;
+  return (
+    <ErrandTaskParticipantsSummary
+      participantCount={participantCount}
+      participantAvatars={participantAvatars}
+    />
+  );
+}
+
+export function ErrandTaskParticipantsSummary({
+  participantCount,
+  participantAvatars,
+}: {
+  participantCount: number;
+  participantAvatars: string[];
+}) {
   if (participantCount === 0) return null;
   const visibleCount = Math.min(participantCount, 3);
   return (

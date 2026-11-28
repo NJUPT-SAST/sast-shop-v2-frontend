@@ -45,7 +45,7 @@ export function SellerGoodsManager({
   dataSource: DataSource;
   connectBaseUrl: string;
   authRequired: boolean;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const serviceOptions = useMemo<ServiceOptions>(
     () => ({ dataSource, connectBaseUrl }),
@@ -89,7 +89,7 @@ function SellerGoodsList({
 }: {
   sellerId: string;
   serviceOptions: ServiceOptions;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const router = useRouter();
   const loadPage = useCallback(
@@ -303,7 +303,7 @@ function SellerGoodsList({
                   <ManagedImage
                     fit="contain"
                     soldOut={(detail ?? selected).stock === 0}
-                  src={(detail ?? selected).product.mainImageUrl}
+                    src={(detail ?? selected).product.mainImageUrl}
                     alt=""
                     className="size-12 shrink-0 rounded-lg"
                   />

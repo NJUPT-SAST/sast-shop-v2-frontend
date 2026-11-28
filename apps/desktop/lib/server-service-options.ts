@@ -28,6 +28,9 @@ export async function getServerServiceOptions(): Promise<ServiceOptions> {
       )
     : null;
   const connectUrl = new URL(desktopAppConfig.connectBaseUrl);
+  const connectPath = connectUrl.pathname.endsWith("/")
+    ? connectUrl.pathname
+    : `${connectUrl.pathname}/`;
   return {
     ...options,
     currentUser: currentUser ?? undefined,
@@ -42,7 +45,7 @@ export async function getServerServiceOptions(): Promise<ServiceOptions> {
       );
       if (
         target.origin !== connectUrl.origin ||
-        !target.pathname.startsWith(`${connectUrl.pathname}/`)
+        !target.pathname.startsWith(connectPath)
       ) {
         throw new Error("拒绝向非 Connect 代理目标转发会话");
       }

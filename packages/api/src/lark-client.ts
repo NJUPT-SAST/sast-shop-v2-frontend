@@ -111,11 +111,21 @@ export function isLarkMobileClientEnvironment(
 
 export function subscribeLarkEnvironment(onChange: () => void): () => void {
   if (typeof window === "undefined") return () => undefined;
-  document.addEventListener("load", onChange, true);
+  const onDocumentLoad = (event: Event) => {
+    const target = event.target;
+    if (
+      target === document ||
+      (typeof HTMLScriptElement !== "undefined" &&
+        target instanceof HTMLScriptElement)
+    ) {
+      onChange();
+    }
+  };
+  document.addEventListener("load", onDocumentLoad, true);
   window.addEventListener("pageshow", onChange);
   window.addEventListener("focus", onChange);
   return () => {
-    document.removeEventListener("load", onChange, true);
+    document.removeEventListener("load", onDocumentLoad, true);
     window.removeEventListener("pageshow", onChange);
     window.removeEventListener("focus", onChange);
   };
@@ -257,7 +267,7 @@ async function authorizeLarkPage(
   signingUrl: string,
   jsApiList: LarkJsapiName[],
 ): Promise<void> {
-  const navigation = window.performance.getEntriesByType?.("navigation")[0];
+  const navigation = window.performance?.getEntriesByType?.("navigation")?.[0];
   let entryUrl: string | undefined;
   if (navigation?.name) {
     try {

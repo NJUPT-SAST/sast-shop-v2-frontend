@@ -95,6 +95,7 @@ export async function listBuyerErrandOrders(
   options: ServiceOptions & {
     storeId?: string;
     status?: BuyerErrandOrderStatusFilter;
+    keyword?: string;
     page?: number;
     pageSize?: number;
   } = {},
@@ -107,6 +108,7 @@ export async function listBuyerErrandOrdersPage(
   options: ServiceOptions & {
     storeId?: string;
     status?: BuyerErrandOrderStatusFilter;
+    keyword?: string;
     page?: number;
     pageSize?: number;
   } = {},
@@ -193,9 +195,14 @@ export async function getBuyerErrandOrderCaptainContact(
 function parseListBuyerErrandOrdersOptions(options: {
   storeId?: string;
   status?: BuyerErrandOrderStatusFilter;
+  keyword?: string;
   page?: number;
   pageSize?: number;
 }) {
+  const keyword = (options.keyword ?? "").trim();
+  if ([...keyword].length > 200) {
+    throw new ValidationError("搜索关键词不能超过 200 个字符");
+  }
   return {
     page: parsePositiveInteger(options.page ?? 1, "页码不正确"),
     pageSize: parsePositiveInteger(options.pageSize ?? 50, "每页数量不正确"),
@@ -205,6 +212,7 @@ function parseListBuyerErrandOrdersOptions(options: {
     ...(options.status
       ? { statusFilter: parseStatusFilter(options.status) }
       : {}),
+    ...(keyword ? { keyword } : {}),
   };
 }
 

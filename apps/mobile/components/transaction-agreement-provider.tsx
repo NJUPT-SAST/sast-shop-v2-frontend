@@ -15,7 +15,10 @@ export function TransactionAgreementProvider({
 }) {
   const pathname = usePathname();
   return (
-    <AgreementProvider key={pathname} requireUserIdentity={requireUserIdentity}>
+    <AgreementProvider
+      resetKey={pathname}
+      requireUserIdentity={requireUserIdentity}
+    >
       {children}
     </AgreementProvider>
   );

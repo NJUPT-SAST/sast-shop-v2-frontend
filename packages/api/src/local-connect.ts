@@ -54,7 +54,7 @@ export async function requestLocal<T>(
     // A lost write response can still have changed server data.
     if (
       typeof window !== "undefined" &&
-      !/^(get|list|validate)/.test(feature)
+      !/^(get|list|validate|search|preview)/.test(feature)
     ) {
       window.dispatchEvent(new Event("sast-shop:data-changed"));
     }

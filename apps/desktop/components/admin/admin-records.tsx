@@ -236,6 +236,10 @@ export function AdminRecordsView({
                       variant="outline"
                       size="sm"
                       onClick={() => {
+                        if (selectedId === record.id) {
+                          void loadDetail(record.id);
+                          return;
+                        }
                         detailEpoch.current++;
                         setDetail(null);
                         setSelectedId(record.id);

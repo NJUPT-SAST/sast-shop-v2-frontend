@@ -1,29 +1,14 @@
-import { PublishSpotForm } from "@/components/publish-spot-form";
+import { Suspense } from "react";
+import { PublishSpotPageClient } from "@/components/publish-spot-page-client";
 import { mobileAppConfig } from "@/lib/app-config";
 
-type PublishSpotPageProps = {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-};
-
-export default async function PublishSpotPage({
-  searchParams,
-}: PublishSpotPageProps) {
-  const query: Record<string, string | string[] | undefined> =
-    await (searchParams ?? Promise.resolve({}));
-  const entry = firstValue(query.entry);
-  const barcode = firstValue(query.barcode) ?? "";
-
+export default function PublishSpotPage() {
   return (
-    <PublishSpotForm
-      key={`${entry}:${barcode}`}
-      dataSource={mobileAppConfig.dataSource}
-      connectBaseUrl={mobileAppConfig.connectBaseUrl}
-      entry={entry === "scan" ? "scan" : "manual"}
-      initialBarcode={barcode}
-    />
+    <Suspense fallback={null}>
+      <PublishSpotPageClient
+        dataSource={mobileAppConfig.dataSource}
+        connectBaseUrl={mobileAppConfig.connectBaseUrl}
+      />
+    </Suspense>
   );
-}
-
-function firstValue(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
 }

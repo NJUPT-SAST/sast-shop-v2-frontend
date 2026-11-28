@@ -3,6 +3,7 @@ import { mapLifecycleRound, parseLifecycleRound } from "../lifecycle-round";
 import { createClient } from "@connectrpc/connect";
 import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import type { ProductTemplate as ProtoProductTemplate } from "../gen/sast/sastshopv2/catalog/v1/product_template_pb";
+import type { Store as ProtoStore } from "../gen/sast/sastshopv2/catalog/v1/store_pb";
 import type { ErrandDemandByStore as ProtoErrandDemandByStore } from "../gen/sast/sastshopv2/errand/v1/errand_demand_by_store_pb";
 import type { ErrandDemandDetail as ProtoErrandDemandDetail } from "../gen/sast/sastshopv2/errand/v1/errand_demand_detail_pb";
 import type { ErrandDemandDetailRequester as ProtoErrandDemandDetailRequester } from "../gen/sast/sastshopv2/errand/v1/errand_demand_detail_requester_pb";
@@ -11,6 +12,7 @@ import { resolveDataSource, type ServiceOptions } from "../data-source";
 import { FeatureUnavailableError, ValidationError } from "../errors";
 import { createPageResult, type PageResult } from "../pagination";
 import { createLocalTransport, requestLocal } from "../local-connect";
+import type { Store } from "./catalog";
 import type { ProductTemplate } from "./product-templates";
 
 const MAX_SIGNED_INT64 = 9223372036854775807n;
@@ -75,6 +77,11 @@ export interface ErrandDemandDetailGroup {
   requesters: ErrandDemandRequester[];
 }
 
+export interface ErrandDemandStoreDetail {
+  store: Store | null;
+  details: ErrandDemandDetailGroup[];
+}
+
 export async function createErrandDemand(
   input: CreateErrandDemandInput,
   options: ServiceOptions = {},
@@ -107,37 +114,41 @@ export async function updateErrandDemand(
   const dataSource = resolveDataSource(options);
 
   if (dataSource === "mock" || dataSource === "local") {
+    if (input.items.length === 0) {
+      throw new ValidationError("跑腿需求商品不能为空");
+    }
+    const updatedAt = parseOptionalTimestamp(input.updatedAt, "更新时间不正确");
+    const request = {
+      lifecycleRound: parseLifecycleRound(input.lifecycleRound),
+      errandDemandId: parseInt64(input.errandDemandId, "跑腿订单 ID 不正确"),
+      storeId: parseInt64(input.storeId, "店铺 ID 不正确"),
+      deadline: parseRequiredTimestamp(input.deadline, "期望送达时间不正确"),
+      demandItems: input.items.map((item) => {
+        const itemUpdatedAt = parseOptionalTimestamp(
+          item.updatedAt,
+          "商品更新时间不正确",
+        );
+        return {
+          productTemplateId: parseInt64(
+            item.productTemplateId,
+            "商品模板 ID 不正确",
+          ),
+          quantity: parsePositiveInteger(item.quantity, "跑腿需求数量不正确"),
+          serviceFeePerUnitCents: parseNonNegativeInteger(
+            item.serviceFeePerUnitCents,
+            "跑腿费不正确",
+          ),
+          ...(itemUpdatedAt ? { updatedAt: itemUpdatedAt } : {}),
+        };
+      }),
+      ...(updatedAt ? { updatedAt } : {}),
+    };
     const client = createClient(
       ErrandDemandService,
       createLocalTransport(options),
     );
-    const updatedAt = parseOptionalTimestamp(input.updatedAt, "更新时间不正确");
     await requestLocal("updateErrandDemand", () =>
-      client.updateErrandDemand({
-        lifecycleRound: parseLifecycleRound(input.lifecycleRound),
-        errandDemandId: parseInt64(input.errandDemandId, "跑腿订单 ID 不正确"),
-        storeId: parseInt64(input.storeId, "店铺 ID 不正确"),
-        deadline: parseRequiredTimestamp(input.deadline, "期望送达时间不正确"),
-        demandItems: input.items.map((item) => {
-          const itemUpdatedAt = parseOptionalTimestamp(
-            item.updatedAt,
-            "商品更新时间不正确",
-          );
-          return {
-            productTemplateId: parseInt64(
-              item.productTemplateId,
-              "商品模板 ID 不正确",
-            ),
-            quantity: parsePositiveInteger(item.quantity, "跑腿需求数量不正确"),
-            serviceFeePerUnitCents: parseNonNegativeInteger(
-              item.serviceFeePerUnitCents,
-              "跑腿费不正确",
-            ),
-            ...(itemUpdatedAt ? { updatedAt: itemUpdatedAt } : {}),
-          };
-        }),
-        ...(updatedAt ? { updatedAt } : {}),
-      }),
+      client.updateErrandDemand(request),
     );
     return;
   }
@@ -155,20 +166,21 @@ export async function cancelErrandDemand(
   const dataSource = resolveDataSource(options);
 
   if (dataSource === "mock" || dataSource === "local") {
-    const client = createClient(
-      ErrandDemandService,
-      createLocalTransport(options),
-    );
     const updatedAt = parseOptionalTimestamp(
       options.updatedAt,
       "更新时间不正确",
     );
+    const request = {
+      lifecycleRound: parseLifecycleRound(options.lifecycleRound),
+      errandDemandId: parseInt64(errandDemandId, "跑腿订单 ID 不正确"),
+      ...(updatedAt ? { updatedAt } : {}),
+    };
+    const client = createClient(
+      ErrandDemandService,
+      createLocalTransport(options),
+    );
     await requestLocal("cancelErrandDemand", () =>
-      client.cancelErrandDemand({
-        lifecycleRound: parseLifecycleRound(options.lifecycleRound),
-        errandDemandId: parseInt64(errandDemandId, "跑腿订单 ID 不正确"),
-        ...(updatedAt ? { updatedAt } : {}),
-      }),
+      client.cancelErrandDemand(request),
     );
     return;
   }
@@ -229,27 +241,37 @@ export async function listErrandDemandStoresPage(
   throw new FeatureUnavailableError("listErrandDemandStores");
 }
 
-export async function getErrandDemandDetails(
+export async function getErrandDemandDetail(
   input: { storeId: string },
   options: ServiceOptions = {},
-): Promise<ErrandDemandDetailGroup[]> {
+): Promise<ErrandDemandStoreDetail> {
   const dataSource = resolveDataSource(options);
 
   if (dataSource === "mock" || dataSource === "local") {
+    const storeId = parseInt64(input.storeId, "店铺 ID 不正确");
     const client = createClient(
       ErrandDemandService,
       createLocalTransport(options),
     );
     const response = await requestLocal("getErrandDemandDetails", () =>
-      client.getDemandDetail({
-        storeId: parseInt64(input.storeId, "店铺 ID 不正确"),
-      }),
+      client.getDemandDetail({ storeId }),
     );
 
-    return response.details.map(mapErrandDemandDetail);
+    return {
+      store: mapStore(response.store),
+      details: response.details.map(mapErrandDemandDetail),
+    };
   }
 
   throw new FeatureUnavailableError("getErrandDemandDetails");
+}
+
+export async function getErrandDemandDetails(
+  input: { storeId: string },
+  options: ServiceOptions = {},
+): Promise<ErrandDemandDetailGroup[]> {
+  const result = await getErrandDemandDetail(input, options);
+  return result.details;
 }
 
 function parseCreateErrandDemandInput(input: CreateErrandDemandInput) {
@@ -326,6 +348,17 @@ function mapErrandDemandRequester(
     errandDemandItemId: requester.errandDemandItemId.toString(),
     deadline: formatTimestamp(requester.deadline),
     updatedAt: formatProtoTimestamp(requester.updatedAt),
+  };
+}
+
+function mapStore(store: ProtoStore | undefined): Store | null {
+  if (!store) return null;
+  return {
+    id: store.id.toString(),
+    name: store.name,
+    address: store.address,
+    logoUrl: store.logoUrl,
+    themeColor: store.themeColor,
   };
 }
 

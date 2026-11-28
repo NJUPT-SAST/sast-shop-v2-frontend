@@ -59,7 +59,7 @@ export async function POST(
     return failure(404, "not_found", "未知管理接口");
   if (!hasTrustedRequestOrigin(request.headers, desktopAppConfig.appOrigin))
     return failure(403, "permission_denied", "请求来源不正确");
-  const abort = createConnectProxyAbort(request.signal);
+  const abort = createConnectProxyAbort(request.signal, 20_000);
   try {
     const { options } = await requireAdmin();
     const headers = new Headers();

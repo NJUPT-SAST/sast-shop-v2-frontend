@@ -10,7 +10,7 @@ import "sast/sastshopv2/spot/v1/spot_order.proto";
 import "sast/sastshopv2/spot/v1/spot_order_status.proto";
 
 message ListSpotOrderRequest {
-  // 店铺 ID
+  // 店铺 ID，0 表示全部店铺
   int64 store_id = 1;
   // 买家或卖家视角
   SpotGoodsPerspective perspective = 2;
@@ -18,6 +18,8 @@ message ListSpotOrderRequest {
   optional SpotOrderStatus filter_status = 3;
   int32 page = 4;
   int32 page_size = 5;
+  // 可选关键词：大小写无关字面子串，匹配订单号、商品标题/规格快照或店铺名；去除首尾空白后最多 200 个字符
+  string keyword = 6;
 }
 
 message ListSpotOrderResponse {
@@ -71,7 +73,7 @@ message CompleteSpotOrderResponse {
 }
 
 service SpotOrderService {
-  // 获取当前用户在指定店铺下的现货订单列表
+  // 获取当前用户在指定店铺（store_id 为 0 时为全部店铺）下的现货订单列表
   rpc ListSpotOrder(ListSpotOrderRequest) returns (ListSpotOrderResponse);
 
   // 买家从现货购物车批量创建订单

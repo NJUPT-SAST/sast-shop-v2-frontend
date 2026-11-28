@@ -42,7 +42,7 @@ export function GroupOverviewClient({
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const options = { dataSource, connectBaseUrl };
   const cacheScope = JSON.stringify([dataSource, connectBaseUrl]);
@@ -55,12 +55,13 @@ export function GroupOverviewClient({
   const tasksResource = useCachedResource({
     cacheKey: `group:tasks:${cacheScope}`,
     load: async () => {
-      const pages = await Promise.all(
-        activeStatuses.map((status) =>
-          listErrandTasks({ ...options, status, page: 1, pageSize: 4 }),
-        ),
-      );
-      return getActiveErrandTasks(pages.flat()).filter(
+      const tasks = await listErrandTasks({
+        ...options,
+        statuses: activeStatuses,
+        page: 1,
+        pageSize: 4,
+      });
+      return getActiveErrandTasks(tasks).filter(
         (task, index, sorted) =>
           sorted.findIndex((candidate) => candidate.id === task.id) === index,
       );

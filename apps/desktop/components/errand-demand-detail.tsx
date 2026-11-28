@@ -451,17 +451,19 @@ function nameInitial(name: string): string {
   return name.trim().slice(0, 1).toUpperCase();
 }
 
+const demandDeadlineFormatter = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 function formatDeadline(value: string | null): string {
   if (!value) return "未设置";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "未设置";
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
+  return demandDeadlineFormatter.format(date);
 }
 
 export function ErrandDemandDetail(

@@ -14,6 +14,7 @@ import {
   createSpotOrders,
   getBill,
   getSpotGoods,
+  getStore,
   listSpotGoods,
   listPaymentQrCodes,
   payBill,
@@ -260,8 +261,8 @@ export function SpotMarketplace({
   const isOutOfStock = (selectedProduct?.stock ?? 1) <= 0;
   const isOwnGoods = Boolean(
     currentUserId &&
-      selectedProduct &&
-      selectedProduct.sellerId === currentUserId,
+    selectedProduct &&
+    selectedProduct.sellerId === currentUserId,
   );
 
   useEffect(() => {
@@ -305,7 +306,12 @@ export function SpotMarketplace({
     setQuantity(1);
 
     try {
-      const detail = await getSpotGoods(product.id, serviceOptions);
+      const [detail, store] = await Promise.all([
+        getSpotGoods(product.id, serviceOptions),
+        !product.storeAddress && product.storeId
+          ? getStore(product.storeId, serviceOptions).catch(() => null)
+          : Promise.resolve(null),
+      ]);
       if (
         detailRequestRef.current !== requestId ||
         detail.product.storeId !== product.storeId
@@ -314,8 +320,16 @@ export function SpotMarketplace({
         return;
       }
 
+      const resolvedBrief = store
+        ? {
+            ...product,
+            storeName: store.name || product.storeName,
+            storeAddress: store.address || product.storeAddress,
+          }
+        : product;
+      setSelectedBrief(resolvedBrief);
       setRawDetail(detail);
-      setSelectedProduct(mapSpotProductDetail(product, detail));
+      setSelectedProduct(mapSpotProductDetail(resolvedBrief, detail));
       setDetailStatus("idle");
     } catch {
       if (detailRequestRef.current === requestId) setDetailStatus("error");
@@ -646,137 +660,135 @@ export function SpotMarketplace({
         />
       </StickySearchBar>
 
-          {searching ? <SpotGoodsLoadingSkeletons /> : null}
-          {pageError ? (
-            <LoadFailure
-              variant="page"
-              title="现货加载失败"
-              description={pageError}
-              onRetry={() =>
-                keyword ? void search.refresh() : router.refresh()
-              }
-            />
-          ) : null}
+      {searching ? <SpotGoodsLoadingSkeletons /> : null}
+      {pageError ? (
+        <LoadFailure
+          variant="page"
+          title="现货加载失败"
+          description={pageError}
+          onRetry={() => (keyword ? void search.refresh() : router.refresh())}
+        />
+      ) : null}
 
-          {!pageError && !searching && spotGoods.length > 0 ? (
-            <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-              {spotGoods.map((product, index) => (
-                <button
-                  key={product.id}
-                  type="button"
-                  className="rounded-2xl text-left outline-none transition-transform active:scale-[0.99] focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transform-none"
-                  onClick={() => {
-                    void openDetail(product);
-                  }}
-                >
-                  <Card className="h-full overflow-hidden rounded-2xl border-border/60 py-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors hover:border-primary/30">
-                    <div className="relative overflow-hidden">
-                      <ManagedImage
-                        fit="contain"
-                        soldOut={product.stock === 0}
-                        src={product.imageUrl}
-                        loading={index < 4 ? "eager" : "lazy"}
-                        fetchPriority={index === 0 ? "high" : undefined}
-                        alt={product.title}
-                        sizes="(max-width: 640px) calc((100vw - 48px) / 2), 288px"
-                        className="aspect-square"
+      {!pageError && !searching && spotGoods.length > 0 ? (
+        <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+          {spotGoods.map((product, index) => (
+            <button
+              key={product.id}
+              type="button"
+              className="rounded-2xl text-left outline-none transition-transform active:scale-[0.99] focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transform-none"
+              onClick={() => {
+                void openDetail(product);
+              }}
+            >
+              <Card className="h-full overflow-hidden rounded-2xl border-border/60 py-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors hover:border-primary/30">
+                <div className="relative overflow-hidden">
+                  <ManagedImage
+                    fit="contain"
+                    soldOut={product.stock === 0}
+                    src={product.imageUrl}
+                    loading={index < 4 ? "eager" : "lazy"}
+                    fetchPriority={index === 0 ? "high" : undefined}
+                    alt={product.title}
+                    sizes="(max-width: 640px) calc((100vw - 48px) / 2), 288px"
+                    className="aspect-square"
+                  />
+                  {product.stock > 0 && product.stock <= 5 ? (
+                    <Badge
+                      variant="attention"
+                      className="pointer-events-none absolute top-2 right-2 px-1.5 py-0 text-[11px] shadow-xs"
+                    >
+                      仅剩 {product.stock}
+                    </Badge>
+                  ) : null}
+                </div>
+                <CardHeader className="gap-1 px-3 pt-2.5 pb-1">
+                  <CardTitle className="line-clamp-2 text-sm leading-snug">
+                    {product.title}
+                  </CardTitle>
+                  {product.description ? (
+                    <p className="line-clamp-1 text-xs text-muted-foreground">
+                      {product.description}
+                    </p>
+                  ) : null}
+                </CardHeader>
+                <CardContent className="flex flex-col gap-1.5 px-3 pt-0.5 pb-3">
+                  <div className="flex min-w-0 items-baseline gap-1.5">
+                    <span className="inline-flex min-w-0 items-baseline font-bold tabular-nums text-primary">
+                      <span className="text-xs font-semibold">¥</span>
+                      <span className="truncate text-lg leading-none tracking-tight">
+                        {formatPrice(product.price).replace(/^¥/, "")}
+                      </span>
+                    </span>
+                    {product.originalPrice > product.price ? (
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground line-through">
+                        {formatPrice(product.originalPrice)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span className="flex min-w-0 items-center gap-1">
+                      <RiStore2Line
+                        className="size-3.5 shrink-0"
+                        aria-hidden="true"
                       />
-                      {product.stock > 0 && product.stock <= 5 ? (
-                        <Badge
-                          variant="attention"
-                          className="pointer-events-none absolute top-2 right-2 px-1.5 py-0 text-[11px] shadow-xs"
-                        >
-                          仅剩 {product.stock}
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <CardHeader className="gap-1 px-3 pt-2.5 pb-1">
-                      <CardTitle className="line-clamp-2 text-sm leading-snug">
-                        {product.title}
-                      </CardTitle>
-                      {product.description ? (
-                        <p className="line-clamp-1 text-xs text-muted-foreground">
-                          {product.description}
-                        </p>
-                      ) : null}
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-1.5 px-3 pt-0.5 pb-3">
-                      <div className="flex min-w-0 items-baseline gap-1.5">
-                        <span className="inline-flex min-w-0 items-baseline font-bold tabular-nums text-primary">
-                          <span className="text-xs font-semibold">¥</span>
-                          <span className="truncate text-lg leading-none tracking-tight">
-                            {formatPrice(product.price).replace(/^¥/, "")}
-                          </span>
-                        </span>
-                        {product.originalPrice > product.price ? (
-                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground line-through">
-                            {formatPrice(product.originalPrice)}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                        <span className="flex min-w-0 items-center gap-1">
-                          <RiStore2Line
-                            className="size-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{product.storeName}</span>
-                        </span>
-                        <span className="shrink-0 tabular-nums">
-                          {product.stock === 0 ? "售罄" : `余${product.stock}`}
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </button>
-              ))}
-            </section>
-          ) : null}
+                      <span className="truncate">{product.storeName}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      {product.stock === 0 ? "售罄" : `余${product.stock}`}
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+            </button>
+          ))}
+        </section>
+      ) : null}
 
-          {!pageError &&
-          !searching &&
-          spotGoods.length === 0 &&
-          !loadingMore &&
-          !hasMore ? (
-            <Empty
-              illustration={
-                <BrandIllustration
-                  name={keyword ? "search-empty" : "spot-empty"}
-                  size={112}
-                />
-              }
-              className="flex-1"
-              title={keyword ? "没有匹配的商品" : "暂无在售商品"}
-              action={
-                keyword ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setQuery("")}
-                  >
-                    清空搜索
-                  </Button>
-                ) : undefined
-              }
+      {!pageError &&
+      !searching &&
+      spotGoods.length === 0 &&
+      !loadingMore &&
+      !hasMore ? (
+        <Empty
+          illustration={
+            <BrandIllustration
+              name={keyword ? "search-empty" : "spot-empty"}
+              size={112}
             />
-          ) : null}
+          }
+          className="flex-1"
+          title={keyword ? "没有匹配的商品" : "暂无在售商品"}
+          action={
+            keyword ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setQuery("")}
+              >
+                清空搜索
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
 
-          {!pageError && !searching ? (
-            <InfiniteListStatus
-              hasMore={hasMore}
-              loading={loadingMore}
-              error={loadMoreError}
-              hasItems={totalCount > 0}
-              onLoadMore={() => void loadMore()}
-              loadingFallback={<SpotGoodsLoadingSkeletons />}
-              endMessageClassName="pt-6"
-              endMessage={
-                keyword
-                  ? `搜索完成，共找到 ${totalCount} 件商品`
-                  : `已经到底，共 ${loadedGoods.length} 件商品`
-              }
-            />
-          ) : null}
+      {!pageError && !searching ? (
+        <InfiniteListStatus
+          hasMore={hasMore}
+          loading={loadingMore}
+          error={loadMoreError}
+          hasItems={totalCount > 0}
+          onLoadMore={() => void loadMore()}
+          loadingFallback={<SpotGoodsLoadingSkeletons />}
+          endMessageClassName="pt-6"
+          endMessage={
+            keyword
+              ? `搜索完成，共找到 ${totalCount} 件商品`
+              : `已经到底，共 ${loadedGoods.length} 件商品`
+          }
+        />
+      ) : null}
 
       <ResponsiveDialog
         open={detailOpen}
@@ -861,7 +873,8 @@ export function SpotMarketplace({
                         {rawDetail.product.title}
                       </span>
                       <span className="truncate text-xs leading-4 text-muted-foreground">
-                        {rawDetail.product.description || "点击修改商品模板信息"}
+                        {rawDetail.product.description ||
+                          "点击修改商品模板信息"}
                       </span>
                     </span>
                     <RiEditLine

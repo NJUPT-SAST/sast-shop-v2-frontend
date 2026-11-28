@@ -177,9 +177,7 @@ async function proxy(request: NextRequest, context: Context) {
       upstream.headers,
       blockedResponseHeaders,
     );
-    if (upstream.status === 401) {
-      responseHeaders.set("cache-control", "no-store");
-    }
+    responseHeaders.set("cache-control", "no-store");
     return new NextResponse(upstream.body, {
       status: upstream.status,
       statusText: upstream.statusText,
@@ -189,7 +187,7 @@ async function proxy(request: NextRequest, context: Context) {
     if (error instanceof RangeError) {
       return NextResponse.json(
         { error: "Request body is too large" },
-        { status: 413 },
+        { status: 413, headers: { "cache-control": "no-store" } },
       );
     }
     if (upstreamAbort.didTimeout()) {

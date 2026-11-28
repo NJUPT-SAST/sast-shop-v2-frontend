@@ -61,11 +61,25 @@ type DialogState =
   | { type: "confirm_complete" }
   | { type: "confirm_cancel" };
 
+const shoppingDeadlineFormatter = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 function formatDeadline(deadline?: string | null): string {
   if (!deadline) return "";
   const d = new Date(deadline);
   if (isNaN(d.getTime())) return "";
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const parts = shoppingDeadlineFormatter.formatToParts(d);
+  const month = parts.find((p) => p.type === "month")?.value ?? "";
+  const day = parts.find((p) => p.type === "day")?.value ?? "";
+  const hour = parts.find((p) => p.type === "hour")?.value ?? "";
+  const minute = parts.find((p) => p.type === "minute")?.value ?? "";
+  return `${month}月${day}日 ${hour}:${minute}`;
 }
 
 function isPurchased(item: ShoppingTaskItem): boolean {

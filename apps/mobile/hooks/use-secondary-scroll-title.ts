@@ -55,7 +55,13 @@ export function useSecondaryScrollTitle() {
       publishTitle();
     };
 
-    const mutationObserver = new MutationObserver(updateTitle);
+    const mutationObserver = new MutationObserver(() => {
+      if (heading && heading.isConnected) {
+        publishTitle();
+        return;
+      }
+      updateTitle();
+    });
     mutationObserver.observe(main, {
       childList: true,
       subtree: true,

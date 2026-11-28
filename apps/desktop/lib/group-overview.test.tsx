@@ -58,8 +58,8 @@ describe("desktop group overview", () => {
   it("shows an active task even when the first unfiltered page contains terminal tasks", async () => {
     listStores.mockResolvedValue([]);
     listErrandTasks.mockImplementation(
-      async ({ status }: { status?: string }) =>
-        status === "shopping"
+      async ({ statuses }: { statuses?: string[] }) =>
+        statuses?.includes("shopping")
           ? [
               {
                 id: "7002",
@@ -67,33 +67,41 @@ describe("desktop group overview", () => {
                 status: "shopping",
                 itemCount: 2,
                 items: [],
+                participantCount: 2,
+                participantAvatars: [],
                 createdAt: "2026-10-05T08:00:00Z",
               },
             ]
-          : status
-            ? []
-            : [
-                {
-                  id: "7001",
-                  storeName: "已结束的店铺",
-                  status: "completed",
-                  itemCount: 1,
-                  createdAt: "2026-10-05T09:00:00Z",
-                },
-              ],
+          : [
+              {
+                id: "7001",
+                storeName: "已结束的店铺",
+                status: "completed",
+                itemCount: 1,
+                items: [],
+                participantCount: 1,
+                participantAvatars: [],
+                createdAt: "2026-10-05T09:00:00Z",
+              },
+            ],
     );
 
     await act(async () => root.render(<GroupPage />));
     const html = container.innerHTML;
 
-    expect(
-      listErrandTasks.mock.calls.map(([options]) => options.status),
-    ).toEqual([
-      "shopping",
-      "pending_distributing",
-      "distributing",
-      "collecting_payment",
-    ]);
+    expect(listErrandTasks).toHaveBeenCalledTimes(1);
+    expect(listErrandTasks).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statuses: [
+          "shopping",
+          "pending_distributing",
+          "distributing",
+          "collecting_payment",
+        ],
+        page: 1,
+        pageSize: 4,
+      }),
+    );
     expect(html).toContain("进行中的小卖部");
     expect(html).not.toContain("已结束的店铺");
   });

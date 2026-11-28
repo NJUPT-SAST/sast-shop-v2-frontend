@@ -1,7 +1,7 @@
 "use client";
-import { useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "@/components/mobile-link";
-import { listMyPockets } from "@sast-shop/api";
+import { listMyPockets, type WestPocket } from "@sast-shop/api";
 import { Badge } from "@workspace/ui/components/badge";
 import {
   Avatar,
@@ -11,6 +11,7 @@ import {
 import { RiUser3Line } from "@remixicon/react";
 import { InfiniteListStatus } from "@workspace/ui/components/infinite-list-status";
 import { Empty } from "@workspace/ui/components/empty";
+import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import { BrandIllustration } from "../brand-illustration";
 import {
   Card,
@@ -18,13 +19,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card";
-import { pocketMoney, pocketStatusLabel } from "@/lib/pocket";
+import { pocketError, pocketMoney, pocketStatusLabel } from "@/lib/pocket";
 import {
   PocketError,
   PocketLoading,
   usePocketAction,
   usePocketOptions,
-  usePocketResource,
 } from "./shared";
 
 export function PocketList({
@@ -36,31 +36,58 @@ export function PocketList({
 }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4">
-      <PocketListContent
-        key={`${perspective}:${refreshKey}`}
-        perspective={perspective}
-      />
+      <PocketListContent perspective={perspective} refreshKey={refreshKey} />
     </div>
   );
 }
 function PocketListContent({
   perspective,
+  refreshKey,
 }: {
   perspective: "owner" | "member";
+  refreshKey: string;
 }) {
   const options = usePocketOptions();
-  const { data, setData, error, refresh } = usePocketResource(
-    useCallback(
-      () => listMyPockets({ perspective }, options),
-      [perspective, options],
-    ),
-  );
+  const cacheScope = JSON.stringify([
+    options.dataSource ?? "local",
+    options.connectBaseUrl ?? "",
+  ]);
+  const resource = useCachedResource({
+    cacheKey: `pocket:list:${perspective}:${cacheScope}`,
+    load: () => listMyPockets({ perspective }, options),
+    staleTime: 15_000,
+    refreshKey,
+  });
+  const [extraState, setExtraState] = useState<{
+    source: object | null;
+    pockets: WestPocket[];
+    nextPageToken: string | null;
+  }>({ source: null, pockets: [], nextPageToken: null });
+  const sourceRef = useRef<object | null>(null);
+
+  useEffect(() => {
+    sourceRef.current = resource.data ?? null;
+  }, [resource.data]);
+
+  const data = resource.data;
+  const error = resource.error ? pocketError(resource.error) : "";
+  const hasExtra = Boolean(data && extraState.source === data);
+  const pockets = data
+    ? hasExtra
+      ? mergePockets(data.pockets, extraState.pockets)
+      : data.pockets
+    : [];
+  const nextPageToken = data
+    ? hasExtra && extraState.nextPageToken !== null
+      ? extraState.nextPageToken
+      : data.nextPageToken
+    : "";
   const action = usePocketAction();
   return (
     <>
-      <PocketError message={error} retry={refresh} />
+      <PocketError message={error} retry={() => void resource.refresh()} />
       {!data && !error ? <PocketLoading /> : null}
-      {data?.pockets.length === 0 ? (
+      {data && pockets.length === 0 ? (
         <Empty
           illustration={<BrandIllustration name="pocket" size={80} />}
           title="还没有 Pocket"
@@ -72,7 +99,7 @@ function PocketListContent({
         />
       ) : null}
       <div className="grid min-w-0 gap-3 md:grid-cols-2">
-        {data?.pockets.map((pocket) => (
+        {pockets.map((pocket) => (
           <Link
             key={pocket.id}
             href={`/pocket/${pocket.id}`}
@@ -131,32 +158,32 @@ function PocketListContent({
           </Link>
         ))}
       </div>
-      {data && data.pockets.length > 0 ? (
+      {data && pockets.length > 0 ? (
         <div className="pt-4">
           <InfiniteListStatus
-            hasMore={Boolean(data.nextPageToken)}
+            hasMore={Boolean(nextPageToken)}
             loading={action.busy}
             error={Boolean(action.error)}
-            hasItems={data.pockets.length > 0}
+            hasItems={pockets.length > 0}
             loadingFallback={<PocketLoading />}
             onLoadMore={() => {
-              void action.run(`more:${data.nextPageToken}`, async () => {
+              const source = data;
+              const pageToken = nextPageToken;
+              if (!pageToken) return;
+              void action.run(`more:${pageToken}`, async () => {
                 const next = await listMyPockets(
-                  { perspective, pageToken: data.nextPageToken },
+                  { perspective, pageToken },
                   options,
                 );
-                const existing = new Set(
-                  data.pockets.map((pocket) => pocket.id),
-                );
-                setData({
-                  pockets: [
-                    ...data.pockets,
-                    ...next.pockets.filter(
-                      (pocket) => !existing.has(pocket.id),
-                    ),
-                  ],
+                if (sourceRef.current !== source) return;
+                setExtraState((current) => ({
+                  source,
+                  pockets: mergePockets(
+                    current.source === source ? current.pockets : [],
+                    next.pockets,
+                  ),
                   nextPageToken: next.nextPageToken,
-                });
+                }));
               });
             }}
           />
@@ -164,4 +191,12 @@ function PocketListContent({
       ) : null}
     </>
   );
+}
+
+function mergePockets(
+  current: readonly WestPocket[],
+  incoming: readonly WestPocket[],
+): WestPocket[] {
+  const seen = new Set(current.map((item) => item.id));
+  return [...current, ...incoming.filter((item) => !seen.has(item.id))];
 }

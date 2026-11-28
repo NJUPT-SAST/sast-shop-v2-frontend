@@ -3,11 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrandIllustration } from "@/components/brand-illustration";
 import { useRouter } from "next/navigation";
-import {
-  RiArrowRightSLine,
-  RiStore2Line,
-  RiUser3Line,
-} from "@remixicon/react";
+import { RiArrowRightSLine, RiStore2Line, RiUser3Line } from "@remixicon/react";
 import {
   listErrandDemandStoresPage,
   type DataSource,
@@ -47,6 +43,7 @@ type ErrandDemandHallProps = {
   initialPage: PageResult<ErrandDemandStoreSummary>;
   loading?: boolean;
   error: string | null;
+  onRetry?: () => void;
 };
 
 const updatedAtFormatter = new Intl.DateTimeFormat("zh-CN", {
@@ -64,6 +61,7 @@ export function ErrandDemandHall({
   initialPage,
   loading = false,
   error,
+  onRetry,
 }: ErrandDemandHallProps) {
   const router = useRouter();
   const [keyword, setKeyword] = useState("");
@@ -88,19 +86,19 @@ export function ErrandDemandHall({
     ]),
     staleTime: 30_000,
     refreshKey: initialPage,
+    enabled: Boolean(debouncedStoreName),
     load: () =>
-      debouncedStoreName
-        ? listErrandDemandStoresPage({
-            dataSource,
-            connectBaseUrl,
-            page: 1,
-            pageSize: initialPage.pageSize,
-            storeName: debouncedStoreName,
-          })
-        : Promise.resolve(initialPage),
+      listErrandDemandStoresPage({
+        dataSource,
+        connectBaseUrl,
+        page: 1,
+        pageSize: initialPage.pageSize,
+        storeName: debouncedStoreName,
+      }),
   });
   const searching =
-    hasKeyword && (storeName !== debouncedStoreName || !search.data);
+    hasKeyword &&
+    (storeName !== debouncedStoreName || (!search.data && !search.error));
   const searchError =
     storeName === debouncedStoreName && hasKeyword && search.error
       ? "搜索暂不可用，请稍后重试"
@@ -120,6 +118,7 @@ export function ErrandDemandHall({
           },
     [initialPage.pageSize, resultPage, searching],
   );
+  const effectiveStoreName = hasKeyword ? debouncedStoreName : "";
   const loadPage = useCallback(
     (page: number) =>
       listErrandDemandStoresPage({
@@ -127,9 +126,9 @@ export function ErrandDemandHall({
         connectBaseUrl,
         page,
         pageSize: initialPage.pageSize,
-        storeName,
+        storeName: effectiveStoreName,
       }),
-    [connectBaseUrl, dataSource, initialPage.pageSize, storeName],
+    [connectBaseUrl, dataSource, initialPage.pageSize, effectiveStoreName],
   );
   const {
     items: demands,
@@ -142,7 +141,7 @@ export function ErrandDemandHall({
     initialPage: firstPage,
     loadPage,
     getKey: getDemandKey,
-    identity: JSON.stringify([dataSource, connectBaseUrl, storeName]),
+    identity: JSON.stringify([dataSource, connectBaseUrl, effectiveStoreName]),
   });
 
   return (
@@ -176,12 +175,15 @@ export function ErrandDemandHall({
           description={displayError}
           onRetry={() => {
             if (hasKeyword) void search.refresh();
+            else if (onRetry) onRetry();
             else router.refresh();
           }}
         />
       ) : loading || searching ? (
         <DemandLoadingSkeletons
-          label={loading && !searching ? "跑腿大厅加载中" : "正在加载更多跑腿需求"}
+          label={
+            loading && !searching ? "跑腿大厅加载中" : "正在加载更多跑腿需求"
+          }
         />
       ) : demands.length > 0 ? (
         <section className="flex flex-col gap-3">

@@ -16,7 +16,7 @@ export function CachedSpotMarketplace({
   dataSource: DataSource;
   connectBaseUrl: string;
   authRequired?: boolean;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const { data, error, refresh } = useCachedResource({
     cacheKey: JSON.stringify(["mobile:shop", dataSource, connectBaseUrl]),
@@ -29,7 +29,6 @@ export function CachedSpotMarketplace({
     cacheKey: `profile:user:${JSON.stringify([dataSource, connectBaseUrl, authRequired])}`,
     staleTime: Infinity,
     invalidateOnWrite: false,
-    refreshKey,
     load: () => loadCurrentUser({ dataSource, connectBaseUrl }, authRequired),
   });
   if (!data) {

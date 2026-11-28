@@ -1,4 +1,4 @@
-import { getErrandDemandDetails, listStores } from "@sast-shop/api";
+import { getErrandDemandDetail } from "@sast-shop/api";
 import { notFound } from "next/navigation";
 
 import { ErrandDemandDetail } from "@/components/errand-demand-detail";
@@ -19,11 +19,7 @@ export default async function ErrandDemandDetailPage({
   if (!isValidRouteId(storeId)) notFound();
 
   const options = await getServerServiceOptions();
-  const [details, stores] = await Promise.all([
-    getErrandDemandDetails({ storeId }, options),
-    listStores(options),
-  ]);
-  const store = stores.find((candidate) => candidate.id === storeId);
+  const { store, details } = await getErrandDemandDetail({ storeId }, options);
   if (!store) notFound();
 
   return (

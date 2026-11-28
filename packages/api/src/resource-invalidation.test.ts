@@ -19,6 +19,8 @@ describe("RPC resource invalidation", () => {
     "listSpotGoods",
     "listAddresses",
     "validateSessionUser",
+    "searchPocketParticipants",
+    "previewPocketSplit",
   ])("keeps cached data fresh after the read operation %s", async (feature) => {
     await requestLocal(feature, async () => "data");
     expect(dispatchEvent).not.toHaveBeenCalled();

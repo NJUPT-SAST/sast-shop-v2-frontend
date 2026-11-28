@@ -47,8 +47,8 @@ beforeEach(() => {
     .mockResolvedValue([
       { id: "3001", name: "已加载的店铺", logoUrl: "", address: "" },
     ]);
-  listErrandTasks.mockReset().mockImplementation(async ({ status }) =>
-    status === "shopping"
+  listErrandTasks.mockReset().mockImplementation(async ({ statuses }) =>
+    statuses?.includes("shopping")
       ? [
           {
             id: "4001",
@@ -56,6 +56,8 @@ beforeEach(() => {
             status: "shopping",
             itemCount: 2,
             items: [],
+            participantCount: 0,
+            participantAvatars: [],
             createdAt: "2026-10-05T08:00:00Z",
           },
         ]
@@ -160,7 +162,7 @@ describe("group cached overview", () => {
     expect(container.textContent).toContain("已加载的采购任务");
     expect(container.textContent).not.toContain("采购任务加载失败");
     expect(listStores).toHaveBeenCalledTimes(1);
-    expect(listErrandTasks).toHaveBeenCalledTimes(8);
+    expect(listErrandTasks).toHaveBeenCalledTimes(2);
   });
 
   it("preserves successful store and task cards when a background update fails", async () => {
@@ -187,6 +189,6 @@ describe("group cached overview", () => {
     await act(async () => retry!.click());
     expect(container.textContent).toContain("已加载的店铺");
     expect(listStores).toHaveBeenCalledTimes(2);
-    expect(listErrandTasks).toHaveBeenCalledTimes(4);
+    expect(listErrandTasks).toHaveBeenCalledTimes(1);
   });
 });

@@ -50,7 +50,7 @@ export function SellerGoodsManager({
   dataSource: DataSource;
   connectBaseUrl: string;
   authRequired: boolean;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const serviceOptions = useMemo<ServiceOptions>(
     () => ({ dataSource, connectBaseUrl }),
@@ -73,7 +73,9 @@ export function SellerGoodsManager({
               <RiArrowLeftLine aria-hidden="true" />
             </Link>
           </Button>
-          <h1 className="text-3xl font-semibold tracking-tight">我上架的商品</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            我上架的商品
+          </h1>
         </div>
         <Button asChild size="sm">
           <Link href="/publish/spot">
@@ -109,7 +111,7 @@ function SellerGoodsList({
 }: {
   sellerId: string;
   serviceOptions: ServiceOptions;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const router = useRouter();
   const loadPage = useCallback(

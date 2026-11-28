@@ -63,9 +63,13 @@ export function MobileNavigationProvider({
   );
   const pendingPath =
     pending && showSkeleton && targetPath !== pathname ? targetPath : null;
+  const contextValue = useMemo(
+    () => ({ router: navigation, pendingPath }),
+    [navigation, pendingPath],
+  );
 
   return (
-    <NavigationContext.Provider value={{ router: navigation, pendingPath }}>
+    <NavigationContext.Provider value={contextValue}>
       {children}
     </NavigationContext.Provider>
   );

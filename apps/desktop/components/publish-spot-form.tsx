@@ -313,6 +313,7 @@ export function PublishSpotForm({
                 onChange={(event) => {
                   activeLookup.current += 1;
                   setBarcode(event.target.value);
+                  setLookupStatus("idle");
                   setSelectedMatch(null);
                   setMatches([]);
                   setFormError(null);

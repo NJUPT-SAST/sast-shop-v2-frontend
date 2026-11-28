@@ -4,11 +4,13 @@ import React, { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { navigation, agreementMount, agreementUnmount } = vi.hoisted(() => ({
-  navigation: { pathname: "/orders", refresh: vi.fn() },
-  agreementMount: vi.fn(),
-  agreementUnmount: vi.fn(),
-}));
+const { navigation, agreementMount, agreementUnmount, agreementResetKeys } =
+  vi.hoisted(() => ({
+    navigation: { pathname: "/orders", refresh: vi.fn() },
+    agreementMount: vi.fn(),
+    agreementUnmount: vi.fn(),
+    agreementResetKeys: [] as Array<string | undefined>,
+  }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
@@ -34,13 +36,18 @@ vi.mock("../lib/auth-mode", () => ({ getServerAuthMode: () => "off" }));
 vi.mock("@workspace/ui/components/transaction-agreement", () => ({
   TransactionAgreementProvider: ({
     children,
+    resetKey,
   }: {
     children: React.ReactNode;
+    resetKey?: string;
   }) => {
     useEffect(() => {
       agreementMount();
       return () => agreementUnmount();
     }, []);
+    useEffect(() => {
+      agreementResetKeys.push(resetKey);
+    }, [resetKey]);
     return children;
   },
 }));
@@ -82,6 +89,7 @@ beforeEach(() => {
   navigation.pathname = "/orders";
   agreementMount.mockClear();
   agreementUnmount.mockClear();
+  agreementResetKeys.length = 0;
   animate.mockClear();
   animations.length = 0;
   root = createRoot(document);
@@ -122,8 +130,9 @@ describe("mobile root layout transition lifetime", () => {
       { transform: "translateX(24px)", opacity: 0.8 },
       { transform: "translateX(0)", opacity: 1 },
     ]);
-    expect(agreementUnmount).toHaveBeenCalledTimes(1);
-    expect(agreementMount).toHaveBeenCalledTimes(2);
+    expect(agreementUnmount).not.toHaveBeenCalled();
+    expect(agreementMount).toHaveBeenCalledTimes(1);
+    expect(agreementResetKeys).toEqual(["/orders", "/orders/spot/1"]);
     expect(document.querySelector("section")!.parentElement).toBe(
       transitionContainer,
     );
@@ -132,7 +141,7 @@ describe("mobile root layout transition lifetime", () => {
     expect(document.body.textContent).toContain("订单详情已加载");
     expect(animate).toHaveBeenCalledTimes(1);
     expect(animations[0]!.cancel).not.toHaveBeenCalled();
-    expect(agreementMount).toHaveBeenCalledTimes(2);
+    expect(agreementMount).toHaveBeenCalledTimes(1);
 
     await render("/orders", "订单列表");
     expect(animate).toHaveBeenCalledTimes(2);
@@ -142,8 +151,13 @@ describe("mobile root layout transition lifetime", () => {
     ]);
     expect(animations[0]!.cancel).toHaveBeenCalledTimes(1);
     expect(animations[1]!.cancel).not.toHaveBeenCalled();
-    expect(agreementUnmount).toHaveBeenCalledTimes(2);
-    expect(agreementMount).toHaveBeenCalledTimes(3);
+    expect(agreementUnmount).not.toHaveBeenCalled();
+    expect(agreementMount).toHaveBeenCalledTimes(1);
+    expect(agreementResetKeys).toEqual([
+      "/orders",
+      "/orders/spot/1",
+      "/orders",
+    ]);
     expect(document.querySelector("section")!.parentElement).toBe(
       transitionContainer,
     );

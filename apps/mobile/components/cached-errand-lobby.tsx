@@ -22,7 +22,7 @@ export function CachedErrandLobby({
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
-  refreshKey: string;
+  refreshKey?: string;
 }) {
   const { data, error, refresh } = useCachedResource({
     cacheKey: `mobile:errand-lobby:${dataSource}:${connectBaseUrl}`,
@@ -45,6 +45,7 @@ export function CachedErrandLobby({
         initialPage={data ?? emptyPage}
         loading={!data && !error}
         error={!data && error ? failureMessage : null}
+        onRetry={() => void refresh()}
       />
       {data && error ? (
         <LoadFailure

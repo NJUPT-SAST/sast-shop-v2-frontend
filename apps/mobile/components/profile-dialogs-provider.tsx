@@ -2,8 +2,10 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -162,8 +164,51 @@ export function ProfileDialogsProvider({
   }>({ open: false });
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const pendingActionRef = useRef<string | null>(null);
+  const addressOpenRef = useRef(addressOpen);
+  const qrOpenRef = useRef(qrOpen);
   const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
   const serviceOptions: ServiceOptions = { dataSource, connectBaseUrl };
+
+  useEffect(() => {
+    addressOpenRef.current = addressOpen;
+    qrOpenRef.current = qrOpen;
+    pathnameRef.current = pathname;
+  }, [addressOpen, qrOpen, pathname]);
+
+  useEffect(() => {
+    const clearSessionData = () => {
+      setAddresses([]);
+      setQrCodes([]);
+      setAddressLoadState("idle");
+      setQrLoadState("idle");
+      setAddressError(null);
+      setQrError(null);
+      setMutationError(null);
+      setAddressOpen(false);
+      setQrOpen(false);
+      setAddressForm({ open: false, mode: "add" });
+      setDeleteConfirm({ open: false });
+    };
+    const markStale = () => {
+      if (!addressOpenRef.current) setAddressLoadState("idle");
+      if (!qrOpenRef.current) setQrLoadState("idle");
+    };
+    window.addEventListener("sast-shop:session-expired", clearSessionData);
+    window.addEventListener("sast-shop:session-changing", clearSessionData);
+    window.addEventListener("sast-shop:session-changed", clearSessionData);
+    window.addEventListener("sast-shop:data-changed", markStale);
+    return () => {
+      window.removeEventListener("sast-shop:session-expired", clearSessionData);
+      window.removeEventListener(
+        "sast-shop:session-changing",
+        clearSessionData,
+      );
+      window.removeEventListener("sast-shop:session-changed", clearSessionData);
+      window.removeEventListener("sast-shop:data-changed", markStale);
+    };
+  }, []);
   const retryAddressLoad = () => {
     setAddressError(null);
     setAddressLoadState("idle");
@@ -255,7 +300,7 @@ export function ProfileDialogsProvider({
     };
   }, []);
 
-  function setDialogQuery(dialog: string | null) {
+  const setDialogQuery = useCallback((dialog: string | null) => {
     const params = new URLSearchParams(window.location.search);
 
     if (dialog) {
@@ -270,27 +315,30 @@ export function ProfileDialogsProvider({
     window.history.replaceState(
       state,
       "",
-      query ? `${pathname}?${query}` : pathname,
+      query ? `${pathnameRef.current}?${query}` : pathnameRef.current,
     );
-  }
+  }, []);
 
-  function updateDialogOpen(
-    open: boolean,
-    dialog: "address" | "payment-preference" | "qr-code",
-    setOpen: (open: boolean) => void,
-  ) {
-    setMutationError(null);
-    setOpen(open);
+  const updateDialogOpen = useCallback(
+    (
+      open: boolean,
+      dialog: "address" | "payment-preference" | "qr-code",
+      setOpen: (open: boolean) => void,
+    ) => {
+      setMutationError(null);
+      setOpen(open);
 
-    if (open) {
-      setDialogQuery(dialog);
-      return;
-    }
+      if (open) {
+        setDialogQuery(dialog);
+        return;
+      }
 
-    if (getDialogFromLocation() === dialog) {
-      setDialogQuery(null);
-    }
-  }
+      if (getDialogFromLocation() === dialog) {
+        setDialogQuery(null);
+      }
+    },
+    [setDialogQuery],
+  );
 
   function saveDefaultPaymentPlatform(platform: PaymentPlatform) {
     if (!writeDefaultPaymentPlatform(platform)) {
@@ -306,6 +354,8 @@ export function ProfileDialogsProvider({
     operation: () => Promise<void>,
     fallbackMessage: string,
   ): Promise<boolean> {
+    if (pendingActionRef.current) return false;
+    pendingActionRef.current = action;
     setMutationError(null);
     setPendingAction(action);
 
@@ -318,6 +368,7 @@ export function ProfileDialogsProvider({
       );
       return false;
     } finally {
+      pendingActionRef.current = null;
       setPendingAction(null);
     }
   }
@@ -440,20 +491,19 @@ export function ProfileDialogsProvider({
     );
   }
 
+  const dialogContextValue = useMemo<ProfileDialogsContextValue>(
+    () => ({
+      openAddressDialog: () =>
+        updateDialogOpen(true, "address", setAddressOpen),
+      openPaymentPreferenceDialog: () =>
+        updateDialogOpen(true, "payment-preference", setPaymentPreferenceOpen),
+      openQrCodeDialog: () => updateDialogOpen(true, "qr-code", setQrOpen),
+    }),
+    [updateDialogOpen],
+  );
+
   return (
-    <ProfileDialogsContext.Provider
-      value={{
-        openAddressDialog: () =>
-          updateDialogOpen(true, "address", setAddressOpen),
-        openPaymentPreferenceDialog: () =>
-          updateDialogOpen(
-            true,
-            "payment-preference",
-            setPaymentPreferenceOpen,
-          ),
-        openQrCodeDialog: () => updateDialogOpen(true, "qr-code", setQrOpen),
-      }}
-    >
+    <ProfileDialogsContext.Provider value={dialogContextValue}>
       {children}
 
       <ResponsiveDialog

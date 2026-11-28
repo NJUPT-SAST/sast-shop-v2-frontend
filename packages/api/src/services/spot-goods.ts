@@ -36,6 +36,7 @@ export interface SpotGoods {
   sellerId: string;
   sellerName: string;
   sellerAvatarUrl: string;
+  storeName?: string;
   updatedAt: string;
 }
 
@@ -218,34 +219,48 @@ export async function listSpotGoods(
       SpotGoodsService,
       createLocalTransport(options),
     );
-    const [stores, response] = await Promise.all([
-      listStores(options),
-      requestLocal("listSpotGoods", () =>
-        client.listSpotGoods({ storeId, page, pageSize, keyword }),
-      ),
-    ]);
-    const storesById = new Map(stores.map((store) => [store.id, store]));
-
-    if (storeId > 0n && !storesById.has(storeId.toString())) {
-      throw new FeatureUnavailableError("spotGoods.store");
-    }
+    const response = await requestLocal("listSpotGoods", () =>
+      client.listSpotGoods({ storeId, page, pageSize, keyword }),
+    );
     if (
       !Number.isInteger(response.currentPage) ||
       response.currentPage !== page ||
       !Number.isInteger(response.totalCount) ||
       response.spotGoodsList.length > pageSize ||
-      response.totalCount <
-        (page - 1) * pageSize + response.spotGoodsList.length
+      (response.spotGoodsList.length > 0 &&
+        response.totalCount <
+          (page - 1) * pageSize + response.spotGoodsList.length)
     ) {
       throw new FeatureUnavailableError("listSpotGoods.pagination");
+    }
+
+    const needsStoreFallback = response.spotGoodsList.some(
+      (goods) => !goods.storeName.trim(),
+    );
+    const storesById = needsStoreFallback
+      ? new Map((await listStores(options)).map((store) => [store.id, store]))
+      : null;
+
+    if (storeId > 0n && storesById && !storesById.has(storeId.toString())) {
+      throw new FeatureUnavailableError("spotGoods.store");
     }
 
     return {
       goods: response.spotGoodsList.map((goods) => {
         const productStoreId = goods.productTemplate?.storeId.toString();
-        const store = productStoreId
-          ? storesById.get(productStoreId)
-          : undefined;
+        const trimmedStoreName = goods.storeName.trim();
+        const store =
+          trimmedStoreName && productStoreId && productStoreId !== "0"
+            ? {
+                id: productStoreId,
+                name: trimmedStoreName,
+                address: "",
+                logoUrl: "",
+                themeColor: "",
+              }
+            : productStoreId
+              ? storesById?.get(productStoreId)
+              : undefined;
         if (!store) throw new FeatureUnavailableError("spotGoods.store");
         return mapSpotGoodsBrief(goods, store);
       }),
@@ -369,6 +384,7 @@ function mapSpotGoodsDetail(goods: ProtoSpotGoodsDetail): SpotGoods {
     sellerId: goods.seller.id.toString(),
     sellerName: goods.seller.name,
     sellerAvatarUrl: goods.seller.avatarUrl,
+    ...(goods.storeName ? { storeName: goods.storeName } : {}),
     updatedAt,
   };
 }

@@ -11,6 +11,7 @@ import { Card } from "@workspace/ui/components/card";
 import { Badge } from "@workspace/ui/components/badge";
 import {
   ErrandTaskParticipants,
+  ErrandTaskParticipantsSummary,
   ErrandTaskStartTime,
   getErrandTaskProgress,
 } from "@workspace/ui/components/errand-task-summary";
@@ -64,7 +65,12 @@ export function ErrandTaskCard({
         <div>{main}</div>
       )}
       <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
-        {id ? (
+        {task.participantCount !== undefined ? (
+          <ErrandTaskParticipantsSummary
+            participantCount={task.participantCount}
+            participantAvatars={task.participantAvatars ?? []}
+          />
+        ) : id ? (
           <ErrandTaskParticipants
             cacheKey={JSON.stringify([
               "errand:participants",
@@ -72,7 +78,7 @@ export function ErrandTaskCard({
               options.connectBaseUrl,
               id,
             ])}
-            refreshKey={task}
+            refreshKey={`${task.id}:${task.status}:${task.itemCount}`}
             load={() => getErrandTaskParticipants(id, options)}
           />
         ) : (

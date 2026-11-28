@@ -51,42 +51,68 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
     }),
     [],
   );
+  const identityKeyRef = useRef<string | null>(null);
+  const inFlightRef = useRef<Promise<void> | null>(null);
   const refresh = useCallback(async () => {
-    const epoch = ++generation.current;
-    try {
-      const response = await fetch("/api/admin/session", { cache: "no-store" });
-      const result = await response.json();
-      if (!alive.current || epoch !== generation.current) return;
-      if (!response.ok) {
-        setIdentity(null);
-        setMessage(result.error || "暂时无法核实管理员权限");
-        setState(
-          response.status === 401
-            ? "login"
-            : response.status === 403
-              ? "denied"
-              : "error",
-        );
-        return;
-      }
-      const next = result.identity as AdminIdentity;
-      if (
-        !next?.id ||
-        !["admin", "superadmin"].includes(next.role) ||
-        next.status !== "active"
-      )
-        throw new Error("管理员身份无效");
-      setIdentity(next);
-      setMessage("");
-      setState("ready");
-    } catch (error) {
-      if (!alive.current || epoch !== generation.current) return;
-      setIdentity(null);
-      setState("error");
-      setMessage(
-        error instanceof Error ? error.message : "暂时无法核实管理员权限",
-      );
+    if (inFlightRef.current) {
+      await inFlightRef.current;
+      return;
     }
+    const epoch = ++generation.current;
+    const task = (async () => {
+      try {
+        const response = await fetch("/api/admin/session", {
+          cache: "no-store",
+        });
+        const result = await response.json();
+        if (!alive.current || epoch !== generation.current) return;
+        if (!response.ok) {
+          if (response.status === 401 || response.status === 403) {
+            identityKeyRef.current = null;
+            setIdentity(null);
+            setMessage(result.error || "暂时无法核实管理员权限");
+            setState(response.status === 401 ? "login" : "denied");
+            return;
+          }
+          // Preserve active session on transient 5xx background probes.
+          if (!identityKeyRef.current) {
+            setMessage(result.error || "暂时无法核实管理员权限");
+            setState("error");
+          }
+          return;
+        }
+        const next = result.identity as AdminIdentity;
+        if (
+          !next?.id ||
+          !["admin", "superadmin"].includes(next.role) ||
+          next.status !== "active"
+        )
+          throw new Error("管理员身份无效");
+        const nextKey = `${next.id}:${next.authVersion}:${next.role}`;
+        if (identityKeyRef.current !== nextKey) {
+          identityKeyRef.current = nextKey;
+          setIdentity(next);
+          window.dispatchEvent(new Event("sast-shop:session-changed"));
+        } else {
+          window.dispatchEvent(new Event("sast-shop:session-resumed"));
+        }
+        setMessage("");
+        setState("ready");
+      } catch (error) {
+        if (!alive.current || epoch !== generation.current) return;
+        if (!identityKeyRef.current) {
+          setIdentity(null);
+          setState("error");
+          setMessage(
+            error instanceof Error ? error.message : "暂时无法核实管理员权限",
+          );
+        }
+      } finally {
+        if (generation.current === epoch) inFlightRef.current = null;
+      }
+    })();
+    inFlightRef.current = task;
+    await task;
   }, []);
   useEffect(() => {
     alive.current = true;
@@ -111,6 +137,8 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
   }, [pathname, refresh]);
   const logout = useCallback(async () => {
     generation.current++;
+    inFlightRef.current = null;
+    identityKeyRef.current = null;
     setIdentity(null);
     setState("checking");
     try {
@@ -143,11 +171,15 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
       setLoggingIn(false);
     }
   }
+  const sessionValue = useMemo(
+    () => (identity ? { identity, refresh, logout, options } : null),
+    [identity, refresh, logout, options],
+  );
   if (state === "ready" && identity) {
     return (
       <SessionContext.Provider
         key={`${identity.id}:${identity.authVersion}:${identity.role}`}
-        value={{ identity, refresh, logout, options }}
+        value={sessionValue}
       >
         {children}
       </SessionContext.Provider>

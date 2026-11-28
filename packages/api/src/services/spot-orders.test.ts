@@ -79,22 +79,9 @@ describe("spot order service", () => {
     });
   });
 
-  it("deduplicates orders returned by multiple store queries", async () => {
-    const fetchMock = vi.fn(async (input: string | Request) => {
-      const url = typeof input === "string" ? input : input.url;
-      const pathname = new URL(url).pathname;
-
-      if (pathname.includes("GetStoreList")) {
-        return stubJsonResponse({
-          stores: [
-            { id: "3001", name: "SAST 小卖部" },
-            { id: "3002", name: "南邮校园超市" },
-          ],
-        });
-      }
-
-      const storeRequestIndex = fetchMock.mock.calls.length - 1;
-      return stubJsonResponse({
+  it("lists spot orders across all stores in a single RPC using storeId=0", async () => {
+    const fetchMock = vi.fn(async () =>
+      stubJsonResponse({
         spotOrders: [
           {
             id: "5001",
@@ -106,64 +93,67 @@ describe("spot order service", () => {
             totalAmountCents: 400,
             status: "SPOT_ORDER_STATUS_PENDING_PAYMENT",
           },
+          {
+            id: "5002",
+            orderNo: "SO-5002",
+            store: { id: "3002", name: "南邮校园超市" },
+            productSnapshot: { title: "面包" },
+            quantity: 1,
+            unitPriceCents: 600,
+            totalAmountCents: 600,
+            status: "SPOT_ORDER_STATUS_PAID",
+          },
         ],
         currentPage: 1,
-        totalCount: storeRequestIndex === 1 ? 51 : 1,
-      });
-    });
+        totalCount: 52,
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const page = await listSpotOrdersPage(localOptions);
 
-    expect(page.items.map((order) => order.id)).toEqual(["5001"]);
+    expect(page.items.map((order) => order.id)).toEqual(["5001", "5002"]);
     expect(page).toMatchObject({
       currentPage: 1,
       pageSize: 50,
       totalCount: 52,
       hasMore: true,
     });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    await expectConnectRequest(fetchMock, {
+      path: "/sast.sastshopv2.spot.v1.SpotOrderService/ListSpotOrder",
+      body: {
+        perspective: "SPOT_GOODS_PERSPECTIVE_PURCHASER",
+        page: 1,
+        pageSize: 50,
+      },
+    });
   });
 
-  it("continues an aggregate page when only one store has more orders", async () => {
-    const fetchMock = vi.fn(async (input: string | Request) => {
-      const url = typeof input === "string" ? input : input.url;
-      const pathname = new URL(url).pathname;
-
-      if (pathname.includes("GetStoreList")) {
-        return stubJsonResponse({
-          stores: [
-            { id: "3001", name: "SAST 小卖部" },
-            { id: "3002", name: "南邮校园超市" },
-          ],
-        });
-      }
-
-      const storeRequestIndex = fetchMock.mock.calls.length - 1;
-      const hasOrders = storeRequestIndex === 2;
-      return stubJsonResponse({
-        spotOrders: hasOrders
-          ? [
-              {
-                id: "5051",
-                orderNo: "SO-5051",
-                store: { id: "3002", name: "南邮校园超市" },
-                productSnapshot: { title: "矿泉水" },
-                quantity: 1,
-                unitPriceCents: 200,
-                totalAmountCents: 200,
-                status: "SPOT_ORDER_STATUS_PAID",
-              },
-            ]
-          : [],
+  it("passes an explicit storeId when filtering spot orders by store", async () => {
+    const fetchMock = vi.fn(async () =>
+      stubJsonResponse({
+        spotOrders: [
+          {
+            id: "5051",
+            orderNo: "SO-5051",
+            store: { id: "3002", name: "南邮校园超市" },
+            productSnapshot: { title: "矿泉水" },
+            quantity: 1,
+            unitPriceCents: 200,
+            totalAmountCents: 200,
+            status: "SPOT_ORDER_STATUS_PAID",
+          },
+        ],
         currentPage: 2,
-        totalCount: hasOrders ? 101 : 1,
-      });
-    });
+        totalCount: 101,
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const page = await listSpotOrdersPage({
       ...localOptions,
+      storeId: "3002",
       page: 2,
       pageSize: 50,
     });
@@ -171,21 +161,24 @@ describe("spot order service", () => {
     expect(page.items.map((order) => order.id)).toEqual(["5051"]);
     expect(page).toMatchObject({
       currentPage: 2,
-      totalCount: 102,
+      totalCount: 101,
       hasMore: true,
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    await expectConnectRequest(fetchMock, {
+      path: "/sast.sastshopv2.spot.v1.SpotOrderService/ListSpotOrder",
+      body: {
+        storeId: "3002",
+        perspective: "SPOT_GOODS_PERSPECTIVE_PURCHASER",
+        page: 2,
+        pageSize: 50,
+      },
     });
   });
 
-  it("rejects a non-empty aggregate store page past its declared total", async () => {
-    const fetchMock = vi.fn(async (input: string | Request) => {
-      const pathname = new URL(typeof input === "string" ? input : input.url)
-        .pathname;
-      if (pathname.includes("GetStoreList")) {
-        return stubJsonResponse({
-          stores: [{ id: "3001", name: "SAST 小卖部" }],
-        });
-      }
-      return stubJsonResponse({
+  it("rejects a non-empty page past its declared total", async () => {
+    const fetchMock = vi.fn(async () =>
+      stubJsonResponse({
         spotOrders: [
           {
             id: "5051",
@@ -200,13 +193,46 @@ describe("spot order service", () => {
         ],
         currentPage: 2,
         totalCount: 1,
-      });
-    });
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(
       listSpotOrdersPage({ ...localOptions, page: 2, pageSize: 50 }),
     ).rejects.toThrow("listSpotOrders.pagination");
+  });
+
+  it("forwards trimmed keyword to ListSpotOrder and rejects oversized keywords", async () => {
+    const fetchMock = vi.fn(async () =>
+      stubJsonResponse({
+        spotOrders: [],
+        currentPage: 1,
+        totalCount: 0,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      listSpotOrdersPage({ ...localOptions, keyword: "水".repeat(201) }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await listSpotOrdersPage({
+      ...localOptions,
+      perspective: "seller",
+      keyword: "  矿泉水  ",
+      page: 1,
+      pageSize: 20,
+    });
+    await expectConnectRequest(fetchMock, {
+      path: "/sast.sastshopv2.spot.v1.SpotOrderService/ListSpotOrder",
+      body: {
+        perspective: "SPOT_GOODS_PERSPECTIVE_SELLER",
+        keyword: "矿泉水",
+        page: 1,
+        pageSize: 20,
+      },
+    });
   });
 
   it.each([
@@ -262,6 +288,61 @@ describe("spot order service", () => {
       });
     },
   );
+
+  it("preserves sub-millisecond updatedAt precision from detail to lifecycle mutations", async () => {
+    const preciseUpdatedAt = "2026-07-18T02:00:00.123456Z";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        stubJsonResponse({
+          spotOrderDetail: {
+            id: "5001",
+            orderNo: "SO-5001",
+            productSnapshot,
+            quantity: 1,
+            unitPriceCents: 400,
+            totalAmountCents: 400,
+            billId: "9101",
+            status: "SPOT_ORDER_STATUS_PENDING_PAYMENT",
+            updatedAt: preciseUpdatedAt,
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        stubJsonResponse({
+          spotOrderDetail: {
+            id: "5001",
+            orderNo: "SO-5001",
+            productSnapshot,
+            quantity: 1,
+            unitPriceCents: 400,
+            totalAmountCents: 400,
+            billId: "9101",
+            status: "SPOT_ORDER_STATUS_CANCELLED",
+            updatedAt: "2026-07-18T02:00:01.654321Z",
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const detail = await getSpotOrderDetail("5001", localOptions);
+    expect(detail.updatedAt).toBe(preciseUpdatedAt);
+
+    await cancelSpotOrder(
+      { spotOrderId: detail.id, updatedAt: detail.updatedAt },
+      localOptions,
+    );
+    const [input, init] = fetchMock.mock.calls[1] ?? [];
+    const body =
+      typeof input === "string"
+        ? init?.body
+        : await (input as Request).clone().text();
+    expect(JSON.parse(bodyToText(body))).toEqual({
+      lifecycleRound: "1",
+      spotOrderId: "5001",
+      updatedAt: preciseUpdatedAt,
+    });
+  });
 
   it("validates lifecycle mutations before submitting requests", async () => {
     const fetchMock = vi.fn();

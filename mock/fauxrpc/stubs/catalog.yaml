@@ -149,6 +149,30 @@ stubs:
         barcode: "690000000001"
         updatedAt: "2026-07-18T03:00:00Z"
 
+  - id: catalog-get-store-3001
+    target: sast.sastshopv2.catalog.v1.CatalogService/GetStore
+    active_if: req.store_id == 3001
+    priority: 100
+    content:
+      store:
+        id: "3001"
+        name: SAST 小卖部
+        address: 仙林校区活动室
+        logoUrl: https://avatars.githubusercontent.com/u/37794833?s=200&v=4
+        themeColor: "#0071e3"
+
+  - id: catalog-get-store-3002
+    target: sast.sastshopv2.catalog.v1.CatalogService/GetStore
+    active_if: req.store_id == 3002
+    priority: 100
+    content:
+      store:
+        id: "3002"
+        name: 南邮校园超市
+        address: 仙林校区南二门
+        logoUrl: ""
+        themeColor: "#0071e3"
+
   - id: catalog-get-store-list
     target: sast.sastshopv2.catalog.v1.CatalogService/GetStoreList
     content:

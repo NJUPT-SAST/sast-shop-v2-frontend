@@ -1,6 +1,5 @@
 import {
-  getErrandDemandDetails,
-  listStores,
+  getErrandDemandDetail,
   type ErrandDemandDetailGroup,
 } from "@sast-shop/api";
 import { notFound } from "next/navigation";
@@ -25,12 +24,9 @@ export default async function ErrandDemandDetailPage({
   let error: string | null = null;
 
   try {
-    const [demandGroups, stores] = await Promise.all([
-      getErrandDemandDetails({ storeId }, options),
-      listStores(options).catch(() => []),
-    ]);
-    details = demandGroups;
-    storeName = stores.find((store) => store.id === storeId)?.name ?? storeName;
+    const result = await getErrandDemandDetail({ storeId }, options);
+    details = result.details;
+    storeName = result.store?.name ?? storeName;
   } catch {
     error = "跑腿需求详情暂不可用，请返回大厅后重试。";
   }

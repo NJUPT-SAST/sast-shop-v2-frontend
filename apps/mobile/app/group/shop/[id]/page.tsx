@@ -1,8 +1,9 @@
 import {
   getBuyerErrandOrderDetail,
+  getStore,
   listProductCategories,
   listProductTemplatesPage,
-  listStores,
+  ResourceNotFoundError,
   type BuyerErrandOrderProductItem,
   type ProductTemplate,
 } from "@sast-shop/api";
@@ -35,10 +36,20 @@ export default async function GroupShopPage({
   const editDemandId =
     rawEditDemandId && isValidRouteId(rawEditDemandId) ? rawEditDemandId : null;
   const options = await getServerServiceOptions();
-  const stores = await listStores(options);
-  const store = stores.find((candidate) => candidate.id === id);
+  const [store, categoryList, demandDetail] = await Promise.all([
+    getStore(id, options).catch((error) => {
+      if (error instanceof ResourceNotFoundError) return null;
+      throw error;
+    }),
+    listProductCategories(id, options),
+    editDemandId
+      ? getBuyerErrandOrderDetail(editDemandId, options).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  if (demandDetail && demandDetail.status !== "open") {
+    redirect("/orders?type=errand&view=participant");
+  }
   if (!store) notFound();
-  const categoryList = await listProductCategories(id, options);
   const initialCategoryId = getDefaultProductCategoryId(
     categoryList.categories,
   );
@@ -56,25 +67,12 @@ export default async function GroupShopPage({
         })
       : { items: [], currentPage: 1, pageSize, totalCount: 0, hasMore: false };
 
-  let editLifecycleRound: string | undefined;
-  let editUpdatedAt: string | null = null;
-  let editInitialItems: EditItem[] | null = null;
-  let editDeadline: string | null = null;
-
-  if (editDemandId) {
-    try {
-      const detail = await getBuyerErrandOrderDetail(editDemandId, options);
-      if (detail.status !== "open") {
-        redirect("/orders?type=errand&view=participant");
-      }
-      editUpdatedAt = detail.updatedAt;
-      editLifecycleRound = detail.lifecycleRound;
-      editInitialItems = detail.productItems.map(mapEditItem);
-      editDeadline = detail.deadline;
-    } catch {
-      // Allow entering; backend enforces open-state and version checks on submit.
-    }
-  }
+  const editLifecycleRound = demandDetail?.lifecycleRound;
+  const editUpdatedAt = demandDetail?.updatedAt ?? null;
+  const editInitialItems = demandDetail
+    ? demandDetail.productItems.map(mapEditItem)
+    : null;
+  const editDeadline = demandDetail?.deadline ?? null;
 
   return (
     <ErrandShop

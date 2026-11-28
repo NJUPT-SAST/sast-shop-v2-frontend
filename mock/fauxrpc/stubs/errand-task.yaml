@@ -1,4 +1,59 @@
 stubs:
+  - id: errand-task-get-list-active-multi
+    target: sast.sastshopv2.errand.v1.ErrandTaskService/GetErrandTaskList
+    active_if: size(req.filter_statuses) > 0 && req.page == 1
+    priority: 120
+    content:
+      errandTasks:
+        - taskId: "7001"
+          storeId: "3001"
+          storeName: SAST 小卖部
+          status: ERRAND_TASK_STATUS_SHOPPING
+          participantCount: 2
+          participantAvatars:
+            - https://avatars.githubusercontent.com/u/37794833?s=200&v=4
+            - ""
+          items:
+            - id: "7101"
+              productSnapshot:
+                title: 农夫山泉矿泉水
+                mainImageUrl: https://images.unsplash.com/photo-1564419320461-6870880221ad?auto=format&fit=crop&w=640&q=80
+              requiredQuantity: 12
+              updatedAt: "2026-06-09T00:00:00Z"
+            - id: "7102"
+              productSnapshot:
+                title: 经典火腿三明治
+                mainImageUrl: https://images.unsplash.com/photo-1528736235302-52922df5c122?auto=format&fit=crop&w=640&q=80
+              requiredQuantity: 4
+              purchasedQuantity: 4
+              updatedAt: "2026-06-09T00:00:00Z"
+          createdAt: "2026-07-18T02:00:00Z"
+        - taskId: "7002"
+          storeId: "3001"
+          storeName: SAST 小卖部
+          status: ERRAND_TASK_STATUS_PENDING_DISTRIBUTING
+          participantCount: 2
+          participantAvatars:
+            - https://avatars.githubusercontent.com/u/37794833?s=200&v=4
+            - ""
+          items:
+            - id: "7201"
+              productSnapshot:
+                title: 农夫山泉矿泉水
+                mainImageUrl: https://images.unsplash.com/photo-1564419320461-6870880221ad?auto=format&fit=crop&w=640&q=80
+              requiredQuantity: 12
+              purchasedQuantity: 12
+              updatedAt: "2026-07-18T02:00:00Z"
+            - id: "7202"
+              productSnapshot:
+                title: 经典火腿三明治
+                mainImageUrl: https://images.unsplash.com/photo-1528736235302-52922df5c122?auto=format&fit=crop&w=640&q=80
+              requiredQuantity: 4
+              purchasedQuantity: 4
+              updatedAt: "2026-07-18T02:00:00Z"
+          createdAt: "2026-07-17T08:00:00Z"
+      currentPage: 1
+      totalCount: 2
   - id: errand-task-get-list-shopping
     target: sast.sastshopv2.errand.v1.ErrandTaskService/GetErrandTaskList
     active_if: req.filter_status == 1 && req.page == 1

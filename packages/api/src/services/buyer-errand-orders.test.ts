@@ -500,6 +500,39 @@ describe("buyer errand order service", () => {
       getBuyerErrandOrderDetail("9001", { dataSource: "remote" }),
     ).rejects.toBeInstanceOf(FeatureUnavailableError);
   });
+
+  it("forwards trimmed keyword to GetBuyerErrandOrderBrief and rejects oversized keywords", async () => {
+    const fetchMock = vi.fn(async () =>
+      stubJsonResponse({
+        orders: [],
+        currentPage: 1,
+        totalCount: 0,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      listBuyerErrandOrdersPage({ ...localOptions, keyword: "单".repeat(201) }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await listBuyerErrandOrdersPage({
+      ...localOptions,
+      status: "open",
+      keyword: "  小卖部  ",
+      page: 1,
+      pageSize: 20,
+    });
+    await expectConnectRequest(fetchMock, {
+      path: "/sast.sastshopv2.errand.v1.BuyerErrandOrderService/GetBuyerErrandOrderBrief",
+      body: {
+        page: 1,
+        pageSize: 20,
+        statusFilter: "ERRAND_DEMAND_STATUS_OPEN",
+        keyword: "小卖部",
+      },
+    });
+  });
 });
 
 function stubJsonResponse(body: unknown, init: ResponseInit = {}) {

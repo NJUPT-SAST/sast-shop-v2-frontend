@@ -16,7 +16,8 @@ import {
   RiUpload2Line,
 } from "@remixicon/react";
 import {
-  listStores,
+  getStore,
+  ResourceNotFoundError,
   updateStore,
   ValidationError,
   type DataSource,
@@ -116,10 +117,14 @@ function StoreEditor({
       logoUrl !== baseline.logoUrl);
 
   const fetchLatest = useCallback(async () => {
-    const stores = await listStores(options);
-    const latest = stores.find((store) => store.id === storeId);
-    if (!latest) throw new Error("店铺不存在，请返回团购刷新");
-    return latest;
+    try {
+      return await getStore(storeId, options);
+    } catch (err) {
+      if (err instanceof ResourceNotFoundError) {
+        throw new Error("店铺不存在，请返回团购刷新");
+      }
+      throw err;
+    }
   }, [options, storeId]);
 
   const load = useCallback(async () => {

@@ -29,25 +29,28 @@ type BackendUploadResponse = {
   url?: unknown;
 };
 
+const noStoreHeaders = { "cache-control": "no-store" };
+
+function jsonError(error: string, status: number) {
+  return Response.json({ error }, { status, headers: noStoreHeaders });
+}
+
 export async function proxyProductImageUpload(
   request: Request,
   options: ProductImageUploadOptions,
 ) {
   if (!hasTrustedRequestOrigin(request.headers, options.appOrigin)) {
-    return Response.json({ error: "请求来源不正确" }, { status: 403 });
+    return jsonError("请求来源不正确", 403);
   }
 
   if (options.isAuthenticationRequired && !options.sessionToken) {
-    return Response.json({ error: "请先登录" }, { status: 401 });
+    return jsonError("请先登录", 401);
   }
 
   const requesterKey = await getRequesterKey(options.sessionToken);
   const releaseUploadSlot = uploadConcurrency.tryAcquire(requesterKey);
   if (!releaseUploadSlot) {
-    return Response.json(
-      { error: "上传任务较多，请稍后重试" },
-      { status: 429 },
-    );
+    return jsonError("上传任务较多，请稍后重试", 429);
   }
 
   try {
@@ -66,17 +69,17 @@ async function handleProductImageUpload(
     formData = await parseFormDataWithLimit(request, maxRequestBytes);
   } catch (error) {
     if (error instanceof PayloadTooLargeError) {
-      return Response.json({ error: "图片不能超过 10 MB" }, { status: 413 });
+      return jsonError("图片不能超过 10 MB", 413);
     }
-    return Response.json({ error: "图片数据不正确" }, { status: 400 });
+    return jsonError("图片数据不正确", 400);
   }
 
   const picture = formData.get("picture");
   if (!(picture instanceof File) || picture.size === 0) {
-    return Response.json({ error: "请选择图片" }, { status: 400 });
+    return jsonError("请选择图片", 400);
   }
   if (picture.size > maxImageBytes) {
-    return Response.json({ error: "图片不能超过 10 MB" }, { status: 413 });
+    return jsonError("图片不能超过 10 MB", 413);
   }
   if (
     !acceptedImageTypes.has(picture.type) ||
@@ -85,10 +88,7 @@ async function handleProductImageUpload(
       new Uint8Array(await picture.slice(0, 12).arrayBuffer()),
     )
   ) {
-    return Response.json(
-      { error: "请选择有效的 JPEG、PNG 或 WebP 图片" },
-      { status: 415 },
-    );
+    return jsonError("请选择有效的 JPEG、PNG 或 WebP 图片", 415);
   }
 
   const upstreamForm = new FormData();
@@ -109,18 +109,18 @@ async function handleProductImageUpload(
         body: upstreamForm,
         cache: "no-store",
         redirect: "manual",
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]),
       },
     );
   } catch {
-    return Response.json({ error: "图片服务暂不可用" }, { status: 502 });
+    return jsonError("图片服务暂不可用", 502);
   }
 
   const payload = await readBackendPayload(upstream);
   if (!upstream.ok || !payload) {
-    return Response.json(
-      { error: getUploadErrorMessage(upstream.status) },
-      { status: toProxyStatus(upstream.status) },
+    return jsonError(
+      getUploadErrorMessage(upstream.status),
+      toProxyStatus(upstream.status),
     );
   }
 
@@ -128,10 +128,10 @@ async function handleProductImageUpload(
     allowHttp: process.env.NODE_ENV !== "production",
   });
   if (!url) {
-    return Response.json({ error: "图片服务返回异常" }, { status: 502 });
+    return jsonError("图片服务返回异常", 502);
   }
 
-  return Response.json({ url }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ url }, { headers: noStoreHeaders });
 }
 
 function sanitizeFileName(fileName: string) {

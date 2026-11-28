@@ -686,14 +686,17 @@ function formatQuantity(value: number | null): string {
   return value === null ? "待处理" : `${value} 件`;
 }
 
+const buyerErrandDateTimeFormatter = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(value));
+  return buyerErrandDateTimeFormatter.format(new Date(value));
 }
 
 function getAvatarFallback(name: string): string {
