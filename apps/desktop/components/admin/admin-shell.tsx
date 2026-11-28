@@ -17,6 +17,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { identity, logout } = useAdminSession();
   return (
     <div className="grid h-dvh grid-cols-[11rem_minmax(0,1fr)] overflow-hidden bg-background lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <a
+        href="#admin-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        跳到主要内容
+      </a>
       <aside className="flex min-h-0 flex-col border-r bg-card">
         <Link
           href="/admin"
@@ -72,7 +78,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
       </aside>
-      <main className="min-w-0 overflow-y-auto p-5 lg:p-7">{children}</main>
+      <main
+        id="admin-main-content"
+        className="min-w-0 overflow-y-auto overscroll-contain p-5 [scrollbar-gutter:stable] lg:p-7"
+      >
+        {children}
+      </main>
     </div>
   );
 }

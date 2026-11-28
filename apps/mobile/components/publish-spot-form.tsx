@@ -417,7 +417,7 @@ export function PublishSpotForm({
 
   if (submitted) {
     return (
-      <div className="flex min-w-0 flex-1 flex-col gap-6 py-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-300">
+      <div className="flex min-w-0 flex-1 flex-col gap-6 py-6 motion-safe:animate-slide-up">
         <h1 className="text-xl font-semibold md:text-2xl">上架现货</h1>
         <Empty
           className="flex-1"
@@ -451,13 +451,10 @@ export function PublishSpotForm({
           (lookupStatus === "empty" || lookupStatus === "error") && "flex-1",
         )}
       >
-        <h2 className="text-sm font-medium text-muted-foreground">
-          第 1 步 · 识别商品
-        </h2>
         {!showEntryForm ? (
           <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
             <div className="flex items-center gap-3">
-              <RiBarcodeLine className="size-5 text-primary" />
+              <RiBarcodeLine className="size-5 text-primary" aria-hidden="true" />
               <p className="font-medium">扫描商品条码</p>
             </div>
             {scanFeedback ? (
@@ -471,26 +468,20 @@ export function PublishSpotForm({
               >
                 {scanFeedback.message}
               </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                扫描商品包装上的条码，识别后可修改编号
-              </p>
-            )}
-            <div className="flex gap-3">
-              <Button
-                type="button"
-                className="min-h-11 flex-1"
-                disabled={scanning}
-                onClick={() => void scanBarcode()}
-              >
-                {scanning ? (
-                  <Spinner className="size-4" />
-                ) : (
-                  <RiBarcodeLine data-icon="inline-start" />
-                )}
-                {scanning ? "正在扫码" : scanFeedback ? "再次扫码" : "开始扫码"}
-              </Button>
-            </div>
+            ) : null}
+            <Button
+              type="button"
+              className="min-h-11 w-full"
+              disabled={scanning}
+              onClick={() => void scanBarcode()}
+            >
+              {scanning ? (
+                <Spinner className="size-4" />
+              ) : (
+                <RiBarcodeLine data-icon="inline-start" aria-hidden="true" />
+              )}
+              {scanning ? "正在扫码" : scanFeedback ? "再次扫码" : "开始扫码"}
+            </Button>
           </div>
         ) : null}
         {showEntryForm ? (
@@ -502,7 +493,7 @@ export function PublishSpotForm({
                 <FieldLabel htmlFor={field.name}>商品条码</FieldLabel>
                 <InputGroup>
                   <InputGroupAddon>
-                    <RiBarcodeLine />
+                    <RiBarcodeLine aria-hidden="true" />
                   </InputGroupAddon>
                   <InputGroupInput
                     id={field.name}
@@ -510,6 +501,10 @@ export function PublishSpotForm({
                     value={field.value}
                     inputMode="numeric"
                     autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    enterKeyHint="search"
                     placeholder="输入商品条码编号"
                     aria-invalid={fieldState.invalid}
                     aria-describedby={
@@ -602,9 +597,6 @@ export function PublishSpotForm({
 
       {selectedMatch?.store ? (
         <>
-          <h2 className="text-sm font-medium text-muted-foreground">
-            第 2 步 · 填写上架信息
-          </h2>
           <FieldGroup className="grid grid-cols-2 gap-4">
             <Controller
               name="price"
@@ -620,10 +612,9 @@ export function PublishSpotForm({
                       id={field.name}
                       name={field.name}
                       value={field.value}
-                      type="number"
-                      min={0.01}
-                      step={0.01}
+                      type="text"
                       inputMode="decimal"
+                      enterKeyHint="done"
                       aria-invalid={fieldState.invalid}
                       aria-describedby={
                         fieldState.invalid
@@ -673,11 +664,8 @@ export function PublishSpotForm({
           </FieldGroup>
 
           <Alert>
-            <RiErrorWarningLine />
+            <RiErrorWarningLine aria-hidden="true" />
             <AlertTitle>上架前确认收款码</AlertTitle>
-            <AlertDescription>
-              请确认已上传微信或支付宝收款码，提交时会再次检查。
-            </AlertDescription>
             <AlertAction>
               <Button
                 type="button"
@@ -685,7 +673,7 @@ export function PublishSpotForm({
                 variant="outline"
                 onClick={openQrCodeDialog}
               >
-                查看收款码
+                前往设置
               </Button>
             </AlertAction>
           </Alert>

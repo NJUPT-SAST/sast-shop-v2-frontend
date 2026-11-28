@@ -337,9 +337,11 @@ function PocketDetailContent({
               选择分摊人
             </Button>
           </MobileFixedFooter>
-          <p className="text-xs leading-6 text-muted-foreground">
-            {draftBlocked ? "请先完成金额修改" : "草稿仅你可见"}
-          </p>
+          {draftBlocked ? (
+            <p className="text-xs leading-6 text-muted-foreground">
+              请先完成金额修改
+            </p>
+          ) : null}
         </>
       ) : null}
       {showPayment ? (
@@ -474,11 +476,12 @@ function PocketDetailContent({
         />
       ) : null}
       <MobileHeaderActions>
-        {" "}
         {canCancel ? (
           <Button
-            variant="ghost"
-            className="min-h-11 px-2 text-destructive"
+            type="button"
+            variant="destructive-text"
+            size="touch"
+            className="px-2"
             disabled={action.busy || draftSaving || Boolean(result.error)}
             onClick={() => setCancelOpen(true)}
           >
@@ -516,7 +519,7 @@ function PocketDetailContent({
         <DrawerContent className="overflow-clip">
           <DrawerHeader className="shrink-0">
             <DrawerTitle>取消本次 Pocket</DrawerTitle>
-            <DrawerDescription className="text-center">
+            <DrawerDescription className="sr-only">
               取消后关闭账单和提醒
             </DrawerDescription>
           </DrawerHeader>

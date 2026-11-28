@@ -61,7 +61,6 @@ export function SpotGoodsEditor({
   serviceOptions,
   onUpdated,
   onBusyChange,
-  onCancel,
 }: {
   goods: SpotGoods;
   serviceOptions: ServiceOptions;
@@ -337,7 +336,11 @@ export function SpotGoodsEditor({
         setError("售价已保存，库存修改尚未保存，请核对后保存修改");
       } else {
         setError(null);
-        toast.success("修改已保存");
+        toast.success(
+          update.field === "stock" && update.value === -1
+            ? "商品已下架"
+            : "修改已保存",
+        );
       }
     } finally {
       finishOperation();
@@ -357,7 +360,7 @@ export function SpotGoodsEditor({
         id="spot-goods-edit-form"
         noValidate
         onSubmit={(event) => void save(event)}
-        className="app-scrollbar min-h-0 flex-1 overflow-y-auto pb-4"
+        className="min-h-0 flex-1 overflow-y-auto pb-4"
       >
         <FieldGroup className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field data-invalid={Boolean(priceError)}>
@@ -366,7 +369,9 @@ export function SpotGoodsEditor({
               autoFocus
               ref={priceRef}
               id="spot-edit-price"
+              type="text"
               inputMode="decimal"
+              enterKeyHint="next"
               value={price}
               disabled={locked}
               maxLength={16}
@@ -386,11 +391,9 @@ export function SpotGoodsEditor({
             <Input
               ref={stockRef}
               id="spot-edit-stock"
-              type="number"
-              min={latest.stock === -1 ? 1 : 0}
-              max={999}
-              step={1}
+              type="text"
               inputMode="numeric"
+              enterKeyHint="done"
               value={stock === "-1" ? "" : stock}
               disabled={locked}
               maxLength={10}
@@ -426,27 +429,20 @@ export function SpotGoodsEditor({
           ) : null}
         </FieldGroup>
       </form>
-      <DialogFooter className="shrink-0 border-t pt-4">
+      <DialogFooter className="shrink-0 flex-row items-center justify-between gap-3 border-t pt-4 sm:justify-between">
         {latest.stock !== -1 ? (
           <Button
             type="button"
-            variant="outline"
+            variant="destructive-text"
+            className="px-2"
             disabled={locked}
             onClick={() => setDelistOpen(true)}
           >
             下架商品
           </Button>
-        ) : null}
-        {onCancel ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={locked}
-            onClick={onCancel}
-          >
-            取消
-          </Button>
-        ) : null}
+        ) : (
+          <span />
+        )}
         <Button
           type="submit"
           form="spot-goods-edit-form"
@@ -455,7 +451,7 @@ export function SpotGoodsEditor({
           {busy ? (
             <Spinner data-icon="inline-start" />
           ) : (
-            <RiSaveLine data-icon="inline-start" />
+            <RiSaveLine data-icon="inline-start" aria-hidden="true" />
           )}
           {busy ? "正在保存" : "保存修改"}
         </Button>
@@ -474,10 +470,16 @@ export function SpotGoodsEditor({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDelistOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDelistOpen(false)}
+            >
               取消
             </Button>
             <Button
+              type="button"
+              variant="destructive"
               onClick={() => {
                 setDelistOpen(false);
                 void save(undefined, true);

@@ -94,8 +94,13 @@ export function ImagePreview({
             {alt || "商品图片"}
           </DialogTitle>
           <DialogClose asChild>
-            <Button variant="ghost" size="icon-touch" aria-label="关闭图片预览">
-              <RiCloseLine />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-touch"
+              aria-label="关闭图片预览"
+            >
+              <RiCloseLine aria-hidden="true" />
             </Button>
           </DialogClose>
         </div>

@@ -49,6 +49,7 @@ export function MobileBottomNav({ hidden = false }: { hidden?: boolean }) {
 
   return (
     <nav
+      aria-label="主导航"
       hidden={hidden}
       className="fixed inset-x-0 bottom-0 z-20 border-t border-border/80 bg-card pb-[env(safe-area-inset-bottom)]"
     >

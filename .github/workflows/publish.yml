@@ -70,6 +70,7 @@ jobs:
           DATA_SOURCE: ${{ vars.NEXT_PUBLIC_DATA_SOURCE }}
           FEISHU_APP_ID: ${{ secrets.NEXT_PUBLIC_FEISHU_APP_ID }}
           FEEDBACK_FORM_URL: ${{ vars.NEXT_PUBLIC_FEEDBACK_FORM_URL }}
+          SHOP_DISCUSSION_GROUP_URL: ${{ vars.NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL }}
         run: |
           test -n "$APP_ORIGIN"
           test -n "$FEISHU_APP_ID"
@@ -79,16 +80,17 @@ jobs:
             remote) echo "NEXT_PUBLIC_DATA_SOURCE=remote is not connected" >&2; exit 1 ;;
             *) echo "NEXT_PUBLIC_DATA_SOURCE must be mock or local" >&2; exit 1 ;;
           esac
-          APP_ORIGIN="$APP_ORIGIN" FEEDBACK_FORM_URL="$FEEDBACK_FORM_URL" node -e '
+          APP_ORIGIN="$APP_ORIGIN" FEEDBACK_FORM_URL="$FEEDBACK_FORM_URL" SHOP_DISCUSSION_GROUP_URL="$SHOP_DISCUSSION_GROUP_URL" node -e '
             const appOrigin = new URL(process.env.APP_ORIGIN)
             const redirectUri = new URL(process.env.FEISHU_REDIRECT_URI)
-            const allowedFeedbackHosts = ["feishu.cn", "larksuite.com"]
+            const allowedFeishuHosts = ["feishu.cn", "larksuite.com"]
             if (appOrigin.protocol !== "https:" || appOrigin.username || appOrigin.password || appOrigin.pathname !== "/" || appOrigin.search || appOrigin.hash) process.exit(1)
             if (redirectUri.origin !== appOrigin.origin || redirectUri.pathname !== "/" || redirectUri.username || redirectUri.password || redirectUri.search || redirectUri.hash) process.exit(1)
-            if (process.env.FEEDBACK_FORM_URL) {
-              const feedbackFormUrl = new URL(process.env.FEEDBACK_FORM_URL)
-              if (feedbackFormUrl.protocol !== "https:" || feedbackFormUrl.username || feedbackFormUrl.password) process.exit(1)
-              if (!allowedFeedbackHosts.some((root) => feedbackFormUrl.hostname === root || feedbackFormUrl.hostname.endsWith(`.${root}`))) process.exit(1)
+            for (const rawUrl of [process.env.FEEDBACK_FORM_URL, process.env.SHOP_DISCUSSION_GROUP_URL]) {
+              if (!rawUrl) continue
+              const candidate = new URL(rawUrl)
+              if (candidate.protocol !== "https:" || candidate.username || candidate.password) process.exit(1)
+              if (!allowedFeishuHosts.some((root) => candidate.hostname === root || candidate.hostname.endsWith(`.${root}`))) process.exit(1)
             }
           '
 
@@ -139,6 +141,7 @@ jobs:
             NEXT_PUBLIC_FEISHU_APP_ID=${{ secrets.NEXT_PUBLIC_FEISHU_APP_ID }}
             NEXT_PUBLIC_FEISHU_REDIRECT_URI=${{ vars[matrix.redirect_uri_var] }}
             NEXT_PUBLIC_FEEDBACK_FORM_URL=${{ vars.NEXT_PUBLIC_FEEDBACK_FORM_URL }}
+            NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL=${{ vars.NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL }}
           cache-from: type=gha,scope=publish-${{ matrix.app_name }}
           cache-to: type=gha,mode=max,scope=publish-${{ matrix.app_name }}
           provenance: mode=max

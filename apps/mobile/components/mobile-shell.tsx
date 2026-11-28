@@ -1,7 +1,6 @@
 "use client";
 
-import { Activity, useCallback, type ReactNode } from "react";
-import type { DataSource } from "@sast-shop/api";
+import { Activity, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useMobileKeyboard } from "@/hooks/use-mobile-keyboard";
 import { MobileBottomNav } from "./mobile-bottom-nav";
@@ -13,35 +12,18 @@ import {
   useMobileNavigation,
   useMobilePathname,
 } from "./mobile-navigation-feedback";
-import { MobileNavigationSkeleton } from "./mobile-navigation-skeleton";
+import {
+  hasMobileNavigationSkeleton,
+  MobileNavigationSkeleton,
+} from "./mobile-navigation-skeleton";
 import { MobileScrollProvider } from "./mobile-scroll-context";
 import { MobileScrollArea } from "./mobile-scroll-area";
-import { hasCachedMobilePage } from "@/lib/mobile-page-cache";
 
 const mainRoutes = ["/shop", "/group", "/orders", "/profile"] as const;
 
-export function MobileShell({
-  children,
-  dataSource,
-  connectBaseUrl,
-  authRequired,
-}: {
-  children: ReactNode;
-  dataSource: DataSource;
-  connectBaseUrl: string;
-  authRequired: boolean;
-}) {
-  const hasCachedPage = useCallback(
-    (pathname: string) =>
-      hasCachedMobilePage(pathname, {
-        dataSource,
-        connectBaseUrl,
-        authRequired,
-      }),
-    [dataSource, connectBaseUrl, authRequired],
-  );
+export function MobileShell({ children }: { children: ReactNode }) {
   return (
-    <MobileNavigationProvider hasCachedPage={hasCachedPage}>
+    <MobileNavigationProvider shouldShowSkeleton={hasMobileNavigationSkeleton}>
       <MobileShellContent>{children}</MobileShellContent>
     </MobileNavigationProvider>
   );
@@ -55,7 +37,7 @@ function MobileShellContent({ children }: { children: ReactNode }) {
   const isKeyboardOpen = useMobileKeyboard();
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] text-foreground">
       <MobileScrollProvider>
         <MobileHeaderActionsProvider>
           <MobileHeader />

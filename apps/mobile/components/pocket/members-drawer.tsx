@@ -9,7 +9,6 @@ import {
   type PointerEvent,
 } from "react";
 import { useMobileRouter as useRouter } from "@/components/mobile-navigation-feedback";
-import { RiSearchLine } from "@remixicon/react";
 import {
   getPocket,
   getPocketRecognition,
@@ -30,16 +29,11 @@ import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card";
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@workspace/ui/components/input-group";
+import { SearchInput } from "@workspace/ui/components/search-input";
 import { Empty } from "@workspace/ui/components/empty";
 import { Spinner } from "@workspace/ui/components/spinner";
 import {
@@ -372,21 +366,17 @@ export function PocketMembersDrawer({
               <FieldLabel className="sr-only" htmlFor="pocket-member-search">
                 搜索姓名
               </FieldLabel>
-              <InputGroup>
-                <InputGroupAddon>
-                  <RiSearchLine />
-                </InputGroupAddon>
-                <InputGroupInput
-                  id="pocket-member-search"
-                  placeholder={
-                    resolving ? "输入姓名，关联这位未识别的人" : "搜索姓名"
-                  }
-                  value={query}
-                  maxLength={100}
-                  disabled={action.busy}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </InputGroup>
+              <SearchInput
+                id="pocket-member-search"
+                placeholder={
+                  resolving ? "输入姓名，关联这位未识别的人" : "搜索姓名"
+                }
+                value={query}
+                maxLength={100}
+                disabled={action.busy}
+                onChange={(event) => setQuery(event.target.value)}
+                onClear={() => setQuery("")}
+              />
             </Field>
             {resolving ? (
               <div className="flex items-center justify-between gap-2 text-xs">
@@ -464,9 +454,6 @@ export function PocketMembersDrawer({
                     <CardTitle className="text-sm">
                       {unknownMatches.length} 张人脸待确认
                     </CardTitle>
-                    <CardDescription className="leading-5">
-                      搜索姓名关联，或跳过后手动添加
-                    </CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-2 px-3 pb-3">
                     {unknownMatches.map((face) => (

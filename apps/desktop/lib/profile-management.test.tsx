@@ -4,12 +4,21 @@ import React, { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ValidationError, type ProfileOverview } from "@sast-shop/api";
+import { toast } from "sonner";
 import { ProfileManagement } from "../components/profile-management";
 
-const { updateAddress, listPaymentQrCodes, listAddresses } = vi.hoisted(() => ({
+const {
+  updateAddress,
+  listPaymentQrCodes,
+  listAddresses,
+  updatePaymentQrCode,
+  decodePaymentQrImage,
+} = vi.hoisted(() => ({
   updateAddress: vi.fn(),
   listPaymentQrCodes: vi.fn(),
   listAddresses: vi.fn(),
+  updatePaymentQrCode: vi.fn(),
+  decodePaymentQrImage: vi.fn(),
 }));
 vi.mock("@sast-shop/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sast-shop/api")>()),
@@ -18,8 +27,9 @@ vi.mock("@sast-shop/api", async (importOriginal) => ({
   createAddress: vi.fn(),
   deleteAddress: vi.fn(),
   listAddresses,
-  updatePaymentQrCode: vi.fn(),
+  updatePaymentQrCode,
 }));
+vi.mock("../lib/qr-image-decoder", () => ({ decodePaymentQrImage }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../components/brand-illustration", () => ({
   BrandIllustration: () => null,
@@ -86,6 +96,10 @@ beforeEach(() => {
     },
   );
   updateAddress.mockReset();
+  updatePaymentQrCode.mockReset();
+  decodePaymentQrImage.mockReset();
+  vi.mocked(toast.error).mockReset();
+  vi.mocked(toast.success).mockReset();
   listAddresses.mockReset().mockResolvedValue([address]);
   listPaymentQrCodes
     .mockReset()
@@ -146,11 +160,10 @@ async function changeRecipient(value: string) {
   });
 }
 
-describe("desktop profile dialogs", () => {
+describe("desktop profile management", () => {
   it("keeps address values and save failures visible when submitting the form", async () => {
     updateAddress.mockRejectedValue(new Error("地址服务暂不可用"));
     await render();
-    await click("地址簿");
     await click("编辑南邮同学的地址");
     await changeRecipient("新收货人");
     await submit();
@@ -172,7 +185,6 @@ describe("desktop profile dialogs", () => {
     updateAddress.mockRejectedValue(new Error("响应丢失"));
     listAddresses.mockRejectedValue(new Error("读取失败"));
     await render();
-    await click("地址簿");
     await click("编辑南邮同学的地址");
     await changeRecipient("新收货人");
     await submit();
@@ -190,7 +202,6 @@ describe("desktop profile dialogs", () => {
   it("keeps an uncertain save locked when a successful read still has the old address", async () => {
     updateAddress.mockRejectedValue(new Error("响应丢失"));
     await render();
-    await click("地址簿");
     await click("编辑南邮同学的地址");
     await changeRecipient("新收货人");
     await submit();
@@ -221,7 +232,6 @@ describe("desktop profile dialogs", () => {
   it("does not confirm an unchanged default flag after an uncertain save", async () => {
     updateAddress.mockRejectedValue(new Error("响应丢失"));
     await render();
-    await click("地址簿");
     await click("编辑南邮同学的地址");
     await act(async () =>
       container.querySelector<HTMLButtonElement>('[role="switch"]')!.click(),
@@ -243,7 +253,6 @@ describe("desktop profile dialogs", () => {
   it("allows correcting a definitively rejected address without a verification lock", async () => {
     updateAddress.mockRejectedValue(new ValidationError("收件人不符合要求"));
     await render();
-    await click("地址簿");
     await click("编辑南邮同学的地址");
     await submit();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
@@ -266,7 +275,6 @@ describe("desktop profile dialogs", () => {
       }),
     );
     await render();
-    await click("地址簿");
     await click("编辑南邮同学的地址");
     await act(async () => {
       const form = container.querySelector("form")!;
@@ -285,15 +293,31 @@ describe("desktop profile dialogs", () => {
     expect(container.textContent).toContain("地址簿");
   });
 
-  it("allows retrying QR loading without losing the address book", async () => {
+  it("allows retrying QR loading inline without losing the address book", async () => {
     await render("收款码加载失败");
-    await click("收款码");
+    expect(container.textContent).toContain("南邮同学");
     await click("重新加载");
     expect(listPaymentQrCodes).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain("已上传");
-    await click("关闭弹窗");
-    await click("地址簿");
     expect(container.textContent).toContain("南邮同学");
+  });
+
+  it("rejects mismatched payment QR channel content before calling updatePaymentQrCode", async () => {
+    decodePaymentQrImage.mockResolvedValue("https://qr.alipay.com/fkx12345");
+    await render();
+    const wechatInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="上传微信支付收款码"]',
+    )!;
+    const file = new File(["qr"], "qr.png", { type: "image/png" });
+    Object.defineProperty(wechatInput, "files", {
+      value: [file],
+      configurable: true,
+    });
+    await act(async () => {
+      wechatInput.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(updatePaymentQrCode).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
   });
 
   it("opens help inside Feishu when the CDN SDK has no browser field", async () => {
@@ -319,13 +343,13 @@ describe("desktop profile dialogs", () => {
         },
       }),
     );
-    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
     try {
-      await act(async () => link!.dispatchEvent(click));
+      await act(async () => link!.dispatchEvent(event));
     } finally {
       vi.stubGlobal("window", originalWindow);
     }
-    expect(click.defaultPrevented).toBe(true);
+    expect(event.defaultPrevented).toBe(true);
     expect(assign).toHaveBeenCalledExactlyOnceWith(
       `https://applink.feishu.cn/client/web_url/open?mode=window&url=${encodeURIComponent(feedbackFormUrl)}`,
     );

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   RiAddLine,
-  RiArrowLeftLine,
   RiBarcodeLine,
   RiCheckboxCircleLine,
   RiErrorWarningLine,
@@ -71,9 +70,11 @@ type LookupStatus =
 export function PublishSpotForm({
   dataSource,
   connectBaseUrl,
+  initialBarcode = "",
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
+  initialBarcode?: string;
 }) {
   const { ensureAgreement } = useTransactionAgreement();
   const serviceOptions: ServiceOptions = useMemo(
@@ -82,7 +83,7 @@ export function PublishSpotForm({
   );
   const activeLookup = useRef(0);
   const submittingRef = useRef(false);
-  const [barcode, setBarcode] = useState("");
+  const [barcode, setBarcode] = useState(initialBarcode);
   const [lookupStatus, setLookupStatus] = useState<LookupStatus>("idle");
   const [matches, setMatches] = useState<ProductTemplateMatch[]>([]);
   const [selectedMatch, setSelectedMatch] =
@@ -264,7 +265,7 @@ export function PublishSpotForm({
 
   if (submittedTitle) {
     return (
-      <div className="space-y-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2">
+      <div className="space-y-6 motion-safe:animate-slide-up">
         <h1 className="text-3xl font-semibold tracking-tight">上架现货</h1>
         <Empty
           icon={<RiCheckboxCircleLine className="size-5 text-primary" />}
@@ -282,29 +283,30 @@ export function PublishSpotForm({
 
   return (
     <div className="space-y-6">
-      <section className="flex min-w-0 flex-wrap items-start justify-between gap-4">
+      <section className="flex min-w-0 flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold tracking-tight">上架现货</h1>
-        <Button asChild variant="outline">
-          <Link href="/group">
-            <RiArrowLeftLine data-icon="inline-start" />
-            返回团购工作台
-          </Link>
+        <Button asChild variant="outline" size="sm">
+          <Link href="/profile/goods">我上架的商品</Link>
         </Button>
       </section>
 
-      <Card className="max-w-3xl">
+      <Card className="max-w-2xl">
         <CardContent className="grid gap-6 p-6">
           <Field data-invalid={Boolean(barcodeError)}>
             <FieldLabel htmlFor="desktop-spot-barcode">商品条码</FieldLabel>
             <InputGroup>
               <InputGroupAddon>
-                <RiBarcodeLine />
+                <RiBarcodeLine aria-hidden="true" />
               </InputGroupAddon>
               <InputGroupInput
                 id="desktop-spot-barcode"
                 value={barcode}
                 inputMode="numeric"
                 autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="search"
                 autoFocus
                 placeholder="输入商品条码编号"
                 aria-invalid={Boolean(barcodeError)}
@@ -421,10 +423,9 @@ export function PublishSpotForm({
                       </InputGroupAddon>
                       <InputGroupInput
                         id="desktop-spot-price"
-                        type="number"
-                        min="0.01"
-                        max="21474836.47"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
+                        enterKeyHint="next"
                         value={price}
                         onChange={(event) => setPrice(event.target.value)}
                       />
@@ -437,10 +438,9 @@ export function PublishSpotForm({
                     <InputGroup>
                       <InputGroupInput
                         id="desktop-spot-stock"
-                        type="number"
-                        min="1"
-                        max="999"
-                        step="1"
+                        type="text"
+                        inputMode="numeric"
+                        enterKeyHint="done"
                         value={stock}
                         onChange={(event) => setStock(event.target.value)}
                       />

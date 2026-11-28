@@ -365,8 +365,8 @@ stubs:
       {
         'participant_count': req.errand_task_id in [7001, 7002, 7003] ? 2 : 1,
         'participant_avatars': req.errand_task_id in [7001, 7002, 7003]
-          ? ['https://example.test/avatar/li.png', 'https://example.test/avatar/wang.png']
-          : ['https://example.test/avatar/li.png']
+          ? ['https://avatars.githubusercontent.com/u/37794833?s=200&v=4', '']
+          : ['https://avatars.githubusercontent.com/u/37794833?s=200&v=4']
       }
   - id: errand-task-create
     target: sast.sastshopv2.errand.v1.ErrandTaskService/CreateTask
@@ -433,14 +433,14 @@ stubs:
           requesters:
             - purchaserId: "1001"
               purchaserName: 李同学
-              purchaserAvatarUrl: https://example.test/avatar/li.png
+              purchaserAvatarUrl: ""
               quantity: 6
               errandTaskAssignmentId: "8201"
               errandDemandItemId: "6101"
               errandTaskAssignmentUpdatedAt: "2026-07-17T08:00:00Z"
             - purchaserId: "1002"
               purchaserName: 王同学
-              purchaserAvatarUrl: https://example.test/avatar/wang.png
+              purchaserAvatarUrl: ""
               quantity: 6
               errandTaskAssignmentId: "8202"
               errandDemandItemId: "6102"
@@ -457,14 +457,14 @@ stubs:
           requesters:
             - purchaserId: "1001"
               purchaserName: 李同学
-              purchaserAvatarUrl: https://example.test/avatar/li.png
+              purchaserAvatarUrl: ""
               quantity: 2
               errandTaskAssignmentId: "8203"
               errandDemandItemId: "6103"
               errandTaskAssignmentUpdatedAt: "2026-07-17T08:00:00Z"
             - purchaserId: "1002"
               purchaserName: 王同学
-              purchaserAvatarUrl: https://example.test/avatar/wang.png
+              purchaserAvatarUrl: ""
               quantity: 2
               errandTaskAssignmentId: "8204"
               errandDemandItemId: "6104"
@@ -492,7 +492,7 @@ stubs:
           requesters:
             - purchaserId: "1001"
               purchaserName: 李同学
-              purchaserAvatarUrl: https://example.test/avatar/li.png
+              purchaserAvatarUrl: ""
               quantity: 6
               distributedQuantity: 6
               errandTaskAssignmentId: "8301"
@@ -500,7 +500,7 @@ stubs:
               errandTaskAssignmentUpdatedAt: "2026-07-18T02:00:00Z"
             - purchaserId: "1002"
               purchaserName: 王同学
-              purchaserAvatarUrl: https://example.test/avatar/wang.png
+              purchaserAvatarUrl: ""
               quantity: 6
               errandTaskAssignmentId: "8302"
               errandDemandItemId: "6302"
@@ -517,7 +517,7 @@ stubs:
           requesters:
             - purchaserId: "1001"
               purchaserName: 李同学
-              purchaserAvatarUrl: https://example.test/avatar/li.png
+              purchaserAvatarUrl: ""
               quantity: 2
               distributedQuantity: 2
               errandTaskAssignmentId: "8303"
@@ -525,7 +525,7 @@ stubs:
               errandTaskAssignmentUpdatedAt: "2026-07-18T02:00:00Z"
             - purchaserId: "1002"
               purchaserName: 王同学
-              purchaserAvatarUrl: https://example.test/avatar/wang.png
+              purchaserAvatarUrl: ""
               quantity: 2
               distributedQuantity: 2
               errandTaskAssignmentId: "8304"
@@ -550,7 +550,7 @@ stubs:
       bills:
         - requesterId: "1001"
           requesterName: 李同学
-          requesterAvatarUrl: https://example.test/avatar/li.png
+          requesterAvatarUrl: ""
           paymentStatus: BILL_STATUS_SUBMITTED
           bill:
             id: "9001"

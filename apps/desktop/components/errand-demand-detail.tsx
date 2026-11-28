@@ -22,7 +22,11 @@ import {
   toggleRequesterSelection,
   type ErrandSelectionGroup,
 } from "@sast-shop/domain";
-import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@workspace/ui/components/avatar";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -157,9 +161,8 @@ function ErrandDemandDetailContent({
   if (details.length === 0) {
     return (
       <Empty
-        icon={<RiStore2Line className="size-5" />}
+        icon={<RiStore2Line className="size-5" aria-hidden="true" />}
         title="这个店铺暂无可接单需求"
-        description="可以返回跑腿大厅查看其他店铺。"
         action={
           <Button asChild variant="outline">
             <Link href="/group/errand">返回跑腿大厅</Link>
@@ -171,16 +174,11 @@ function ErrandDemandDetailContent({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{storeName}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            每行需求需整行承接
-          </p>
-        </div>
+      <section className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight">{storeName}</h1>
         <Button asChild variant="outline">
           <Link href="/group/errand">
-            <RiArrowLeftLine data-icon="inline-start" />
+            <RiArrowLeftLine data-icon="inline-start" aria-hidden="true" />
             返回大厅
           </Link>
         </Button>
@@ -391,11 +389,14 @@ function DemandGroupCard({
                   }
                 />
                 <Avatar className="size-9">
+                  {requester.requesterAvatarUrl ? (
+                    <AvatarImage src={requester.requesterAvatarUrl} alt="" />
+                  ) : null}
                   <AvatarFallback>
                     {requester.requesterName.trim() ? (
                       nameInitial(requester.requesterName)
                     ) : (
-                      <RiUser3Line className="size-4" />
+                      <RiUser3Line className="size-4" aria-hidden="true" />
                     )}
                   </AvatarFallback>
                 </Avatar>

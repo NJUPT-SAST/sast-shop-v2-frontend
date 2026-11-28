@@ -457,4 +457,19 @@ describe("desktop shop title full text search", () => {
     expect(listProductTemplatesPage).not.toHaveBeenCalled();
     expect(container.textContent).toContain("原始商品");
   });
+
+  it("opens product details from the card title trigger without triggering from add-to-cart", async () => {
+    await render();
+    await click("加入清单");
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+
+    const trigger = container.querySelector<HTMLButtonElement>(
+      "button[data-card-trigger]",
+    );
+    expect(trigger?.textContent).toBe("原始商品");
+    await act(async () => trigger!.click());
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      "原始商品",
+    );
+  });
 });

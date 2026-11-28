@@ -49,7 +49,7 @@ function QuantityStepper({
         disabled={!canDecrement}
         onClick={() => onValueChange(Math.max(min, value - 1))}
       >
-        <RiSubtractLine />
+        <RiSubtractLine aria-hidden="true" />
       </Button>
       <span
         aria-live="polite"
@@ -69,7 +69,7 @@ function QuantityStepper({
         disabled={!canIncrement}
         onClick={() => onValueChange(Math.min(max, value + 1))}
       >
-        <RiAddLine />
+        <RiAddLine aria-hidden="true" />
       </Button>
     </div>
   );

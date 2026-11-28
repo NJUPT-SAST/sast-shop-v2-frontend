@@ -17,8 +17,11 @@ export function MobilePageTransition({ children }: { children: ReactNode }) {
     previousPathRef.current = pathname;
 
     const container = containerRef.current;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (!direction || !container?.animate || reducedMotion.matches) return;
+    const reducedMotion =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    if (!direction || !container?.animate || reducedMotion?.matches) return;
 
     const animation = container.animate(
       [
@@ -31,12 +34,12 @@ export function MobilePageTransition({ children }: { children: ReactNode }) {
       { duration: 250, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
     );
     const handleMotionPreference = () => {
-      if (reducedMotion.matches) animation.cancel();
+      if (reducedMotion?.matches) animation.cancel();
     };
-    reducedMotion.addEventListener("change", handleMotionPreference);
+    reducedMotion?.addEventListener("change", handleMotionPreference);
 
     return () => {
-      reducedMotion.removeEventListener("change", handleMotionPreference);
+      reducedMotion?.removeEventListener("change", handleMotionPreference);
       animation.cancel();
     };
   }, [pathname]);

@@ -7,7 +7,6 @@ import {
   RiArrowRightSLine,
   RiEditLine,
   RiFileList3Line,
-  RiSearchLine,
 } from "@remixicon/react";
 import {
   cancelErrandDemand,
@@ -40,11 +39,7 @@ import {
 import { Empty } from "@workspace/ui/components/empty";
 import { InfiniteListStatus } from "@workspace/ui/components/infinite-list-status";
 import { LoadFailure } from "@workspace/ui/components/load-failure";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@workspace/ui/components/input-group";
+import { SearchInput } from "@workspace/ui/components/search-input";
 import {
   Item,
   ItemActions,
@@ -489,7 +484,7 @@ export function OrdersView({
   }
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-3xl font-semibold tracking-tight">订单</h1>
         <p className="text-sm text-muted-foreground">
@@ -524,21 +519,25 @@ export function OrdersView({
             </TabsList>
           </Tabs>
         </div>
-        <InputGroup className="w-full max-w-sm">
-          <InputGroupAddon>
-            <RiSearchLine />
-          </InputGroupAddon>
-          <InputGroupInput
+        <search className="w-full max-w-sm">
+          <SearchInput
             value={filters.query}
             onChange={(event) => update({ q: event.target.value })}
+            onClear={() => update({ q: "" })}
             onBlur={flushSearchRoute}
             onKeyDown={(event) => {
-              if (event.key === "Enter") flushSearchRoute();
+              if (
+                event.key === "Enter" &&
+                !event.nativeEvent.isComposing &&
+                event.nativeEvent.keyCode !== 229
+              ) {
+                flushSearchRoute();
+              }
             }}
             placeholder="搜索订单号、商品或店铺"
             aria-label="搜索订单"
           />
-        </InputGroup>
+        </search>
       </div>
 
       <ToggleGroup
@@ -760,26 +759,39 @@ function OrderItem({
           ) : null}
         </ItemDescription>
       </ItemContent>
-      <div className="grid min-w-0 shrink-0 grid-cols-[minmax(7rem,11rem)_8rem] items-center gap-6 text-right">
-        <span className="truncate text-sm text-muted-foreground">
-          {order.summary}
-        </span>
-        <div className="flex min-w-0 flex-col items-end gap-2">
-          <span className="truncate font-semibold">
-            {order.amount === null ? null : formatPrice(order.amount)}
+      <div className="flex min-w-0 shrink-0 flex-col items-end gap-1.5 text-right sm:flex-row sm:items-center sm:gap-5">
+        {order.summary ? (
+          <span className="max-w-44 truncate text-sm text-muted-foreground">
+            {order.summary}
           </span>
-          {order.modifyHref ? (
-            <Button asChild size="sm" variant="outline">
-              <Link href={order.modifyHref} prefetch={false}>
-                <RiEditLine data-icon="inline-start" />
-                修改需求
-              </Link>
-            </Button>
+        ) : null}
+        <div className="flex min-w-0 flex-col items-end gap-1.5">
+          {order.amount !== null ? (
+            <span className="truncate font-semibold tabular-nums">
+              {formatPrice(order.amount)}
+            </span>
           ) : null}
-          {onCancelDemand ? (
-            <Button size="sm" variant="destructive" onClick={onCancelDemand}>
-              撤回
-            </Button>
+          {order.modifyHref || onCancelDemand ? (
+            <div className="flex items-center gap-1.5">
+              {order.modifyHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={order.modifyHref} prefetch={false}>
+                    <RiEditLine data-icon="inline-start" aria-hidden="true" />
+                    修改需求
+                  </Link>
+                </Button>
+              ) : null}
+              {onCancelDemand ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive-text"
+                  onClick={onCancelDemand}
+                >
+                  撤回
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>

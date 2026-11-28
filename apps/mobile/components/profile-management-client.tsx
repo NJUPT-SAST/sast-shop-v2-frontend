@@ -21,83 +21,104 @@ export function ProfileManagementClient({
   const { openAgreement } = useTransactionAgreement();
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
-      <div role="group" aria-label="个人资料">
-        <ProfileMenuButton
+    <div className="flex flex-col gap-4">
+      <div
+        role="group"
+        aria-label="常用功能"
+        className="grid grid-cols-4 gap-1 rounded-2xl border bg-card p-2"
+      >
+        <ProfileTileLink
+          title="我的上架"
+          ariaLabel="我上架的商品"
+          icon={<ListedGoodsIcon />}
+          href="/profile/goods"
+        />
+        <ProfileTileButton
+          title="收款码"
+          icon={<BrandIllustration name="collection" size={32} />}
+          onClick={openQrCodeDialog}
+        />
+        <ProfileTileButton
           title="地址簿"
           icon={<BrandIllustration name="address" size={32} />}
           onClick={openAddressDialog}
         />
-        <ProfileNavigationLink
+        <ProfileTileLink
           title="人脸录入"
           icon={<BrandIllustration name="face" size={32} />}
           href="/profile/face"
         />
       </div>
-      <Separator className="my-1" />
-      <div role="group" aria-label="支付与收款">
-        <ProfileMenuButton
-          title="默认支付方式"
-          icon={<BrandIllustration name="wallet" size={32} />}
-          onClick={openPaymentPreferenceDialog}
-        />
-        <ProfileMenuButton
-          title="收款码"
-          icon={<BrandIllustration name="collection" size={32} />}
-          onClick={openQrCodeDialog}
-        />
-      </div>
-      <Separator className="my-1" />
-      <div role="group" aria-label="商品管理">
-        <ProfileNavigationLink
-          title="我上架的商品"
-          icon={<ListedGoodsIcon />}
-          href="/profile/goods"
-        />
-      </div>
-      <Separator className="my-1" />
-      <div role="group" aria-label="协议与帮助">
-        <ProfileMenuButton
-          title="交易协议"
-          icon={<BrandIllustration name="transaction-agreement" size={32} />}
-          onClick={openAgreement}
-        />
-        {feedbackFormUrl ? (
-          <ProfileMenuLink
-            title="帮助与反馈"
-            icon={<BrandIllustration name="help" size={32} />}
-            href={feedbackFormUrl}
+
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        <div role="group" aria-label="支付设置">
+          <ProfileMenuButton
+            title="默认支付方式"
+            icon={<BrandIllustration name="wallet" size={28} />}
+            onClick={openPaymentPreferenceDialog}
           />
-        ) : null}
+        </div>
+        <Separator />
+        <div role="group" aria-label="协议与帮助">
+          <ProfileMenuButton
+            title="交易协议"
+            icon={<BrandIllustration name="transaction-agreement" size={28} />}
+            onClick={openAgreement}
+          />
+          {feedbackFormUrl ? (
+            <ProfileMenuLink
+              title="帮助与反馈"
+              icon={<BrandIllustration name="help" size={28} />}
+              href={feedbackFormUrl}
+            />
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
-function ProfileNavigationLink({
+function ProfileTileLink({
   title,
+  ariaLabel,
   icon,
   href,
 }: {
   title: string;
+  ariaLabel?: string;
   icon: ReactNode;
   href: string;
 }) {
   return (
-    <Button
-      variant="ghost"
-      size="lg"
-      className="h-auto min-h-16 w-full justify-start gap-4 rounded-none px-4 py-3"
-      asChild
+    <Link
+      href={href}
+      aria-label={ariaLabel}
+      className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center transition-colors hover:bg-accent/50 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Link href={href}>
-        <span className="flex size-10 shrink-0 items-center justify-center">
-          {icon}
-        </span>
-        <span className="flex-1 text-left font-medium">{title}</span>
-        <RiArrowRightSLine className="size-5 text-muted-foreground" />
-      </Link>
-    </Button>
+      <span className="flex size-9 items-center justify-center">{icon}</span>
+      <span className="text-xs font-medium leading-4">{title}</span>
+    </Link>
+  );
+}
+
+function ProfileTileButton({
+  title,
+  icon,
+  onClick,
+}: {
+  title: string;
+  icon: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center transition-colors hover:bg-accent/50 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="flex size-9 items-center justify-center">{icon}</span>
+      <span className="text-xs font-medium leading-4">{title}</span>
+    </button>
   );
 }
 

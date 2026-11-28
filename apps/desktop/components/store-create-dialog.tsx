@@ -88,6 +88,7 @@ export function StoreCreateDialog({
   const [logoUrl, setLogoUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fieldValidation = validateStoreCreateFields({ name, address });
@@ -104,7 +105,7 @@ export function StoreCreateDialog({
   }
 
   function handleOpenChange(nextOpen: boolean) {
-    if (submitting || uploading) return;
+    if (submittingRef.current || submitting || uploading) return;
     if (!nextOpen) resetForm();
     if (controlledOpen === undefined) setInternalOpen(nextOpen);
     onOpenChange?.(nextOpen);
@@ -135,7 +136,7 @@ export function StoreCreateDialog({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || uploading) return;
+    if (submittingRef.current || submitting || uploading) return;
 
     setHasSubmitted(true);
     if (!fieldValidation.ok) {
@@ -144,6 +145,7 @@ export function StoreCreateDialog({
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -180,6 +182,7 @@ export function StoreCreateDialog({
           : "创建失败，请稍后再试",
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }

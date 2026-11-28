@@ -78,7 +78,7 @@ export function ErrandTaskParticipants({
   const visibleCount = Math.min(participantCount, 3);
   return (
     <div
-      className="flex items-center -space-x-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
+      className="flex items-center -space-x-2 motion-safe:animate-overlay-in"
       aria-label={`${participantCount} 人拼单`}
     >
       {Array.from({ length: visibleCount }, (_, index) => (

@@ -447,7 +447,7 @@ describe("desktop errand purchase interactions", () => {
     );
     await click("展开");
     const inputs = Array.from(
-      container.querySelectorAll<HTMLInputElement>('input[type="number"]'),
+      container.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]'),
     );
     expect(inputs).toHaveLength(2);
     await act(async () => {

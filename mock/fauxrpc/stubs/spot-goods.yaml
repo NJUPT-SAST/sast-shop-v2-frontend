@@ -12,6 +12,7 @@ stubs:
               'description': '550ml 瓶装水',
               'price_cents': 250,
               'store_id': 3001,
+              'main_image_url': 'https://images.unsplash.com/photo-1564419320461-6870880221ad?auto=format&fit=crop&w=640&q=80',
               'barcode': '690000000001',
               'updated_at': timestamp('2026-07-18T01:00:00Z')
             },
@@ -28,6 +29,7 @@ stubs:
               'description': '10 枚装',
               'price_cents': 800,
               'store_id': 3001,
+              'main_image_url': 'https://images.unsplash.com/photo-1572375992501-4b0892d50c69?auto=format&fit=crop&w=640&q=80',
               'barcode': '690000000003',
               'updated_at': timestamp('2026-07-18T01:00:00Z')
             },
@@ -59,6 +61,7 @@ stubs:
             'description': req.spot_goods_id == 6101 ? '550ml 瓶装水' : '10 枚装',
             'price_cents': req.spot_goods_id == 6101 ? 250 : 800,
             'store_id': 3001,
+            'main_image_url': req.spot_goods_id == 6101 ? 'https://images.unsplash.com/photo-1564419320461-6870880221ad?auto=format&fit=crop&w=640&q=80' : 'https://images.unsplash.com/photo-1572375992501-4b0892d50c69?auto=format&fit=crop&w=640&q=80',
             'barcode': req.spot_goods_id == 6101 ? '690000000001' : '690000000003',
             'updated_at': timestamp('2026-07-18T01:00:00Z')
           },
@@ -95,7 +98,7 @@ stubs:
             description: 10 枚装，适合社团活动领取
             priceCents: 800
             storeId: "3001"
-            mainImageUrl: https://images.unsplash.com/photo-1517581177682-a085bb7ffb38?auto=format&fit=crop&w=640&q=80
+            mainImageUrl: https://images.unsplash.com/photo-1572375992501-4b0892d50c69?auto=format&fit=crop&w=640&q=80
             barcode: "690000000003"
             updatedAt: "2026-07-18T01:00:00Z"
           salePriceCents: 600
@@ -143,7 +146,7 @@ stubs:
             description: 10 枚装，适合社团活动领取
             priceCents: 800
             storeId: "3001"
-            mainImageUrl: https://images.unsplash.com/photo-1517581177682-a085bb7ffb38?auto=format&fit=crop&w=640&q=80
+            mainImageUrl: https://images.unsplash.com/photo-1572375992501-4b0892d50c69?auto=format&fit=crop&w=640&q=80
             barcode: "690000000003"
             updatedAt: "2026-07-18T01:00:00Z"
           salePriceCents: 600
@@ -193,8 +196,8 @@ stubs:
         salePriceCents: 200
         stock: 24
         seller:
-          id: "42"
-          name: SAST 小卖部
+          id: "10001"
+          name: 阮小妍
           avatarUrl: https://avatars.githubusercontent.com/u/37794833?s=200&v=4
         updatedAt: "2026-07-18T02:00:00Z"
 
@@ -211,7 +214,7 @@ stubs:
           description: 10 枚装，适合社团活动领取
           priceCents: 800
           storeId: "3001"
-          mainImageUrl: https://images.unsplash.com/photo-1517581177682-a085bb7ffb38?auto=format&fit=crop&w=640&q=80
+          mainImageUrl: https://images.unsplash.com/photo-1572375992501-4b0892d50c69?auto=format&fit=crop&w=640&q=80
           barcode: "690000000003"
           updatedAt: "2026-07-18T01:00:00Z"
         salePriceCents: 600

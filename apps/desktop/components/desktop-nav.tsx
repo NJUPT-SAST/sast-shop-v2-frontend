@@ -41,9 +41,13 @@ export function DesktopNav() {
         return (
           <Button
             key={item.label}
-            variant={isActive ? "default" : "ghost"}
+            variant="ghost"
             size="lg"
-            className="min-h-11 w-full justify-center px-2 lg:justify-start lg:px-3"
+            className={
+              isActive
+                ? "min-h-11 w-full justify-center bg-primary/10 px-2 font-semibold text-primary hover:bg-primary/15 hover:text-primary lg:justify-start lg:px-3"
+                : "min-h-11 w-full justify-center px-2 text-muted-foreground hover:text-foreground lg:justify-start lg:px-3"
+            }
             asChild
           >
             <Link

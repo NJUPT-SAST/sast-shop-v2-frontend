@@ -10,11 +10,7 @@ import {
   useMobilePathname,
 } from "../components/mobile-navigation-feedback";
 import MobileLink from "../components/mobile-link";
-import {
-  clearResourceCache,
-  loadResource,
-} from "@workspace/ui/lib/resource-cache";
-import { hasCachedMobilePage } from "./mobile-page-cache";
+import { hasMobileNavigationSkeleton } from "../components/mobile-navigation-skeleton";
 
 const navigation = vi.hoisted(() => ({
   pathname: "/shop",
@@ -63,7 +59,6 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.resetAllMocks();
   navigation.pathname = "/shop";
-  clearResourceCache();
   window.history.replaceState(null, "", "/shop");
   container = document.createElement("div");
   document.body.append(container);
@@ -72,7 +67,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
-  clearResourceCache();
   vi.unstubAllGlobals();
 });
 
@@ -109,18 +103,23 @@ function NavigationProbe({
 }
 
 describe("mobile navigation feedback", () => {
-  it("keeps content visible throughout navigation to a page with stale cached data", async () => {
-    const options = {
-      dataSource: "mock" as const,
-      connectBaseUrl: "http://localhost:3001/api/connect",
-      authRequired: false,
-    };
-    const cacheKey = JSON.stringify([
-      "mobile:shop",
-      options.dataSource,
-      options.connectBaseUrl,
-    ]);
-    await loadResource(cacheKey, async () => ({ goods: [] }), 0);
+  it("skips the route navigation skeleton for client-fetched pages so they render a single-stage loading UI", async () => {
+    for (const path of [
+      "/shop",
+      "/group",
+      "/orders",
+      "/profile",
+      "/group/errand",
+      "/group/templates",
+      "/profile/goods",
+      "/profile/face",
+      "/pocket/new",
+      "/pocket/42",
+      "/pocket/42/capture",
+      "/publish/spot",
+    ]) {
+      expect(hasMobileNavigationSkeleton(path)).toBe(false);
+    }
     navigation.pathname = "/group";
     window.history.replaceState(null, "", "/group");
     let finish!: () => void;
@@ -130,7 +129,7 @@ describe("mobile navigation feedback", () => {
     await act(async () =>
       root.render(
         <MobileNavigationProvider
-          hasCachedPage={(path) => hasCachedMobilePage(path, options)}
+          shouldShowSkeleton={hasMobileNavigationSkeleton}
         >
           <NavigationProbe ready={ready} href="/shop" />
         </MobileNavigationProvider>,
@@ -146,37 +145,27 @@ describe("mobile navigation feedback", () => {
     expect(container.querySelector('[role="status"]')).toBeNull();
   });
 
-  it("shows cold navigation feedback after cache clearing or when the cached data belongs to another source", async () => {
-    const options = {
-      dataSource: "mock" as const,
-      connectBaseUrl: "http://localhost:3001/api/connect",
-      authRequired: false,
-    };
-    const cacheKey = JSON.stringify([
-      "mobile:shop",
-      options.dataSource,
-      options.connectBaseUrl,
-    ]);
-    await loadResource(cacheKey, async () => ({ goods: [] }), 60_000);
-    expect(hasCachedMobilePage("/shop", options)).toBe(true);
-    expect(
-      hasCachedMobilePage("/shop", { ...options, dataSource: "local" }),
-    ).toBe(false);
-    expect(
-      hasCachedMobilePage("/shop", {
-        ...options,
-        connectBaseUrl: "http://other.example/api/connect",
-      }),
-    ).toBe(false);
-    clearResourceCache();
-    expect(hasCachedMobilePage("/shop", options)).toBe(false);
+  it("shows the route navigation skeleton only for server-fetched detail routes", async () => {
+    for (const path of [
+      "/group/shop/3001",
+      "/group/errand/3001",
+      "/group/purchase/7001",
+      "/group/purchase/7001/payment",
+      "/orders/spot/5001",
+      "/orders/errand/6001",
+    ]) {
+      expect(hasMobileNavigationSkeleton(path)).toBe(true);
+    }
     navigation.pathname = "/group";
     await act(async () =>
       root.render(
         <MobileNavigationProvider
-          hasCachedPage={(path) => hasCachedMobilePage(path, options)}
+          shouldShowSkeleton={hasMobileNavigationSkeleton}
         >
-          <NavigationProbe ready={new Promise<void>(() => {})} href="/shop" />
+          <NavigationProbe
+            ready={new Promise<void>(() => {})}
+            href="/group/shop/3001"
+          />
         </MobileNavigationProvider>,
       ),
     );

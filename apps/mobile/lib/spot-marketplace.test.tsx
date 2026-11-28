@@ -47,7 +47,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@workspace/ui/lib/drawer-history", () => ({
   waitForDrawerHistoryCleanup,
 }));
-vi.mock("@sast-shop/api", () => ({
+vi.mock("@sast-shop/api", async (original) => ({
+  ...(await original<typeof import("@sast-shop/api")>()),
   createSpotOrders,
   getBill,
   getSpotGoods,
@@ -709,7 +710,7 @@ describe("new spot order payment recovery", () => {
     expect(listSpotGoods).toHaveBeenLastCalledWith(
       expect.objectContaining({ keyword: "苹果", page: 1 }),
     );
-    expect(container.textContent).toContain("没有匹配的现货");
+    expect(container.textContent).toContain("没有匹配的商品");
     await click("清空搜索");
     await act(async () => vi.advanceTimersByTimeAsync(250));
     expect(container.textContent).toContain("矿泉水");
@@ -894,5 +895,27 @@ describe("new spot order payment recovery", () => {
     expect(
       container.querySelector('[data-testid="payment-dialog"]'),
     ).toBeNull();
+  });
+
+  it("shows an inline manage entry when viewing your own listed spot goods", async () => {
+    await act(async () => {
+      root.render(
+        <SpotMarketplace
+          dataSource="local"
+          connectBaseUrl="http://127.0.0.1:1323"
+          currentUserId="42"
+          initialPage={initialPage}
+          error={null}
+        />,
+      );
+    });
+    await click("矿泉水");
+    expect(container.textContent).toContain("我上架的");
+    await click("编辑商品");
+    expect(container.textContent).toContain("管理上架商品");
+    expect(
+      container.querySelector('button[aria-label="编辑商品模板"]'),
+    ).not.toBeNull();
+    expect(container.querySelector("#spot-edit-stock")).not.toBeNull();
   });
 });

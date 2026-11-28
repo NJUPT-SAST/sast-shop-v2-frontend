@@ -191,11 +191,15 @@ export function MobileScrollArea({
       <main
         ref={handleViewportRef}
         className={cn(
-          "app-scrollbar flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-4 pb-6 md:px-6",
+          "app-scrollbar flex min-h-0 w-full flex-1 flex-col overflow-y-auto scroll-py-4 px-4 pb-6 md:px-6",
           !isPulling &&
             "transition-transform duration-200 motion-reduce:transition-none",
         )}
-        style={{ transform: `translateY(${visualPullDistance}px)` }}
+        style={
+          visualPullDistance > 0
+            ? { transform: `translateY(${visualPullDistance}px)` }
+            : undefined
+        }
         onScroll={syncScrollState}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}

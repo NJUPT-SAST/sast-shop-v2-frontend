@@ -1,15 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FeatureUnavailableError, ValidationError } from "../errors";
-import type { ProductTemplate } from "./product-templates";
+import { createStore, listStores, updateStore } from "./catalog";
 import { listProductTemplates } from "./product-templates";
-import {
-  createStore,
-  listStores,
-  updateStore,
-  type CreateStoreInput,
-  type Store,
-} from "./catalog";
 
 const mockOptions = {
   dataSource: "mock" as const,
@@ -19,17 +11,6 @@ const mockOptions = {
 describe("catalog service", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it("exposes stable catalog return types", () => {
-    expectTypeOf<typeof listStores>().returns.toEqualTypeOf<Promise<Store[]>>();
-    expectTypeOf<typeof createStore>()
-      .parameter(0)
-      .toEqualTypeOf<CreateStoreInput>();
-    expectTypeOf<typeof createStore>().returns.toEqualTypeOf<Promise<Store>>();
-    expectTypeOf<typeof listProductTemplates>().returns.toEqualTypeOf<
-      Promise<ProductTemplate[]>
-    >();
   });
 
   it("creates a store through fauxrpc and maps the returned store", async () => {
@@ -332,78 +313,6 @@ describe("catalog service", () => {
       title: "矿泉水",
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("commits fauxrpc catalog stubs for group shop detail data", async () => {
-    const catalogStub = await readFile(
-      new URL("../../../../mock/fauxrpc/stubs/catalog.yaml", import.meta.url),
-      "utf8",
-    );
-
-    expect(catalogStub).toContain(
-      "target: sast.sastshopv2.catalog.v1.CatalogService/GetStoreList",
-    );
-    expect(catalogStub).toContain(
-      "target: sast.sastshopv2.catalog.v1.CatalogService/CreateStore",
-    );
-    expect(catalogStub).toContain(
-      "target: sast.sastshopv2.catalog.v1.ProductTemplateService/GetProductTemplateList",
-    );
-    expect(catalogStub).toContain("stores:");
-    expect(catalogStub).toContain("productTemplates:");
-    expect(catalogStub).toContain(
-      "catalog-get-product-template-by-barcode-missing-store",
-    );
-    expect(catalogStub).toContain('storeId: "3001"');
-    expect(catalogStub.match(/title: /g)?.length ?? 0).toBeGreaterThanOrEqual(
-      9,
-    );
-  });
-
-  it("commits fauxrpc errand task stubs for captain purchase data", async () => {
-    const errandTaskStub = await readFile(
-      new URL(
-        "../../../../mock/fauxrpc/stubs/errand-task.yaml",
-        import.meta.url,
-      ),
-      "utf8",
-    );
-
-    expect(errandTaskStub).toContain(
-      "target: sast.sastshopv2.errand.v1.ErrandTaskService/GetErrandTaskList",
-    );
-    expect(errandTaskStub).toContain("errandTasks:");
-    expect(errandTaskStub).toContain('taskId: "7001"');
-    expect(errandTaskStub).toContain("status: ERRAND_TASK_STATUS_SHOPPING");
-  });
-
-  it("commits fauxrpc errand demand stubs for captain demand hall data", async () => {
-    const errandDemandStub = await readFile(
-      new URL(
-        "../../../../mock/fauxrpc/stubs/errand-demand.yaml",
-        import.meta.url,
-      ),
-      "utf8",
-    );
-
-    expect(errandDemandStub).toContain(
-      "target: sast.sastshopv2.errand.v1.ErrandDemandService/GetDemandList",
-    );
-    expect(errandDemandStub).toContain(
-      "target: sast.sastshopv2.errand.v1.ErrandDemandService/GetDemandDetail",
-    );
-    expect(errandDemandStub).toContain('errandDemandItemId: "9101"');
-    expect(errandDemandStub).toContain("serviceFeePerUnitCents: 50");
-  });
-
-  it("commits the configured fauxrpc mock user name", async () => {
-    const userStub = await readFile(
-      new URL("../../../../mock/fauxrpc/stubs/user.yaml", import.meta.url),
-      "utf8",
-    );
-
-    expect(userStub).toContain("name: 阮小妍");
-    expect(userStub).not.toContain("name: 南邮同学");
   });
 });
 

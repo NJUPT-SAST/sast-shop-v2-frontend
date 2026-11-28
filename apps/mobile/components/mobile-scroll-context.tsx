@@ -21,6 +21,7 @@ interface RefreshOptions {
 }
 
 interface MobileScrollContextValue {
+  isAtTop: boolean;
   footerHeight: number;
   setFooterHeight: (height: number) => void;
   isRefreshing: boolean;
@@ -126,6 +127,7 @@ export function MobileScrollProvider({ children }: { children: ReactNode }) {
   return (
     <MobileScrollContext.Provider
       value={{
+        isAtTop,
         footerHeight,
         setFooterHeight,
         isRefreshing,
@@ -151,6 +153,11 @@ export function useMobileScroll() {
   }
 
   return context;
+}
+
+export function useMobileScrollAtTop() {
+  const context = useContext(MobileScrollContext);
+  return context?.isAtTop ?? true;
 }
 
 export function useMobileFooter() {

@@ -16,6 +16,7 @@ import {
 } from "@workspace/ui/components/collapsible";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { Empty } from "@workspace/ui/components/empty";
+import { ErrandFlowGuide } from "@workspace/ui/components/errand-flow-guide";
 import { LoadFailure } from "@workspace/ui/components/load-failure";
 
 import { ManagedImage } from "@/components/managed-image";
@@ -76,11 +77,13 @@ export function GroupOverviewClient({
         <h1 className="text-3xl font-semibold tracking-tight">团购</h1>
         <Button asChild>
           <Link href="/group/errand">
-            <RiRunLine data-icon="inline-start" />
+            <RiRunLine data-icon="inline-start" aria-hidden="true" />
             进入跑腿大厅
           </Link>
         </Button>
       </section>
+
+      <ErrandFlowGuide />
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="min-w-0 space-y-4">
@@ -108,9 +111,25 @@ export function GroupOverviewClient({
           ) : null}
 
           {storesResource.loading && !storesResource.data ? (
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Skeleton className="h-24 rounded-lg" />
-              <Skeleton className="h-24 rounded-lg" />
+            <div
+              className="grid gap-4 lg:grid-cols-2"
+              role="status"
+              aria-label="正在加载店铺"
+            >
+              {Array.from({ length: 2 }, (_, index) => (
+                <div
+                  key={index}
+                  aria-hidden="true"
+                  className="flex items-center gap-3.5 rounded-xl border bg-card p-4"
+                >
+                  <Skeleton className="size-16 shrink-0 rounded-xl" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-5 w-2/5" />
+                    <Skeleton className="h-4 w-3/5" />
+                  </div>
+                  <Skeleton className="size-4 shrink-0 rounded-full" />
+                </div>
+              ))}
             </div>
           ) : storesResource.error && !storesResource.data ? (
             <LoadFailure
@@ -186,23 +205,17 @@ export function GroupOverviewClient({
           </Collapsible>
 
           <section className="space-y-3">
-            <h2 className="font-semibold">团长工具</h2>
             <div className="grid gap-2">
               <Link
-                href="/publish/spot"
-                className="group flex min-h-20 items-center gap-3 rounded-lg border bg-card px-4 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <BrandIllustration name="manual" size={40} />
-                <span className="min-w-0 flex-1 font-medium">上架现货</span>
-                <RiArrowRightSLine className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none" />
-              </Link>
-              <Link
                 href="/group/templates"
-                className="group flex min-h-20 items-center gap-3 rounded-lg border bg-card px-4 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex min-h-16 items-center gap-3 rounded-lg border bg-card px-4 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <BrandIllustration name="template" size={40} />
+                <BrandIllustration name="template" size={36} />
                 <span className="min-w-0 flex-1 font-medium">商品模板</span>
-                <RiArrowRightSLine className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none" />
+                <RiArrowRightSLine
+                  aria-hidden="true"
+                  className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none"
+                />
               </Link>
             </div>
           </section>
@@ -217,11 +230,17 @@ function StoreCard({ store }: { store: Store }) {
   const content = (
     <Card className="h-full min-w-0 overflow-hidden transition-colors group-hover:border-primary/40">
       <CardContent className="flex min-w-0 items-center gap-4 p-4">
-        <ManagedImage
-          src={store.logoUrl}
-          alt={store.name}
-          className="size-16 shrink-0 rounded-lg border"
-        />
+        {store.logoUrl ? (
+          <ManagedImage
+            src={store.logoUrl}
+            alt={store.name}
+            className="size-16 shrink-0 rounded-lg border"
+          />
+        ) : (
+          <div className="flex size-16 shrink-0 items-center justify-center rounded-lg border bg-image-surface">
+            <BrandIllustration name="store" size={44} />
+          </div>
+        )}
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold">{store.name}</h3>
           {store.address ? (

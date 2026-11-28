@@ -398,4 +398,19 @@ describe("mobile shop title full text search", () => {
     );
     expect(container.textContent).toContain("中文搜索商品");
   });
+
+  it("opens product details from the card title trigger without triggering from the add button", async () => {
+    await render();
+    await click("将原始商品加入跑腿清单");
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+
+    const trigger = container.querySelector<HTMLButtonElement>(
+      "button[data-card-trigger]",
+    );
+    expect(trigger?.textContent).toBe("原始商品");
+    await act(async () => trigger!.click());
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      "原始商品",
+    );
+  });
 });

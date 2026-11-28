@@ -22,10 +22,10 @@ const NavigationContext = createContext<MobileNavigationContextValue | null>(
 
 export function MobileNavigationProvider({
   children,
-  hasCachedPage,
+  shouldShowSkeleton,
 }: {
   children: ReactNode;
-  hasCachedPage?: (pathname: string) => boolean;
+  shouldShowSkeleton?: (pathname: string) => boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -37,11 +37,11 @@ export function MobileNavigationProvider({
       const target = new URL(href, window.location.href);
       if (target.origin === window.location.origin) {
         setTargetPath(target.pathname);
-        setShowSkeleton(!hasCachedPage?.(target.pathname));
+        setShowSkeleton(shouldShowSkeleton?.(target.pathname) ?? true);
       }
       startTransition(action);
     },
-    [hasCachedPage],
+    [shouldShowSkeleton],
   );
   const navigation = useMemo(
     () => ({

@@ -42,7 +42,11 @@ export {
   type StoreCreateFieldErrors,
   type StoreCreateFieldsValidation,
 } from "./stores/create-fields";
-export { resolveFeedbackFormUrl } from "./navigation/feedback-form-url";
+export {
+  isFeishuAppLinkUrl,
+  resolveFeedbackFormUrl,
+  resolveShopDiscussionGroupUrl,
+} from "./navigation/feishu-external-url";
 export { getQuantityMismatchLabel } from "./errand/quantity-mismatch";
 export {
   getDefaultProductCategoryId,

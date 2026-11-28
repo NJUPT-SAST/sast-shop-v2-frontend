@@ -14,8 +14,8 @@ import {
   RiAddLine,
   RiBarcodeLine,
   RiDeleteBinLine,
+  RiEditLine,
   RiImageAddLine,
-  RiSearchLine,
   RiStore2Line,
 } from "@remixicon/react";
 import { toast } from "sonner";
@@ -38,7 +38,6 @@ import {
 } from "@sast-shop/api";
 import { formatPrice, parseYuanToCents } from "@sast-shop/domain";
 import { Button } from "@workspace/ui/components/button";
-import { EditActionLabel } from "@workspace/ui/components/edit-action-label";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import {
   Dialog,
@@ -59,11 +58,7 @@ import {
   FieldLabel,
 } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@workspace/ui/components/input-group";
+import { SearchInput } from "@workspace/ui/components/search-input";
 import {
   Select,
   SelectContent,
@@ -586,7 +581,7 @@ export function ProductTemplateManager({
       {!error ? (
         <>
           {stores.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-[18rem_minmax(0,1fr)]">
+            <search className="grid gap-4 md:grid-cols-[14rem_14rem_minmax(0,1fr)]">
               <Field>
                 <FieldLabel htmlFor="desktop-template-store">店铺</FieldLabel>
                 <Select
@@ -643,20 +638,16 @@ export function ProductTemplateManager({
               </Field>
               <Field>
                 <FieldLabel htmlFor="desktop-template-search">搜索</FieldLabel>
-                <InputGroup>
-                  <InputGroupAddon>
-                    <RiSearchLine />
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    id="desktop-template-search"
-                    value={keyword}
-                    maxLength={200}
-                    placeholder="商品名称、规格或条码"
-                    onChange={(event) => setKeyword(event.target.value)}
-                  />
-                </InputGroup>
+                <SearchInput
+                  id="desktop-template-search"
+                  value={keyword}
+                  maxLength={200}
+                  placeholder="商品名称、规格或条码"
+                  onChange={(event) => setKeyword(event.target.value)}
+                  onClear={() => setKeyword("")}
+                />
               </Field>
-            </div>
+            </search>
           ) : null}
 
           {searchError ? (
@@ -688,35 +679,44 @@ export function ProductTemplateManager({
                             </p>
                           ) : null}
                         </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="text"
-                          className="shrink-0"
-                          aria-label={`编辑${template.title}`}
-                          onClick={(event) =>
-                            openEdit(template, event.currentTarget)
-                          }
-                        >
-                          <EditActionLabel>编辑模板</EditActionLabel>
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={`删除${template.title}`}
-                          onClick={() => setDeletingTemplate(template)}
-                        >
-                          <RiDeleteBinLine />
-                        </Button>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={`编辑${template.title}`}
+                            title="编辑模板"
+                            onClick={(event) =>
+                              openEdit(template, event.currentTarget)
+                            }
+                          >
+                            <RiEditLine aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={`删除${template.title}`}
+                            title="删除模板"
+                            onClick={() => setDeletingTemplate(template)}
+                          >
+                            <RiDeleteBinLine aria-hidden="true" />
+                          </Button>
+                        </div>
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-3 text-sm">
-                        <span className="font-medium text-primary">
+                        <span className="font-semibold tabular-nums text-primary">
                           {formatPrice(template.priceCents)}
                         </span>
-                        <span className="truncate font-mono text-xs text-muted-foreground">
-                          {template.barcode}
-                        </span>
+                        {template.barcode ? (
+                          <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+                            <RiBarcodeLine
+                              className="size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{template.barcode}</span>
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                   </CardContent>
@@ -737,7 +737,9 @@ export function ProductTemplateManager({
                   ? "还没有店铺"
                   : keyword
                     ? "没有匹配的商品模板"
-                    : "暂无商品模板"
+                    : listFilter !== "all"
+                      ? "该分类暂无商品模板"
+                      : "暂无商品模板"
               }
               action={
                 !selectedStoreId ? (
@@ -845,6 +847,65 @@ export function ProductTemplateManager({
               <fieldset disabled={submitting || uploading} className="min-w-0">
                 <FieldGroup className="grid gap-5 sm:grid-cols-2">
                   <Field>
+                    <FieldLabel htmlFor="template-form-store">店铺</FieldLabel>
+                    <Select
+                      value={draft.storeId}
+                      disabled={Boolean(editing) || submitting || uploading}
+                      onValueChange={(storeId) => {
+                        rememberTemplateStoreId(storeId);
+                        setDraft((current) => ({
+                          ...current,
+                          storeId,
+                          categoryId: "",
+                        }));
+                        setCategoryRootId("");
+                      }}
+                    >
+                      <SelectTrigger id="template-form-store">
+                        <span className="truncate">
+                          {stores.find((store) => store.id === draft.storeId)
+                            ?.name ??
+                            (editing ? `店铺 ${draft.storeId}` : "选择店铺")}
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {stores.map((store) => (
+                            <SelectItem key={store.id} value={store.id}>
+                              {store.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    {editing ? (
+                      <FieldDescription>
+                        编辑时不能更换店铺；请在目标店铺新建模板
+                      </FieldDescription>
+                    ) : null}
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="template-form-barcode">
+                      商品条码
+                    </FieldLabel>
+                    <Input
+                      ref={barcodeInputRef}
+                      id="template-form-barcode"
+                      value={draft.barcode}
+                      inputMode="numeric"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      onChange={(event) =>
+                        setDraft((current) => ({
+                          ...current,
+                          barcode: event.target.value,
+                        }))
+                      }
+                    />
+                  </Field>
+                  <Field className="sm:col-span-2">
                     <FieldLabel htmlFor="template-form-category-root">
                       商品分类
                     </FieldLabel>
@@ -1086,66 +1147,12 @@ export function ProductTemplateManager({
                     ) : null}
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="template-form-store">店铺</FieldLabel>
-                    <Select
-                      value={draft.storeId}
-                      disabled={Boolean(editing) || submitting || uploading}
-                      onValueChange={(storeId) => {
-                        rememberTemplateStoreId(storeId);
-                        setDraft((current) => ({
-                          ...current,
-                          storeId,
-                          categoryId: "",
-                        }));
-                        setCategoryRootId("");
-                      }}
-                    >
-                      <SelectTrigger id="template-form-store">
-                        <span className="truncate">
-                          {stores.find((store) => store.id === draft.storeId)
-                            ?.name ??
-                            (editing ? `店铺 ${draft.storeId}` : "选择店铺")}
-                        </span>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {stores.map((store) => (
-                            <SelectItem key={store.id} value={store.id}>
-                              {store.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                    {editing ? (
-                      <FieldDescription>
-                        编辑时不能更换店铺；请在目标店铺新建模板
-                      </FieldDescription>
-                    ) : null}
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="template-form-barcode">
-                      商品条码
-                    </FieldLabel>
-                    <Input
-                      ref={barcodeInputRef}
-                      id="template-form-barcode"
-                      value={draft.barcode}
-                      inputMode="numeric"
-                      onChange={(event) =>
-                        setDraft((current) => ({
-                          ...current,
-                          barcode: event.target.value,
-                        }))
-                      }
-                    />
-                  </Field>
-                  <Field>
                     <FieldLabel htmlFor="template-form-title">
                       商品名称
                     </FieldLabel>
                     <Input
                       id="template-form-title"
+                      enterKeyHint="next"
                       value={draft.title}
                       onChange={(event) =>
                         setDraft((current) => ({
@@ -1161,10 +1168,9 @@ export function ProductTemplateManager({
                     </FieldLabel>
                     <Input
                       id="template-form-price"
-                      type="number"
-                      min="0.01"
-                      max="21474836.47"
-                      step="0.01"
+                      type="text"
+                      inputMode="decimal"
+                      enterKeyHint="next"
                       value={draft.price}
                       onChange={(event) =>
                         setDraft((current) => ({

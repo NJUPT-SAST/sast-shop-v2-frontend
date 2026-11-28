@@ -11,6 +11,12 @@ export function DesktopShell({ children }: { children: ReactNode }) {
   const isStoreProductRoute = /^\/group\/shop\/[^/]+\/?$/.test(pathname);
   return (
     <div className="h-dvh overflow-hidden bg-background text-foreground">
+      <a
+        href="#desktop-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        跳到主要内容
+      </a>
       <div
         className={
           isStoreProductRoute
@@ -37,8 +43,11 @@ export function DesktopShell({ children }: { children: ReactNode }) {
           </aside>
         ) : null}
 
-        <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain">
-          <main className="mx-auto w-full max-w-7xl px-5 py-6 xl:px-8">
+        <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+          <main
+            id="desktop-main-content"
+            className="mx-auto w-full max-w-7xl px-5 pt-6 pb-10 xl:px-8"
+          >
             {children}
           </main>
         </div>

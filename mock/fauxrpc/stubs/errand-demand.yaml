@@ -11,9 +11,9 @@ stubs:
         - storeId: "3001"
           storeName: SAST 小卖部
           participantAvatars:
-            - https://example.test/avatar/li.png
-            - https://example.test/avatar/wang.png
-            - https://example.test/avatar/chen.png
+            - https://avatars.githubusercontent.com/u/37794833?s=200&v=4
+            - ""
+            - ""
           totalOriginUnitPriceCents: 4200
           totalServiceFeeCents: 800
           updatedAt: "2026-06-10T06:20:00Z"
@@ -38,7 +38,7 @@ stubs:
           requesters:
             - requesterId: "1001"
               requesterName: 李同学
-              requesterAvatarUrl: https://example.test/avatar/li.png
+              requesterAvatarUrl: ""
               quantity: 6
               serviceFeePerUnitCents: 50
               errandDemandItemId: "9101"
@@ -46,7 +46,7 @@ stubs:
               updatedAt: "2026-06-09T09:20:00Z"
             - requesterId: "1002"
               requesterName: 王同学
-              requesterAvatarUrl: https://example.test/avatar/wang.png
+              requesterAvatarUrl: ""
               quantity: 6
               serviceFeePerUnitCents: 50
               errandDemandItemId: "9102"
@@ -67,7 +67,7 @@ stubs:
           requesters:
             - requesterId: "1003"
               requesterName: 陈同学
-              requesterAvatarUrl: https://example.test/avatar/chen.png
+              requesterAvatarUrl: ""
               quantity: 2
               serviceFeePerUnitCents: 100
               errandDemandItemId: "9103"

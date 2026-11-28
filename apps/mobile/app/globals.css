@@ -1,14 +1,21 @@
 @import "@workspace/ui/globals.css";
 
-html {
-  height: 100%;
-  background: var(--background);
-  overflow: hidden;
-}
+@layer base {
+  html {
+    height: 100%;
+    background: var(--background);
+    overflow: hidden;
+  }
 
-body {
-  height: 100%;
-  overflow: hidden;
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 @utility app-scrollbar {
@@ -19,9 +26,4 @@ body {
     height: 0;
     width: 0;
   }
-}
-
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
 }

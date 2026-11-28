@@ -15,6 +15,7 @@ const securityHeaders = createSecurityHeaders({
 });
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   images: imageConfig,
   output: "standalone",
   outputFileTracingRoot: workspaceRoot,

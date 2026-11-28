@@ -67,28 +67,32 @@ type DialogState =
 function getStatusBadge(status: CollectingPaymentBill["paymentStatus"]) {
   switch (status) {
     case "pending_confirmation":
-      return <Badge className="shrink-0">待确认</Badge>;
+      return (
+        <Badge variant="attention" className="shrink-0">
+          待确认
+        </Badge>
+      );
     case "pending":
       return (
-        <Badge variant="secondary" className="shrink-0">
+        <Badge variant="payment" className="shrink-0">
           未支付
         </Badge>
       );
     case "confirmed":
       return (
-        <Badge variant="outline" className="shrink-0">
+        <Badge variant="success" className="shrink-0">
           已收款
         </Badge>
       );
     case "closed":
       return (
-        <Badge variant="outline" className="shrink-0">
+        <Badge variant="neutral" className="shrink-0">
           已关闭
         </Badge>
       );
     default:
       return (
-        <Badge variant="outline" className="shrink-0">
+        <Badge variant="neutral" className="shrink-0">
           状态异常
         </Badge>
       );

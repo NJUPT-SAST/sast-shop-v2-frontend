@@ -17,7 +17,6 @@ import {
   RiEditLine,
   RiImageAddLine,
   RiQrScan2Line,
-  RiSearchLine,
   RiStore2Line,
 } from "@remixicon/react";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -57,6 +56,8 @@ import {
 import { Empty } from "@workspace/ui/components/empty";
 import { InfiniteListStatus } from "@/components/infinite-list-status";
 import { LoadFailure } from "@/components/load-failure";
+import { SearchInput } from "@workspace/ui/components/search-input";
+import { StickySearchBar } from "@/components/sticky-search-bar";
 import {
   Field,
   FieldDescription,
@@ -84,7 +85,6 @@ import {
   SelectGroup,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@workspace/ui/components/select";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -96,8 +96,6 @@ import { BrandIllustration } from "@/components/brand-illustration";
 import { ManagedImage } from "@/components/managed-image";
 import { StoreCreateDialog } from "@/components/store-create-dialog";
 import { useFeishuUiEnvironment } from "@/hooks/use-feishu-ui-environment";
-import { useMobileKeyboard } from "@/hooks/use-mobile-keyboard";
-import { MobileFixedFooter } from "./mobile-fixed-footer";
 import { isJsapiAuthConfig } from "@/lib/jsapi-config";
 import { uploadProductImage } from "@/lib/product-image-upload";
 import { waitForDrawerHistoryCleanup } from "@workspace/ui/lib/drawer-history";
@@ -137,6 +135,7 @@ type ProductTemplateManagerProps = {
   dataSource: DataSource;
   connectBaseUrl: string;
   stores: Store[];
+  storesLoading?: boolean;
   initialPage: PageResult<ProductTemplate>;
   selectedStoreId: string | null;
   requestedStoreId?: string;
@@ -152,6 +151,7 @@ export function ProductTemplateManager({
   dataSource,
   connectBaseUrl,
   stores,
+  storesLoading = false,
   initialPage,
   selectedStoreId,
   requestedStoreId,
@@ -170,7 +170,6 @@ export function ProductTemplateManager({
       mountedRef.current = false;
     };
   }, []);
-  const isKeyboardOpen = useMobileKeyboard();
   const [storeCreateOpen, setStoreCreateOpen] = useState(false);
   const serviceOptions = useMemo<ServiceOptions>(
     () => ({ dataSource, connectBaseUrl }),
@@ -218,13 +217,27 @@ export function ProductTemplateManager({
         : Promise.resolve({ categories: [], hasUncategorizedProducts: false }),
   });
   const listCategoryOptions = listCategories.data?.categories ?? [];
-  const listCategoryLabel = (category: ProductCategory) =>
-    category.parentId
-      ? (listCategoryOptions.find((parent) => parent.id === category.parentId)
-          ?.name ?? "") +
-        " / " +
-        category.name
-      : category.name;
+  const listHasUncategorized =
+    listCategories.data?.hasUncategorizedProducts ?? false;
+  const listRoots = listCategoryOptions.filter(
+    (category) => category.parentId === null,
+  );
+  const selectedListCategory = listCategoryOptions.find(
+    (category) => category.id === listFilter,
+  );
+  const selectedListRootId =
+    selectedListCategory?.parentId ?? selectedListCategory?.id ?? null;
+  const listChildren = selectedListRootId
+    ? listCategoryOptions.filter(
+        (category) => category.parentId === selectedListRootId,
+      )
+    : [];
+  const categoriesLoading =
+    storesLoading ||
+    (Boolean(selectedStoreId) && !listCategories.data && !listCategories.error);
+  const hasCategoryRail =
+    Boolean(selectedStoreId) && (listRoots.length > 0 || listHasUncategorized);
+  const showCategoryRail = hasCategoryRail || categoriesLoading;
   const hasListQuery = Boolean(keyword || listFilter !== "all");
   const search = useCachedResource({
     cacheKey: JSON.stringify([
@@ -441,7 +454,7 @@ export function ProductTemplateManager({
         setEditLoadStatus("error");
       }
     },
-    [form, serviceOptions],
+    [form, serviceOptions, setDeleteConfirmOpen, setDeleteError, setDrawerOpen],
   );
 
   useEffect(() => {
@@ -695,204 +708,334 @@ export function ProductTemplateManager({
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-5 pb-4 pt-6">
-      <h1 className="min-w-0 text-xl font-semibold leading-7 md:text-2xl">
-        商品模板
-      </h1>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <h1 className="sr-only">商品模板</h1>
 
-      {stores.length > 0 ? (
-        <FieldGroup className="gap-4">
-          <Field>
-            <FieldLabel htmlFor="template-store">当前店铺</FieldLabel>
-            <Select
-              value={selectedStoreId ?? undefined}
-              onValueChange={(value) => {
-                rememberTemplateStoreId(value);
-                router.replace(
-                  `/group/templates?store=${encodeURIComponent(value)}`,
-                );
-              }}
+      {stores.length > 0 || storesLoading ? (
+        <div className="flex items-center gap-2 pt-3 pb-1">
+          <Select
+            disabled={storesLoading}
+            value={selectedStoreId ?? undefined}
+            onValueChange={(value) => {
+              rememberTemplateStoreId(value);
+              router.replace(
+                `/group/templates?store=${encodeURIComponent(value)}`,
+              );
+            }}
+          >
+            <SelectTrigger
+              id="template-store"
+              aria-label="当前店铺"
+              className="h-9 min-w-0 flex-1 rounded-full border-transparent bg-secondary/75 px-3 text-sm font-semibold shadow-none"
             >
-              <SelectTrigger id="template-store" aria-label="当前店铺">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <RiStore2Line
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
                 <span className="truncate">
-                  {stores.find((store) => store.id === selectedStoreId)?.name ??
-                    "选择店铺"}
+                  {storesLoading
+                    ? "加载店铺中…"
+                    : (stores.find((store) => store.id === selectedStoreId)
+                        ?.name ?? "选择店铺")}
                 </span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {stores.map((store) => (
-                    <SelectItem key={store.id} value={store.id}>
-                      {store.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <FieldDescription>
-              没找到想要的店铺？{" "}
-              <StoreCreateDialog
-                open={storeCreateOpen}
-                onOpenChange={setStoreCreateOpen}
-                dataSource={dataSource}
-                connectBaseUrl={connectBaseUrl}
-                returnTo={createStoreReturnTo}
-              >
-                <Button
-                  type="button"
-                  variant="plain"
-                  size="touch"
-                  className="-my-2 px-0"
-                >
-                  添加店铺
-                </Button>
-              </StoreCreateDialog>
-            </FieldDescription>
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="template-list-category-filter">
-              分类筛选
-            </FieldLabel>
-            <Select
-              value={listFilter}
-              onValueChange={(value) => {
-                if (selectedStoreId && value)
-                  setListSelection({ storeId: selectedStoreId, value });
-              }}
-            >
-              <SelectTrigger id="template-list-category-filter">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部分类</SelectItem>
-                <SelectItem value="uncategorized">未分类</SelectItem>
-                {listCategoryOptions.map((category) => (
-                  <SelectItem key={category.id} value={category.id}>
-                    {listCategoryLabel(category)}
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {stores.map((store) => (
+                  <SelectItem key={store.id} value={store.id}>
+                    {store.name}
                   </SelectItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="template-search">搜索模板</FieldLabel>
-            <InputGroup>
-              <InputGroupAddon>
-                <RiSearchLine />
-              </InputGroupAddon>
-              <InputGroupInput
-                id="template-search"
-                value={query}
-                maxLength={200}
-                placeholder="搜索商品名称、规格或条码"
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </InputGroup>
-          </Field>
-        </FieldGroup>
-      ) : null}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
 
-      {listLoading ? <TemplateLoadingSkeletons /> : null}
-      {pageError ? (
-        <LoadFailure
-          variant="section"
-          title="商品模板加载失败"
-          description={pageError}
-          onRetry={() =>
-            hasListQuery
-              ? void search.refresh()
-              : onRetry
-                ? onRetry()
-                : router.refresh()
-          }
-        />
-      ) : null}
-
-      {!listLoading && !pageError && templates.length > 0 ? (
-        <section
-          className="flex min-w-0 flex-col gap-3"
-          aria-label="商品模板列表"
-        >
-          {templates.map((template) => (
-            <TemplateItem
-              key={template.id}
-              template={template}
-              onEdit={() => openEditDrawer(template)}
-            />
-          ))}
-        </section>
-      ) : !pageError && !listLoading && !loadingMore && !hasMore ? (
-        <Empty
-          className="flex-1"
-          illustration={
-            stores.length === 0 ? (
-              <BrandIllustration name="store" size={96} />
-            ) : !keyword ? (
-              <BrandIllustration name="template" size={96} />
-            ) : (
-              <BrandIllustration name="search-empty" size={112} />
-            )
-          }
-          title={
-            stores.length === 0
-              ? "还没有店铺"
-              : keyword
-                ? "没有匹配的商品模板"
-                : "暂无商品模板"
-          }
-          action={
-            stores.length === 0 ? (
-              <StoreCreateDialog
-                open={storeCreateOpen}
-                onOpenChange={setStoreCreateOpen}
-                dataSource={dataSource}
-                connectBaseUrl={connectBaseUrl}
-                returnTo={createStoreReturnTo}
-              >
-                <Button type="button">
-                  <RiStore2Line data-icon="inline-start" />
-                  创建店铺
-                </Button>
-              </StoreCreateDialog>
-            ) : undefined
-          }
-        />
-      ) : null}
-
-      {!pageError && !listLoading && selectedStoreId ? (
-        <InfiniteListStatus
-          hasMore={hasMore}
-          loading={loadingMore}
-          error={loadMoreError}
-          hasItems={totalCount > 0}
-          onLoadMore={() => void loadMore()}
-          loadingFallback={<TemplateLoadingSkeletons />}
-          endMessage={
-            keyword
-              ? `搜索完成，共找到 ${totalCount} 个商品模板`
-              : `已经到底，共 ${templates.length} 个商品模板`
-          }
-          endMessageClassName="pt-6"
-        />
-      ) : null}
-
-      {selectedStoreId && !drawerOpen && !storeCreateOpen && !isKeyboardOpen ? (
-        <MobileFixedFooter
-          reserveSpace={false}
-          className="pointer-events-none border-0 bg-transparent px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur-none md:border-0 [&>div]:justify-end"
-        >
-          <Button
-            type="button"
-            size="icon-touch"
-            className="pointer-events-auto size-14 rounded-full shadow-lg [&_svg:not([class*='size-'])]:size-6"
-            aria-label="新建模板"
-            onClick={openCreateDrawer}
+          <StoreCreateDialog
+            open={storeCreateOpen}
+            onOpenChange={setStoreCreateOpen}
+            dataSource={dataSource}
+            connectBaseUrl={connectBaseUrl}
+            returnTo={createStoreReturnTo}
           >
-            <RiAddLine aria-hidden="true" />
-          </Button>
-        </MobileFixedFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 shrink-0 rounded-full px-3 text-xs"
+            >
+              新店铺
+            </Button>
+          </StoreCreateDialog>
+
+          {selectedStoreId || storesLoading ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={storesLoading}
+              className="h-9 shrink-0 rounded-full px-3 text-xs"
+              aria-label="新建模板"
+              onClick={openCreateDrawer}
+            >
+              <RiAddLine data-icon="inline-start" aria-hidden="true" />
+              模板
+            </Button>
+          ) : null}
+        </div>
       ) : null}
+
+      {stores.length > 0 || storesLoading ? (
+        <StickySearchBar bordered={showCategoryRail}>
+          <SearchInput
+            id="template-search"
+            aria-label="搜索模板"
+            value={query}
+            maxLength={200}
+            placeholder="搜索商品名称、规格或条码"
+            onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery("")}
+          />
+        </StickySearchBar>
+      ) : null}
+
+      <div
+        className={
+          showCategoryRail
+            ? "-mx-4 -mb-6 flex min-h-0 flex-1 items-stretch md:-mx-6"
+            : "flex min-w-0 flex-1 flex-col gap-3 pt-2"
+        }
+      >
+        {showCategoryRail ? (
+          <div
+            className="w-[84px] shrink-0 border-r bg-secondary/45"
+            role="group"
+            aria-label="分类筛选"
+          >
+            <div className="sticky top-14 flex flex-col md:top-13">
+              {categoriesLoading ? (
+                <div aria-hidden="true" className="flex flex-col py-2">
+                  {Array.from({ length: 4 }, (_, index) => (
+                    <div
+                      key={index}
+                      className="flex min-h-12 items-center justify-center px-3"
+                    >
+                      <Skeleton className="h-3.5 w-10" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={listFilter === "all"}
+                    className={`relative flex min-h-12 w-full cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      listFilter === "all"
+                        ? "bg-background font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-r before:bg-primary"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                    onClick={() => {
+                      if (selectedStoreId)
+                        setListSelection({
+                          storeId: selectedStoreId,
+                          value: "all",
+                        });
+                    }}
+                  >
+                    <span>全部</span>
+                  </button>
+                  {listRoots.map((root) => {
+                    const active = selectedListRootId === root.id;
+                    return (
+                      <button
+                        key={root.id}
+                        type="button"
+                        aria-pressed={active}
+                        className={`relative flex min-h-12 w-full cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          active
+                            ? "bg-background font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-r before:bg-primary"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                        onClick={() => {
+                          if (selectedStoreId)
+                            setListSelection({
+                              storeId: selectedStoreId,
+                              value: root.id,
+                            });
+                        }}
+                      >
+                        <span className="line-clamp-2 break-words">
+                          {root.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {listHasUncategorized ? (
+                    <button
+                      type="button"
+                      aria-pressed={listFilter === "uncategorized"}
+                      className={`relative flex min-h-12 w-full cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        listFilter === "uncategorized"
+                          ? "bg-background font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-r before:bg-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                      onClick={() => {
+                        if (selectedStoreId)
+                          setListSelection({
+                            storeId: selectedStoreId,
+                            value: "uncategorized",
+                          });
+                      }}
+                    >
+                      <span>未分类</span>
+                    </button>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </div>
+        ) : null}
+
+        <div
+          className={
+            showCategoryRail
+              ? "flex min-w-0 flex-1 flex-col gap-2.5 px-3 pt-3 pb-6"
+              : "flex min-w-0 flex-1 flex-col gap-3"
+          }
+        >
+          {hasCategoryRail && listChildren.length > 0 && selectedListRootId ? (
+            <div
+              className="app-scrollbar flex snap-x gap-1.5 overflow-x-auto pb-0.5 touch-pan-x"
+              role="group"
+              aria-label="二级分类筛选"
+            >
+              <Button
+                type="button"
+                size="sm"
+                className="h-7 shrink-0 snap-start px-2.5 text-xs"
+                aria-pressed={listFilter === selectedListRootId}
+                variant={
+                  listFilter === selectedListRootId ? "secondary" : "ghost"
+                }
+                onClick={() => {
+                  if (selectedStoreId)
+                    setListSelection({
+                      storeId: selectedStoreId,
+                      value: selectedListRootId,
+                    });
+                }}
+              >
+                全部
+              </Button>
+              {listChildren.map((child) => (
+                <Button
+                  key={child.id}
+                  type="button"
+                  size="sm"
+                  className="h-7 shrink-0 snap-start px-2.5 text-xs"
+                  aria-pressed={listFilter === child.id}
+                  variant={listFilter === child.id ? "secondary" : "ghost"}
+                  onClick={() => {
+                    if (selectedStoreId)
+                      setListSelection({
+                        storeId: selectedStoreId,
+                        value: child.id,
+                      });
+                  }}
+                >
+                  {child.name}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+
+          {listLoading ? <TemplateLoadingSkeletons /> : null}
+          {pageError ? (
+            <LoadFailure
+              variant="section"
+              title="商品模板加载失败"
+              description={pageError}
+              onRetry={() =>
+                hasListQuery
+                  ? void search.refresh()
+                  : onRetry
+                    ? onRetry()
+                    : router.refresh()
+              }
+            />
+          ) : null}
+
+          {!listLoading && !pageError && templates.length > 0 ? (
+            <section
+              className="flex min-w-0 flex-col gap-2.5"
+              aria-label="商品模板列表"
+            >
+              {templates.map((template) => (
+                <TemplateItem
+                  key={template.id}
+                  template={template}
+                  onEdit={() => openEditDrawer(template)}
+                />
+              ))}
+            </section>
+          ) : !pageError && !listLoading && !loadingMore && !hasMore ? (
+            <Empty
+              className="flex-1"
+              illustration={
+                stores.length === 0 ? (
+                  <BrandIllustration name="store" size={96} />
+                ) : !keyword ? (
+                  <BrandIllustration name="template" size={96} />
+                ) : (
+                  <BrandIllustration name="search-empty" size={112} />
+                )
+              }
+              title={
+                stores.length === 0
+                  ? "还没有店铺"
+                  : keyword
+                    ? "没有匹配的商品模板"
+                    : listFilter !== "all"
+                      ? "该分类暂无商品模板"
+                      : "暂无商品模板"
+              }
+              action={
+                stores.length === 0 ? (
+                  <StoreCreateDialog
+                    open={storeCreateOpen}
+                    onOpenChange={setStoreCreateOpen}
+                    dataSource={dataSource}
+                    connectBaseUrl={connectBaseUrl}
+                    returnTo={createStoreReturnTo}
+                  >
+                    <Button type="button">
+                      <RiStore2Line data-icon="inline-start" />
+                      创建店铺
+                    </Button>
+                  </StoreCreateDialog>
+                ) : undefined
+              }
+            />
+          ) : null}
+
+          {!pageError && !listLoading && selectedStoreId ? (
+            <InfiniteListStatus
+              hasMore={hasMore}
+              loading={loadingMore}
+              error={loadMoreError}
+              hasItems={totalCount > 0}
+              onLoadMore={() => void loadMore()}
+              loadingFallback={<TemplateLoadingSkeletons />}
+              endMessage={
+                keyword
+                  ? `搜索完成，共找到 ${totalCount} 个商品模板`
+                  : `已经到底，共 ${templates.length} 个商品模板`
+              }
+              endMessageClassName="pt-4"
+            />
+          ) : null}
+        </div>
+      </div>
 
       <Drawer
         open={drawerOpen}
@@ -1184,18 +1327,26 @@ export function ProductTemplateManager({
 function TemplateLoadingSkeletons() {
   return (
     <div
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-2.5"
       role="status"
       aria-label="正在加载更多商品模板"
     >
-      {Array.from({ length: 3 }, (_, index) => (
-        <Item key={index} variant="outline" aria-hidden="true">
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          aria-hidden="true"
+          className="flex items-start gap-2.5 rounded-xl border bg-card p-3"
+        >
           <Skeleton className="size-14 shrink-0 rounded-lg" />
-          <ItemContent className="gap-2">
-            <Skeleton className="h-5 w-2/5" />
-            <Skeleton className="h-4 w-3/4" />
-          </ItemContent>
-        </Item>
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-5 w-10 rounded-full" />
+            </div>
+            <Skeleton className="h-3.5 w-4/5" />
+            <Skeleton className="h-3.5 w-2/5" />
+          </div>
+        </div>
       ))}
     </div>
   );
@@ -1616,10 +1767,9 @@ function TemplateFields({
               <InputGroupInput
                 {...field}
                 id={field.name}
-                type="number"
-                min={0.01}
-                step={0.01}
+                type="text"
                 inputMode="decimal"
+                enterKeyHint="next"
                 aria-invalid={fieldState.invalid}
                 aria-describedby={
                   fieldState.invalid

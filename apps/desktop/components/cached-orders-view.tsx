@@ -10,7 +10,6 @@ import {
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import { LoadFailure } from "@workspace/ui/components/load-failure";
 import { OrdersView } from "@/components/orders-view";
-import { OrdersPageSkeleton } from "@/components/orders-page-skeleton";
 import type { OrderFilters } from "@/lib/order-filters";
 
 const emptyPage = {
@@ -58,13 +57,6 @@ export function CachedOrdersView({
     staleTime: 15_000,
     refreshKey,
   });
-  const resources = [spotBuyer, spotSeller, errandParticipant, errandCaptain];
-  if (
-    resources.every((resource) => !resource.data) &&
-    resources.some((resource) => !resource.data && !resource.error)
-  ) {
-    return <OrdersPageSkeleton />;
-  }
   const failedUpdates = [
     spotBuyer,
     spotSeller,

@@ -40,7 +40,7 @@ stubs:
         description: 10 枚装，适合社团活动领取
         priceCents: 800
         storeId: "3001"
-        mainImageUrl: https://images.unsplash.com/photo-1517581177682-a085bb7ffb38?auto=format&fit=crop&w=640&q=80
+        mainImageUrl: https://images.unsplash.com/photo-1572375992501-4b0892d50c69?auto=format&fit=crop&w=640&q=80
         barcode: "690000000003"
         updatedAt: "2026-06-09T00:00:00Z"
 
@@ -320,7 +320,7 @@ stubs:
           description: 10 枚装，适合社团活动领取
           priceCents: 800
           storeId: "3001"
-          mainImageUrl: https://images.unsplash.com/photo-1517581177682-a085bb7ffb38?auto=format&fit=crop&w=640&q=80
+          mainImageUrl: https://images.unsplash.com/photo-1572375992501-4b0892d50c69?auto=format&fit=crop&w=640&q=80
           barcode: "690000000003"
           updatedAt: "2026-06-09T00:00:00Z"
         - id: "4004"
@@ -440,7 +440,7 @@ stubs:
             description: 10 枚装，适合社团活动领取
             priceCents: 800
             storeId: "3001"
-            mainImageUrl: https://images.unsplash.com/photo-1517581177682-a085bb7ffb38?auto=format&fit=crop&w=640&q=80
+            mainImageUrl: https://images.unsplash.com/photo-1572375992501-4b0892d50c69?auto=format&fit=crop&w=640&q=80
             barcode: "690000000003"
             updatedAt: "2026-07-18T03:00:00Z"
           store:

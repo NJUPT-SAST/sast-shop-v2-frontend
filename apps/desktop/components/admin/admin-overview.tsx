@@ -41,16 +41,16 @@ export function AdminOverview() {
   const load = stats.refresh;
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">运营概览</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {identity.name}，欢迎进入管理后台
-          </p>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">运营概览</h1>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/admin/audit">操作记录</Link>
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => void load()}>
+            {busy ? "刷新中…" : "刷新统计"}
+          </Button>
         </div>
-        <Button variant="outline" disabled={busy} onClick={() => void load()}>
-          {busy ? "刷新中…" : "刷新统计"}
-        </Button>
       </header>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {result.map(({ domain, metrics, error }) => (
@@ -88,16 +88,6 @@ export function AdminOverview() {
           正在读取各业务统计…
         </p>
       ) : null}
-      <section className="rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">交易异常处理</h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          从订单、账单或 West Pocket
-          活动详情发起处理。先预览整单影响，核对依据后执行；处理进度和历史记录可在操作记录中查询
-        </p>
-        <Button className="mt-4" variant="outline" asChild>
-          <Link href="/admin/audit">查看操作与处理记录</Link>
-        </Button>
-      </section>
     </div>
   );
 }

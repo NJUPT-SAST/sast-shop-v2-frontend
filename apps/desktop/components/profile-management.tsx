@@ -43,6 +43,10 @@ import {
   type ShippingAddressInput,
 } from "@sast-shop/api";
 import {
+  validatePaymentQrContent,
+  type PaymentQrContentValidationReason,
+} from "@sast-shop/domain";
+import {
   Avatar,
   AvatarFallback,
   AvatarImage,
@@ -129,14 +133,11 @@ export function ProfileManagement({
   >(null);
   const loadingRef = useRef(false);
   const actionRef = useRef(false);
-  const [preferenceOpen, setPreferenceOpen] = useState(false);
   const defaultPlatform = useSyncExternalStore(
     subscribePaymentPreference,
     readDefaultPaymentPlatform,
     () => DEFAULT_PAYMENT_PLATFORM,
   );
-  const [addressListOpen, setAddressListOpen] = useState(false);
-  const [qrOpen, setQrOpen] = useState(false);
   const [addressFormOpen, setAddressFormOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<ShippingAddress | null>(
     null,
@@ -203,7 +204,6 @@ export function ProfileManagement({
 
   function openAddressForm(address?: ShippingAddress) {
     if (actionRef.current || loadingRef.current || addressError) return;
-    setAddressListOpen(false);
     if (unverifiedAddress.current) {
       setAddressFormOpen(true);
       return;
@@ -231,7 +231,6 @@ export function ProfileManagement({
         : await createAddress(addressDraft, serviceOptions);
       setAddresses((current) => applySavedAddress(current, saved));
       setAddressFormOpen(false);
-      setAddressListOpen(true);
       toast.success(editingAddress ? "地址已更新" : "地址已添加");
     } catch (caught) {
       setFormError(caught instanceof Error ? caught.message : "地址保存失败");
@@ -282,7 +281,6 @@ export function ProfileManagement({
         unverifiedAddress.current = null;
         setFormError(null);
         setAddressFormOpen(false);
-        setAddressListOpen(true);
         toast.success(pending.id ? "地址已更新" : "地址已添加");
       }
     } catch {
@@ -307,10 +305,9 @@ export function ProfileManagement({
         current.filter((address) => address.id !== deleteTarget.id),
       );
       setDeleteTarget(null);
-      setAddressListOpen(true);
       toast.success("地址已删除");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "地址删除失败");
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "地址删除失败");
     } finally {
       actionRef.current = false;
       setPendingAction(null);
@@ -330,8 +327,8 @@ export function ProfileManagement({
       );
       setAddresses((current) => applySavedAddress(current, saved));
       toast.success("默认地址已更新");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "默认地址设置失败");
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "默认地址设置失败");
     } finally {
       actionRef.current = false;
       setPendingAction(null);
@@ -344,8 +341,14 @@ export function ProfileManagement({
     setPendingAction(`qr-${channel}`);
     try {
       const content = await decodePaymentQrImage(file);
+      const validation = validatePaymentQrContent(channel, content);
+      const label = channel === "wechat" ? "微信支付" : "支付宝";
+      if (!validation.ok) {
+        toast.error(getQrContentValidationMessage(label, validation.reason));
+        return;
+      }
       const saved = await updatePaymentQrCode(
-        { channel, content },
+        { channel, content: validation.content },
         serviceOptions,
       );
       setQrCodes((current) => upsertQrCode(current, saved));
@@ -388,13 +391,11 @@ export function ProfileManagement({
   function closeAddressForm(open: boolean) {
     if (actionRef.current) return;
     setAddressFormOpen(open);
-    if (!open) setAddressListOpen(true);
   }
 
   function closeDeleteDialog(open: boolean) {
     if (open || actionRef.current) return;
     setDeleteTarget(null);
-    setAddressListOpen(true);
   }
 
   return (
@@ -403,9 +404,9 @@ export function ProfileManagement({
         <h1 className="text-3xl font-semibold tracking-tight">我的</h1>
         {user ? (
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar className="size-12">
+            <Avatar className="size-11">
               <AvatarImage src={user.avatarUrl} alt={user.name} />
-              <AvatarFallback className="text-lg font-semibold">
+              <AvatarFallback className="text-base font-semibold">
                 {user.name.slice(0, 1)}
               </AvatarFallback>
             </Avatar>
@@ -423,346 +424,311 @@ export function ProfileManagement({
         />
       ) : null}
 
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <section
-          className="flex min-w-0 flex-col gap-3"
-          aria-labelledby="profile-personal-title"
-        >
-          <h2 id="profile-personal-title" className="text-base font-semibold">
-            个人资料
-          </h2>
-          <Card>
-            <CardContent className="p-0">
-              <ProfileEntry
-                name="address"
-                label="地址簿"
-                description={
-                  addressError
-                    ? "加载失败，点击重试"
-                    : `${addresses.length} 个收货地址`
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(21rem,1fr)]">
+        <Card className="min-w-0">
+          <CardContent className="flex flex-col gap-4 p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <BrandIllustration name="address" size={28} />
+                <span className="font-semibold">地址簿</span>
+                {!addressError ? (
+                  <Badge variant="neutral" className="tabular-nums">
+                    {addresses.length}
+                  </Badge>
+                ) : null}
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={
+                  !initialOverview ||
+                  pendingAction !== null ||
+                  loadingSection !== null ||
+                  Boolean(addressError)
                 }
-                disabled={!initialOverview}
-                onClick={() => setAddressListOpen(true)}
-              />
-            </CardContent>
-          </Card>
-        </section>
-        <section
-          className="flex min-w-0 flex-col gap-3"
-          aria-labelledby="profile-payment-title"
-        >
-          <h2 id="profile-payment-title" className="text-base font-semibold">
-            支付与收款
-          </h2>
-          <Card>
-            <CardContent className="p-0">
-              <ProfileEntry
-                name="wallet"
-                label="默认支付方式"
-                description={
-                  defaultPlatform === "wechat" ? "微信支付" : "支付宝"
+                onClick={() => openAddressForm()}
+              >
+                <RiAddLine data-icon="inline-start" aria-hidden="true" />
+                {addressNeedsVerification ? "继续核实保存" : "添加地址"}
+              </Button>
+            </div>
+
+            {addressError ? (
+              <LoadFailure
+                variant="compact"
+                title="地址簿加载失败"
+                description={addressError}
+                onRetry={() => void reloadSection("addresses")}
+                aria-busy={loadingSection === "addresses"}
+                retryLabel={
+                  loadingSection === "addresses" ? "正在加载" : "重新加载"
                 }
-                onClick={() => setPreferenceOpen(true)}
               />
+            ) : addresses.length === 0 ? (
+              <Empty
+                icon={<RiMapPinLine className="size-5" aria-hidden="true" />}
+                title="暂无收货地址"
+                className="py-8"
+              />
+            ) : (
+              <div className="divide-y rounded-lg border">
+                {addresses.map((address) => (
+                  <div
+                    key={address.id}
+                    className="flex min-w-0 items-center gap-3 px-4 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate font-medium">
+                          {address.recipientName}
+                        </p>
+                        <span className="text-sm tabular-nums text-muted-foreground">
+                          {address.recipientPhone}
+                        </span>
+                        {address.isDefault ? <Badge>默认</Badge> : null}
+                      </div>
+                      <p className="mt-1 truncate text-sm text-muted-foreground">
+                        {formatAddress(address)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {!address.isDefault ? (
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label={`将${address.recipientName}的地址设为默认`}
+                          title="设为默认"
+                          disabled={
+                            pendingAction !== null || addressNeedsVerification
+                          }
+                          onClick={() => void makeDefault(address)}
+                        >
+                          <RiStarLine aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={`编辑${address.recipientName}的地址`}
+                        title="编辑"
+                        disabled={
+                          pendingAction !== null || addressNeedsVerification
+                        }
+                        onClick={() => openAddressForm(address)}
+                      >
+                        <RiEditLine aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        title="删除"
+                        disabled={
+                          pendingAction !== null || addressNeedsVerification
+                        }
+                        aria-label={`删除${address.recipientName}的地址`}
+                        onClick={() => setDeleteTarget(address)}
+                      >
+                        <RiDeleteBinLine aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card className="min-w-0">
+            <CardContent className="flex flex-col gap-5 p-5">
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2.5">
+                  <BrandIllustration name="wallet" size={28} />
+                  <span className="font-semibold">默认支付方式</span>
+                </div>
+                <RadioGroup
+                  value={defaultPlatform}
+                  aria-label="默认支付方式"
+                  className="grid grid-cols-2 gap-3"
+                  onValueChange={(value) => {
+                    if (!isPaymentPlatform(value)) return;
+                    if (!writeDefaultPaymentPlatform(value)) {
+                      toast.error("浏览器无法保存设置，请检查存储权限");
+                    }
+                  }}
+                >
+                  <Label
+                    htmlFor="default-payment-wechat"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 py-3 transition-colors hover:border-primary/40 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-accent/60"
+                  >
+                    <RadioGroupItem
+                      id="default-payment-wechat"
+                      value="wechat"
+                    />
+                    <RiWechatPayLine
+                      aria-hidden="true"
+                      className="size-5 shrink-0 text-[#07c160]"
+                    />
+                    <span>微信支付</span>
+                  </Label>
+                  <Label
+                    htmlFor="default-payment-alipay"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 py-3 transition-colors hover:border-primary/40 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-accent/60"
+                  >
+                    <RadioGroupItem
+                      id="default-payment-alipay"
+                      value="alipay"
+                    />
+                    <RiAlipayLine
+                      aria-hidden="true"
+                      className="size-5 shrink-0 text-[#1677ff]"
+                    />
+                    <span>支付宝</span>
+                  </Label>
+                </RadioGroup>
+              </div>
+
               <Separator />
-              <ProfileEntry
-                name="collection"
-                label="收款码"
-                description={
-                  qrError ? "加载失败，点击重试" : `${qrCodes.length}/2 已上传`
-                }
-                disabled={!initialOverview}
-                onClick={() => setQrOpen(true)}
-              />
+
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <BrandIllustration name="collection" size={28} />
+                    <span className="font-semibold">收款码</span>
+                  </div>
+                  {!qrError ? (
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {qrCodes.length}/2 已上传
+                    </span>
+                  ) : null}
+                </div>
+                {qrError ? (
+                  <LoadFailure
+                    variant="compact"
+                    title="收款码加载失败"
+                    description={qrError}
+                    onRetry={() => void reloadSection("qr")}
+                    aria-busy={loadingSection === "qr"}
+                    retryLabel={
+                      loadingSection === "qr" ? "正在加载" : "重新加载"
+                    }
+                  />
+                ) : (
+                  <div className="grid gap-2.5 2xl:grid-cols-2">
+                    <QrCodeRow
+                      channel="wechat"
+                      label="微信支付"
+                      icon={RiWechatPayLine}
+                      iconClassName="text-[#07c160]"
+                      uploaded={qrCodes.some(
+                        (code) => code.channel === "wechat",
+                      )}
+                      disabled={!initialOverview || pendingAction !== null}
+                      pending={pendingAction === "qr-wechat"}
+                      onSelect={saveQrCode}
+                    />
+                    <QrCodeRow
+                      channel="alipay"
+                      label="支付宝"
+                      icon={RiAlipayLine}
+                      iconClassName="text-[#1677ff]"
+                      uploaded={qrCodes.some(
+                        (code) => code.channel === "alipay",
+                      )}
+                      disabled={!initialOverview || pendingAction !== null}
+                      pending={pendingAction === "qr-alipay"}
+                      onSelect={saveQrCode}
+                    />
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
-        </section>
-        <section
-          className="flex min-w-0 flex-col gap-3"
-          aria-labelledby="profile-goods-title"
-        >
-          <h2 id="profile-goods-title" className="text-base font-semibold">
-            商品管理
-          </h2>
-          <Card>
+
+          <Card className="min-w-0">
             <CardContent className="p-0">
               <Button
                 variant="ghost"
-                className="h-auto min-h-20 w-full justify-start gap-3 rounded-xl px-4 py-3"
+                className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 first:rounded-t-xl last:rounded-b-xl"
                 asChild
               >
                 <Link href="/profile/goods">
-                  <span className="flex size-9 shrink-0 items-center justify-center">
+                  <span className="flex size-8 shrink-0 items-center justify-center">
                     <ListedGoodsIcon />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1 text-left">
-                    <span className="font-medium">我上架的商品</span>
-                    <span className="text-xs font-normal text-muted-foreground">
-                      管理现货售价与库存
-                    </span>
+                  <span className="min-w-0 flex-1 text-left font-medium">
+                    我上架的商品
                   </span>
-                  <RiArrowRightSLine className="text-muted-foreground" />
+                  <RiArrowRightSLine
+                    aria-hidden="true"
+                    className="text-muted-foreground"
+                  />
                 </Link>
               </Button>
-            </CardContent>
-          </Card>
-        </section>
-        <section
-          className="flex min-w-0 flex-col gap-3"
-          aria-labelledby="profile-help-title"
-        >
-          <h2 id="profile-help-title" className="text-base font-semibold">
-            协议与帮助
-          </h2>
-          <Card>
-            <CardContent className="p-0">
-              <ProfileEntry
-                name="transaction-agreement"
-                label="交易协议"
-                description="查看交易规则与双方责任"
+              <Separator />
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 first:rounded-t-xl last:rounded-b-xl"
                 onClick={openAgreement}
-              />
-              {feedbackFormUrl ? <Separator /> : null}
+              >
+                <BrandIllustration name="transaction-agreement" size={28} />
+                <span className="min-w-0 flex-1 text-left font-medium">
+                  交易协议
+                </span>
+                <RiArrowRightSLine
+                  aria-hidden="true"
+                  className="text-muted-foreground"
+                />
+              </Button>
               {feedbackFormUrl ? (
-                <Button
-                  variant="ghost"
-                  className="h-auto min-h-20 w-full justify-start gap-3 rounded-none px-4 py-3 first:rounded-t-xl last:rounded-b-xl"
-                  asChild
-                >
-                  <a
-                    href={feedbackFormUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(event) => {
-                      if (
-                        !isLarkClientEnvironment(window.h5sdk) ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
-                        return;
-                      event.preventDefault();
-                      window.location.assign(
-                        `https://applink.feishu.cn/client/web_url/open?mode=window&url=${encodeURIComponent(feedbackFormUrl)}`,
-                      );
-                    }}
+                <>
+                  <Separator />
+                  <Button
+                    variant="ghost"
+                    className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 first:rounded-t-xl last:rounded-b-xl"
+                    asChild
                   >
-                    <BrandIllustration name="help" size={32} />
-                    <span className="flex min-w-0 flex-1 flex-col gap-1 text-left">
-                      <span className="font-medium">帮助与反馈</span>
-                      <span className="text-xs font-normal text-muted-foreground">
-                        反馈问题或建议
+                    <a
+                      href={feedbackFormUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(event) => {
+                        if (
+                          !isLarkClientEnvironment(window.h5sdk) ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        )
+                          return;
+                        event.preventDefault();
+                        window.location.assign(
+                          `https://applink.feishu.cn/client/web_url/open?mode=window&url=${encodeURIComponent(feedbackFormUrl)}`,
+                        );
+                      }}
+                    >
+                      <BrandIllustration name="help" size={28} />
+                      <span className="min-w-0 flex-1 text-left font-medium">
+                        帮助与反馈
                       </span>
-                    </span>
-                    <RiArrowRightSLine className="text-muted-foreground" />
-                  </a>
-                </Button>
+                      <RiArrowRightSLine
+                        aria-hidden="true"
+                        className="text-muted-foreground"
+                      />
+                    </a>
+                  </Button>
+                </>
               ) : null}
             </CardContent>
           </Card>
-        </section>
+        </div>
       </div>
-
-      <Dialog open={preferenceOpen} onOpenChange={setPreferenceOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>默认支付方式</DialogTitle>
-            <DialogDescription>
-              付款时优先使用此方式，收款人未提供时使用其他可用方式
-            </DialogDescription>
-          </DialogHeader>
-          <RadioGroup
-            value={defaultPlatform}
-            aria-label="默认支付方式"
-            onValueChange={(value) => {
-              if (!isPaymentPlatform(value)) return;
-              if (!writeDefaultPaymentPlatform(value)) {
-                toast.error("浏览器无法保存设置，请检查存储权限");
-                return;
-              }
-            }}
-          >
-            <div className="flex items-center gap-3 rounded-lg border px-4 py-3">
-              <RadioGroupItem id="default-payment-wechat" value="wechat" />
-              <Label
-                htmlFor="default-payment-wechat"
-                className="flex flex-1 items-center gap-2"
-              >
-                <RiWechatPayLine className="size-5" />
-                微信支付
-              </Label>
-            </div>
-            <div className="flex items-center gap-3 rounded-lg border px-4 py-3">
-              <RadioGroupItem id="default-payment-alipay" value="alipay" />
-              <Label
-                htmlFor="default-payment-alipay"
-                className="flex flex-1 items-center gap-2"
-              >
-                <RiAlipayLine className="size-5" />
-                支付宝
-              </Label>
-            </div>
-          </RadioGroup>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={qrOpen}
-        onOpenChange={(open) => {
-          if (!actionRef.current) setQrOpen(open);
-        }}
-      >
-        <DialogContent showCloseButton={pendingAction === null}>
-          <DialogHeader>
-            <DialogTitle>收款码</DialogTitle>
-            <DialogDescription className="sr-only">
-              管理微信和支付宝收款码
-            </DialogDescription>
-          </DialogHeader>
-          {qrError ? (
-            <LoadFailure
-              variant="compact"
-              title="收款码加载失败"
-              description={qrError}
-              onRetry={() => void reloadSection("qr")}
-              aria-busy={loadingSection === "qr"}
-              retryLabel={loadingSection === "qr" ? "正在加载" : "重新加载"}
-            />
-          ) : (
-            <div className="grid gap-3">
-              <QrCodeRow
-                channel="wechat"
-                label="微信支付"
-                icon={RiWechatPayLine}
-                uploaded={qrCodes.some((code) => code.channel === "wechat")}
-                disabled={pendingAction !== null}
-                pending={pendingAction === "qr-wechat"}
-                onSelect={saveQrCode}
-              />
-              <QrCodeRow
-                channel="alipay"
-                label="支付宝"
-                icon={RiAlipayLine}
-                uploaded={qrCodes.some((code) => code.channel === "alipay")}
-                disabled={pendingAction !== null}
-                pending={pendingAction === "qr-alipay"}
-                onSelect={saveQrCode}
-              />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={addressListOpen}
-        onOpenChange={(open) => {
-          if (!actionRef.current) setAddressListOpen(open);
-        }}
-      >
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>地址簿</DialogTitle>
-            <DialogDescription className="sr-only">
-              管理收货地址
-            </DialogDescription>
-          </DialogHeader>
-          {addressError ? (
-            <LoadFailure
-              variant="compact"
-              title="地址簿加载失败"
-              description={addressError}
-              onRetry={() => void reloadSection("addresses")}
-              aria-busy={loadingSection === "addresses"}
-              retryLabel={
-                loadingSection === "addresses" ? "正在加载" : "重新加载"
-              }
-            />
-          ) : addresses.length === 0 ? (
-            <Empty
-              icon={<RiMapPinLine className="size-5" />}
-              title="暂无收货地址"
-            />
-          ) : (
-            <div className="grid max-h-[55vh] gap-2 overflow-y-auto">
-              {addresses.map((address) => (
-                <div
-                  key={address.id}
-                  className="flex min-w-0 items-center gap-3 rounded-lg border px-4 py-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate font-medium">
-                        {address.recipientName}
-                      </p>
-                      {address.isDefault ? <Badge>默认</Badge> : null}
-                    </div>
-                    <p className="mt-1 truncate text-sm text-muted-foreground">
-                      {address.recipientPhone} · {formatAddress(address)}
-                    </p>
-                  </div>
-                  {!address.isDefault ? (
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={`将${address.recipientName}的地址设为默认`}
-                      disabled={
-                        pendingAction !== null || addressNeedsVerification
-                      }
-                      onClick={() => void makeDefault(address)}
-                    >
-                      <RiStarLine />
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={`编辑${address.recipientName}的地址`}
-                    disabled={
-                      pendingAction !== null || addressNeedsVerification
-                    }
-                    onClick={() => openAddressForm(address)}
-                  >
-                    <RiEditLine />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    className="text-destructive"
-                    disabled={
-                      pendingAction !== null || addressNeedsVerification
-                    }
-                    aria-label={`删除${address.recipientName}的地址`}
-                    onClick={() => {
-                      setAddressListOpen(false);
-                      setDeleteTarget(address);
-                    }}
-                  >
-                    <RiDeleteBinLine />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              disabled={
-                pendingAction !== null ||
-                loadingSection !== null ||
-                Boolean(addressError)
-              }
-              onClick={() => openAddressForm()}
-            >
-              <RiAddLine data-icon="inline-start" />
-              {addressNeedsVerification ? "继续核实保存" : "添加地址"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={addressFormOpen} onOpenChange={closeAddressForm}>
         <DialogContent
@@ -796,6 +762,9 @@ export function ProfileManagement({
                 <FieldLabel htmlFor="address-recipient">收件人</FieldLabel>
                 <Input
                   id="address-recipient"
+                  name="recipientName"
+                  autoComplete="name"
+                  enterKeyHint="next"
                   value={addressDraft.recipientName}
                   onChange={(event) =>
                     setAddressDraft((current) => ({
@@ -809,7 +778,11 @@ export function ProfileManagement({
                 <FieldLabel htmlFor="address-phone">手机号</FieldLabel>
                 <Input
                   id="address-phone"
+                  name="recipientPhone"
+                  type="tel"
                   inputMode="tel"
+                  autoComplete="tel"
+                  enterKeyHint="next"
                   value={addressDraft.recipientPhone}
                   onChange={(event) =>
                     setAddressDraft((current) => ({
@@ -862,6 +835,9 @@ export function ProfileManagement({
                 <FieldLabel htmlFor="address-detail">详细地址</FieldLabel>
                 <Input
                   id="address-detail"
+                  name="detailAddress"
+                  autoComplete="street-address"
+                  enterKeyHint="done"
                   value={addressDraft.detailAddress}
                   onChange={(event) =>
                     setAddressDraft((current) => ({
@@ -962,6 +938,7 @@ function QrCodeRow({
   channel,
   label,
   icon: Icon,
+  iconClassName,
   uploaded,
   pending,
   disabled,
@@ -970,6 +947,7 @@ function QrCodeRow({
   channel: PaymentQrChannel;
   label: string;
   icon: typeof RiWechatPayLine;
+  iconClassName?: string;
   uploaded: boolean;
   pending: boolean;
   disabled: boolean;
@@ -984,7 +962,7 @@ function QrCodeRow({
   return (
     <button
       type="button"
-      className="flex min-h-16 items-center gap-3 rounded-lg border px-4 text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-14 items-center gap-2.5 rounded-lg border px-3.5 text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
       disabled={disabled}
       onClick={() => inputRef.current?.click()}
     >
@@ -992,17 +970,25 @@ function QrCodeRow({
         ref={inputRef}
         type="file"
         accept="image/*"
-        className="hidden"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label={`上传${label}收款码`}
         onChange={handleChange}
       />
-      <Icon className="size-5 shrink-0" />
-      <span className="min-w-0 flex-1 font-medium">{label}</span>
+      <Icon
+        aria-hidden="true"
+        className={`size-5 shrink-0 ${iconClassName ?? ""}`}
+      />
+      <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
       {pending ? (
         <Spinner />
       ) : uploaded ? (
         <Badge variant="success">已上传</Badge>
       ) : (
-        <RiUpload2Line className="size-4 text-muted-foreground" />
+        <RiUpload2Line
+          aria-hidden="true"
+          className="size-4 text-muted-foreground"
+        />
       )}
     </button>
   );
@@ -1091,39 +1077,19 @@ function upsertQrCode(qrCodes: PaymentQrCode[], saved: PaymentQrCode) {
     : [...qrCodes, saved];
 }
 
-function formatAddress(address: ShippingAddress): string {
-  return `${address.province}${address.city}${address.district}${address.detailAddress}`;
+function getQrContentValidationMessage(
+  label: string,
+  reason: PaymentQrContentValidationReason,
+) {
+  if (reason === "too-long") {
+    return "二维码内容过长，请换一个收款码";
+  }
+  if (reason === "control-character") {
+    return "二维码内容包含不支持的字符";
+  }
+  return `这不是${label}收款码，请重新上传`;
 }
 
-function ProfileEntry({
-  name,
-  label,
-  description,
-  onClick,
-  disabled = false,
-}: {
-  name: Parameters<typeof BrandIllustration>[0]["name"];
-  label: string;
-  description: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      disabled={disabled}
-      className="h-auto min-h-20 w-full justify-start gap-3 rounded-none px-4 py-3 first:rounded-t-xl last:rounded-b-xl"
-      onClick={onClick}
-    >
-      <BrandIllustration name={name} size={32} />
-      <span className="flex min-w-0 flex-1 flex-col gap-1 text-left">
-        <span className="font-medium">{label}</span>
-        <span className="text-xs font-normal text-muted-foreground">
-          {description}
-        </span>
-      </span>
-      <RiArrowRightSLine className="text-muted-foreground" />
-    </Button>
-  );
+function formatAddress(address: ShippingAddress): string {
+  return `${address.province}${address.city}${address.district}${address.detailAddress}`;
 }

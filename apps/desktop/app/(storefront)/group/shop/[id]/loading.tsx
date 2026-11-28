@@ -5,13 +5,16 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 export default function GroupShopLoading() {
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between gap-4">
-        <div className="space-y-2" aria-hidden="true">
-          <Skeleton className="h-9 w-44" />
-          <Skeleton className="h-4 w-56" />
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b py-3">
+        <div className="flex min-w-0 items-start gap-4" aria-hidden="true">
+          <Skeleton className="size-16 shrink-0 rounded-xl" />
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-44" />
+            <Skeleton className="h-4 w-56" />
+          </div>
         </div>
         <Button asChild variant="outline">
-          <Link href="/group">返回团购工作台</Link>
+          <Link href="/group">返回团购</Link>
         </Button>
       </div>
       <div
@@ -23,12 +26,19 @@ export default function GroupShopLoading() {
           aria-hidden="true"
           className="space-y-2 self-start rounded-xl border bg-card p-3"
         >
-          <Skeleton className="h-6 w-20" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-5 w-20" />
+          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-9 w-full rounded-md" />
         </div>
         <div className="space-y-4" aria-hidden="true">
-          <Skeleton className="h-6 w-28" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Skeleton className="h-7 w-24" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-9 w-56 rounded-full" />
+              <Skeleton className="h-9 w-16 rounded-full" />
+            </div>
+          </div>
           <div className="grid gap-4 lg:grid-cols-2">
             {Array.from({ length: 4 }, (_, index) => (
               <div
@@ -36,10 +46,13 @@ export default function GroupShopLoading() {
                 className="flex gap-4 rounded-xl border bg-card p-4"
               >
                 <Skeleton className="size-24 shrink-0 rounded-lg" />
-                <div className="flex-1 space-y-3">
+                <div className="flex-1 space-y-2.5">
                   <Skeleton className="h-5 w-3/5" />
                   <Skeleton className="h-4 w-4/5" />
-                  <Skeleton className="h-8 w-2/5" />
+                  <div className="flex items-center justify-between pt-1">
+                    <Skeleton className="h-5 w-14" />
+                    <Skeleton className="h-8 w-20 rounded-md" />
+                  </div>
                 </div>
               </div>
             ))}

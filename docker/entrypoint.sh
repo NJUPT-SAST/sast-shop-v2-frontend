@@ -62,13 +62,17 @@ node -e '
   if (feedbackFormUrl) {
     urls.push(["NEXT_PUBLIC_FEEDBACK_FORM_URL", feedbackFormUrl, false, true]);
   }
+  const shopDiscussionGroupUrl = process.env.NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL;
+  if (shopDiscussionGroupUrl) {
+    urls.push(["NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL", shopDiscussionGroupUrl, false, true]);
+  }
   for (const [name, value, originOnly, allowQueryAndHash] of urls) {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.username || url.password) throw new Error(name);
     if (!allowQueryAndHash && (url.search || url.hash)) throw new Error(name);
     if (originOnly && url.pathname !== "/") throw new Error(name);
     if (name === "NEXT_PUBLIC_FEISHU_REDIRECT_URI" && url.origin !== new URL(process.env.NEXT_PUBLIC_APP_ORIGIN).origin) throw new Error(name);
-    if (name === "NEXT_PUBLIC_FEEDBACK_FORM_URL") {
+    if (name === "NEXT_PUBLIC_FEEDBACK_FORM_URL" || name === "NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL") {
       const allowedHosts = ["feishu.cn", "larksuite.com"];
       if (!allowedHosts.some((root) => url.hostname === root || url.hostname.endsWith(`.${root}`))) throw new Error(name);
     }

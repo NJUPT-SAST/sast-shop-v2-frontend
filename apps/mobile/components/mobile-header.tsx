@@ -63,13 +63,16 @@ export function MobileHeader() {
         </div>
 
         <div className="min-w-0 text-center">
-          {showScrollTitle ? (
-            <span className="block truncate text-[15px] font-semibold leading-5">
-              {titleText}
-            </span>
-          ) : (
-            <span className="block h-5" aria-hidden="true" />
-          )}
+          <span
+            aria-hidden={!showScrollTitle}
+            className={`block truncate text-[15px] font-semibold leading-5 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
+              showScrollTitle
+                ? "translate-y-0 opacity-100"
+                : "pointer-events-none translate-y-1 opacity-0"
+            }`}
+          >
+            {titleText || "\u00A0"}
+          </span>
         </div>
         <MobileHeaderActionSlot />
       </div>

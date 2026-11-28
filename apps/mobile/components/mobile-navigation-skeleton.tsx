@@ -1,42 +1,33 @@
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import ErrandDemandDetailLoading from "@/app/group/errand/[storeId]/loading";
 import CollectingPaymentLoading from "@/app/group/purchase/[id]/payment/loading";
 import PurchaseTaskLoading from "@/app/group/purchase/[id]/loading";
 import GroupShopLoading from "@/app/group/shop/[id]/loading";
 import BuyerErrandOrderLoading from "@/app/orders/errand/[id]/loading";
 import SpotOrderLoading from "@/app/orders/spot/[id]/loading";
-import PublishSpotLoading from "@/app/publish/spot/loading";
-import ErrandDemandHallLoading from "./errand-lobby-skeleton";
-import { MobilePageSkeleton } from "./mobile-page-skeleton";
-import { MobileRouteSkeleton } from "./mobile-route-skeleton";
+
+function normalizePathname(pathname: string) {
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
+/**
+ * Only server-fetched routes (whose `page.tsx` awaits backend RPCs before
+ * streaming the route) should show a navigation-level route skeleton.
+ * Client-fetched routes mount immediately and own their single-stage loading UI.
+ */
+export function hasMobileNavigationSkeleton(pathname: string): boolean {
+  const path = normalizePathname(pathname);
+  return (
+    /^\/group\/purchase\/[^/]+\/payment$/.test(path) ||
+    /^\/group\/purchase\/[^/]+$/.test(path) ||
+    /^\/group\/shop\/[^/]+$/.test(path) ||
+    /^\/group\/errand\/[^/]+$/.test(path) ||
+    /^\/orders\/spot\/[^/]+$/.test(path) ||
+    /^\/orders\/errand\/[^/]+$/.test(path)
+  );
+}
 
 export function MobileNavigationSkeleton({ pathname }: { pathname: string }) {
-  const path = pathname.replace(/\/+$/, "") || "/";
-
-  switch (path) {
-    case "/":
-    case "/shop":
-      return <MobilePageSkeleton variant="shop" />;
-    case "/group":
-      return <MobilePageSkeleton variant="group" />;
-    case "/orders":
-    case "/pocket":
-      return <MobilePageSkeleton variant="orders" />;
-    case "/profile":
-      return <MobilePageSkeleton variant="profile" />;
-    case "/group/errand":
-      return <ErrandDemandHallLoading />;
-    case "/group/templates":
-      return <MobileRouteSkeleton variant="templates" />;
-    case "/profile/goods":
-      return <MobileRouteSkeleton variant="goods" />;
-    case "/profile/face":
-      return <MobileRouteSkeleton variant="face" />;
-    case "/pocket/new":
-      return <MobileRouteSkeleton variant="pocket-create" />;
-    case "/publish/spot":
-      return <PublishSpotLoading />;
-  }
+  const path = normalizePathname(pathname);
 
   if (/^\/group\/purchase\/[^/]+\/payment$/.test(path)) {
     return <CollectingPaymentLoading />;
@@ -56,22 +47,6 @@ export function MobileNavigationSkeleton({ pathname }: { pathname: string }) {
   if (/^\/orders\/errand\/[^/]+$/.test(path)) {
     return <BuyerErrandOrderLoading />;
   }
-  if (/^\/pocket\/[^/]+\/capture$/.test(path)) {
-    return <MobileRouteSkeleton variant="pocket-capture" />;
-  }
-  if (/^\/pocket\/[^/]+(?:\/pay)?$/.test(path)) {
-    return <MobileRouteSkeleton variant="pocket-detail" />;
-  }
 
-  return (
-    <div
-      className="flex min-w-0 flex-1 flex-col gap-4 py-4"
-      role="status"
-      aria-label="页面加载中"
-    >
-      <Skeleton className="h-7 w-28" />
-      <Skeleton className="h-24 w-full rounded-lg" />
-      <Skeleton className="h-12 w-full rounded-lg" />
-    </div>
-  );
+  return null;
 }

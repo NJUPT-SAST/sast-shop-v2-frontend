@@ -4,7 +4,6 @@ import { listErrandDemandStoresPage, type DataSource } from "@sast-shop/api";
 import { LoadFailure } from "@workspace/ui/components/load-failure";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 
-import ErrandDemandHallLoading from "@/components/errand-lobby-skeleton";
 import { ErrandDemandHall } from "@/components/errand-demand-hall";
 
 const emptyPage = {
@@ -38,14 +37,13 @@ export function CachedErrandLobby({
     refreshKey,
   });
 
-  if (!data && !error) return <ErrandDemandHallLoading />;
-
   return (
     <>
       <ErrandDemandHall
         dataSource={dataSource}
         connectBaseUrl={connectBaseUrl}
         initialPage={data ?? emptyPage}
+        loading={!data && !error}
         error={!data && error ? failureMessage : null}
       />
       {data && error ? (

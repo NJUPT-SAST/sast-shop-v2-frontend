@@ -11,7 +11,7 @@ export default function GroupShopNotFound() {
       description="店铺编号无效或已经下线。"
       action={
         <Button asChild>
-          <Link href="/group">返回团购工作台</Link>
+          <Link href="/group">返回团购</Link>
         </Button>
       }
     />

@@ -11,7 +11,6 @@ import {
 } from "@sast-shop/api";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import { LoadFailure } from "@/components/load-failure";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { ProductTemplateManager } from "./product-template-manager";
 import {
   readTemplateStoreId,
@@ -45,42 +44,38 @@ export function CachedProductTemplates({
     staleTime: 300_000,
     load: () => listStores({ dataSource, connectBaseUrl }),
   });
-  if (!data) {
-    if (error)
-      return (
-        <LoadFailure
-          variant="page"
-          title="商品模板加载失败"
-          description="商品模板暂不可用，请稍后再试"
-          onRetry={() => void refresh()}
-        />
-      );
+  if (!data && error) {
     return (
-      <div
-        className="space-y-3 py-6"
-        role="status"
-        aria-label="正在加载商品模板"
-      >
-        <Skeleton className="h-12" />
-        <Skeleton className="h-40" />
-      </div>
+      <LoadFailure
+        variant="page"
+        title="商品模板加载失败"
+        description="商品模板暂不可用，请稍后再试"
+        onRetry={() => void refresh()}
+      />
     );
   }
+  const stores = data ?? [];
+  const storesLoading = !data;
   return (
     <>
       <CachedTemplateList
         dataSource={dataSource}
         connectBaseUrl={connectBaseUrl}
         refreshKey={refreshKey}
-        stores={data}
-        selectedStoreId={resolveTemplateStoreId(
-          {
-            stores: data,
-            requestedStoreId,
-            fallbackStoreId: data[0]?.id ?? null,
-          },
-          { getItem: () => rememberedStoreId },
-        )}
+        stores={stores}
+        storesLoading={storesLoading}
+        selectedStoreId={
+          data
+            ? resolveTemplateStoreId(
+                {
+                  stores: data,
+                  requestedStoreId,
+                  fallbackStoreId: data[0]?.id ?? null,
+                },
+                { getItem: () => rememberedStoreId },
+              )
+            : null
+        }
         requestedStoreId={requestedStoreId}
         requestedTemplateId={requestedTemplateId}
         prefillBarcode={prefillBarcode}
@@ -111,6 +106,7 @@ function CachedTemplateList({
   connectBaseUrl,
   refreshKey,
   stores,
+  storesLoading,
   selectedStoreId,
   requestedStoreId,
   requestedTemplateId,
@@ -121,6 +117,7 @@ function CachedTemplateList({
   connectBaseUrl: string;
   refreshKey: string;
   stores: Store[];
+  storesLoading: boolean;
   selectedStoreId: string | null;
   requestedStoreId?: string;
   requestedTemplateId?: string;
@@ -159,13 +156,16 @@ function CachedTemplateList({
         dataSource={dataSource}
         connectBaseUrl={connectBaseUrl}
         stores={stores}
+        storesLoading={storesLoading}
         initialPage={data ?? emptyTemplatePage}
         selectedStoreId={selectedStoreId}
         requestedStoreId={requestedStoreId}
         requestedTemplateId={requestedTemplateId}
         prefillBarcode={prefillBarcode}
         startCreating={startCreating}
-        templatesLoading={Boolean(selectedStoreId && !data && !error)}
+        templatesLoading={
+          storesLoading || Boolean(selectedStoreId && !data && !error)
+        }
         error={error && !data ? "商品模板暂不可用，请稍后再试" : null}
         onRetry={() => void refresh()}
       />

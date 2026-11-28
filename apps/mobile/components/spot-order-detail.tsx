@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   RiArrowDownSLine,
-  RiArrowUpSLine,
   RiCheckboxCircleLine,
   RiCloseCircleLine,
   RiFileList3Line,
@@ -120,7 +119,6 @@ function SpotOrderDetailContent({
     lifecycleVersionRef.current = lifecycleVersion;
   }, [lifecycleVersion]);
 
-  const isCancelled = resolvedOrder.status === "cancelled";
   const actions = resolveSpotOrderActions(
     view,
     resolvedOrder.status,
@@ -395,13 +393,6 @@ function SpotOrderDetailContent({
             </AlertDescription>
           </Alert>
         ) : null}
-
-        {isCancelled ? (
-          <Alert>
-            <RiCloseCircleLine />
-            <AlertTitle>关联账单已关闭</AlertTitle>
-          </Alert>
-        ) : null}
       </div>
 
       {showActionBar ? (
@@ -591,17 +582,21 @@ function OrderTimelinePanel({
           <span className="truncate text-sm font-normal text-muted-foreground">
             {currentLabel}
           </span>
-          {open ? (
-            <RiArrowUpSLine className="size-5 shrink-0 text-muted-foreground" />
-          ) : (
-            <RiArrowDownSLine className="size-5 shrink-0 text-muted-foreground" />
-          )}
+          <RiArrowDownSLine
+            aria-hidden="true"
+            className={`size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${
+              open ? "rotate-180" : ""
+            }`}
+          />
         </span>
       </Button>
       <div
         id="spot-order-timeline"
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
-          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        aria-hidden={!open}
+        className={`grid transition-[grid-template-rows,opacity,visibility] duration-250 ease-out motion-reduce:transition-none ${
+          open
+            ? "visible grid-rows-[1fr] opacity-100"
+            : "invisible grid-rows-[0fr] opacity-0"
         }`}
       >
         <div className="min-h-0 overflow-hidden">
@@ -753,11 +748,13 @@ function OrderInfoCard({
                 {order.productDescription}
               </p>
             ) : null}
-            <div className="mt-1 flex items-center justify-between gap-2 text-sm">
+            <div className="mt-1 flex items-center justify-between gap-2 text-sm tabular-nums">
               <span className="text-muted-foreground">
                 {formatPrice(order.unitPriceCents)} × {order.quantity}
               </span>
-              <span className="font-medium">{formatPrice(lineTotal)}</span>
+              {lineTotal !== order.totalAmountCents ? (
+                <span className="font-medium">{formatPrice(lineTotal)}</span>
+              ) : null}
             </div>
           </div>
         </div>

@@ -223,7 +223,6 @@ function DistributingTaskViewContent({
           {
             key: "pricing",
             title: "待核价",
-            description: "核对每种商品的实际单价后开始分发。",
             items,
           },
         ]
@@ -231,13 +230,11 @@ function DistributingTaskViewContent({
           {
             key: "pending",
             title: "待分发",
-            description: "仍有参与者尚未记录分发结果。",
             items: items.filter((item) => !isDistributionItemComplete(item)),
           },
           {
             key: "completed",
             title: "已分发",
-            description: "所有参与者的分发结果均已记录。",
             items: items.filter(isDistributionItemComplete),
           },
         ];
@@ -670,156 +667,184 @@ function DistributingTaskViewContent({
         </Card>
       )}
 
-      {distributionGroups.map((group) => (
-        <section key={group.key} className="grid min-w-0 gap-4">
-          <div className="flex items-end justify-between gap-4">
-            <div>
+      {distributionGroups
+        .filter((group) => group.items.length > 0)
+        .map((group) => (
+          <section key={group.key} className="grid min-w-0 gap-4">
+            <div className="flex items-center justify-between gap-4">
               <h2 className="text-lg font-semibold">{group.title}</h2>
-              <p className="text-sm text-muted-foreground">
-                {group.description}
-              </p>
+              <Badge variant="neutral" className="tabular-nums">
+                {group.items.length} 种
+              </Badge>
             </div>
-            <Badge variant="neutral">{group.items.length} 种</Badge>
-          </div>
-          <div className="grid min-w-0 gap-4 2xl:grid-cols-2">
-            {group.items.map((item) => (
-              <Collapsible
-                key={item.errandTaskItemId}
-                open={expandedItemId === item.errandTaskItemId}
-                onOpenChange={(open) =>
-                  setExpandedItemId(open ? item.errandTaskItemId : null)
-                }
-              >
-                <Card className="min-w-0 overflow-hidden">
-                  <CardHeader className="flex-row items-start gap-4">
-                    <ManagedImage
-                      src={item.imageUrl}
-                      alt={item.title}
-                      fit="contain"
-                      className="size-20 shrink-0 rounded-lg border"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <CardTitle className="truncate text-base">
-                        {item.title}
-                      </CardTitle>
-                      {item.description ? (
-                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                          {item.description}
+            <div className="grid min-w-0 gap-4 2xl:grid-cols-2">
+              {group.items.map((item) => (
+                <Collapsible
+                  key={item.errandTaskItemId}
+                  open={expandedItemId === item.errandTaskItemId}
+                  onOpenChange={(open) =>
+                    setExpandedItemId(open ? item.errandTaskItemId : null)
+                  }
+                >
+                  <Card className="min-w-0 overflow-hidden">
+                    <CardHeader className="flex-row items-start gap-4">
+                      <ManagedImage
+                        src={item.imageUrl}
+                        alt={item.title}
+                        fit="contain"
+                        className="size-20 shrink-0 rounded-lg border"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <CardTitle className="truncate text-base">
+                          {item.title}
+                        </CardTitle>
+                        {item.description ? (
+                          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                            {item.description}
+                          </p>
+                        ) : null}
+                        <p className="mt-2 text-sm tabular-nums">
+                          {mode === "pending_distributing"
+                            ? `参考价 ${formatPrice(item.originUnitPriceCents)}`
+                            : `实际 ${item.actualUnitPriceCents === null ? "待确认" : `${formatPrice(item.actualUnitPriceCents)}/件`}`}{" "}
+                          {"·"} 实购 {item.purchasedQuantity ?? 0} 件
                         </p>
-                      ) : null}
-                      <p className="mt-2 text-sm">
-                        {mode === "pending_distributing"
-                          ? `参考价 ${formatPrice(item.originUnitPriceCents)}`
-                          : `实际 ${item.actualUnitPriceCents === null ? "待确认" : `${formatPrice(item.actualUnitPriceCents)}/件`}`}{" "}
-                        {"·"} 实购 {item.purchasedQuantity ?? 0} 件
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-end gap-2">
-                      {mode === "pending_distributing" ? (
-                        item.purchasedQuantity == null ||
-                        item.purchasedQuantity === 0 ? (
-                          <Badge variant="neutral">未采购</Badge>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {mode === "pending_distributing" ? (
+                          item.purchasedQuantity == null ||
+                          item.purchasedQuantity === 0 ? (
+                            <Badge variant="neutral">未采购</Badge>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="plain"
+                              size="sm"
+                              className="tabular-nums"
+                              aria-label={`修改${item.title}的单价`}
+                              disabled={actionsDisabled}
+                              onClick={() => {
+                                setPriceDrafts((current) => ({
+                                  ...current,
+                                  [item.errandTaskItemId]:
+                                    item.actualUnitPriceCents === null
+                                      ? ""
+                                      : formatYuan(item.actualUnitPriceCents),
+                                }));
+                                setPriceItemId(item.errandTaskItemId);
+                              }}
+                            >
+                              {item.actualUnitPriceCents === null
+                                ? "填写单价"
+                                : `实际 ${formatPrice(item.actualUnitPriceCents)}/件`}
+                              <RiEditLine
+                                data-icon="inline-end"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          )
                         ) : (
-                          <Button
-                            type="button"
-                            variant="plain"
-                            size="sm"
+                          <Badge
+                            variant={
+                              item.requesters.every(isRequesterProcessed)
+                                ? "success"
+                                : "neutral"
+                            }
                             className="tabular-nums"
-                            aria-label={`修改${item.title}的单价`}
-                            disabled={actionsDisabled}
-                            onClick={() => {
-                              setPriceDrafts((current) => ({
-                                ...current,
-                                [item.errandTaskItemId]:
-                                  item.actualUnitPriceCents === null
-                                    ? ""
-                                    : formatYuan(item.actualUnitPriceCents),
-                              }));
-                              setPriceItemId(item.errandTaskItemId);
-                            }}
                           >
-                            {item.actualUnitPriceCents === null
-                              ? "填写单价"
-                              : `实际 ${formatPrice(item.actualUnitPriceCents)}/件`}
-                            <RiEditLine data-icon="inline-end" />
-                          </Button>
-                        )
-                      ) : (
-                        <Badge
-                          variant={
-                            item.requesters.every(isRequesterProcessed)
-                              ? "success"
-                              : "neutral"
-                          }
-                        >
-                          {item.requesters.filter(isRequesterProcessed).length}/
-                          {item.requesters.length} 已处理
-                        </Badge>
-                      )}
-                      {mode === "distributing" ? (
-                        <CollapsibleTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-controls={`distributing-item-${item.errandTaskItemId}`}
-                            aria-expanded={
-                              expandedItemId === item.errandTaskItemId
-                            }
-                          >
-                            {expandedItemId === item.errandTaskItemId
-                              ? "收起"
-                              : "展开"}
-                          </Button>
-                        </CollapsibleTrigger>
-                      ) : null}
-                    </div>
-                  </CardHeader>
-                  {mode === "distributing" ? (
-                    <CollapsibleContent
-                      id={`distributing-item-${item.errandTaskItemId}`}
-                    >
-                      <CardContent className="grid gap-2 border-t pt-4">
-                        {item.requesters.map((requester) => (
-                          <RequesterRow
-                            key={requester.errandTaskAssignmentId}
-                            requester={requester}
-                            maxQuantity={getDistributionQuantityAvailable(
-                              item,
-                              requester.errandTaskAssignmentId,
-                            )}
-                            draft={
-                              assignmentDrafts[
-                                requester.errandTaskAssignmentId
-                              ] ?? ""
-                            }
-                            busy={actionsDisabled}
-                            onDraftChange={(value) =>
-                              setAssignmentDrafts((current) => ({
-                                ...current,
-                                [requester.errandTaskAssignmentId]: value,
-                              }))
-                            }
-                            onSave={(quantity) =>
-                              void saveAssignment(item, requester, quantity)
-                            }
-                          />
-                        ))}
-                      </CardContent>
-                    </CollapsibleContent>
-                  ) : null}
-                </Card>
-              </Collapsible>
-            ))}
-          </div>
-          {group.items.length === 0 ? (
-            <Card>
-              <CardContent className="p-4 text-sm text-muted-foreground">
-                当前没有{group.title}商品。
-              </CardContent>
-            </Card>
-          ) : null}
-        </section>
-      ))}
+                            {item.requesters.filter(isRequesterProcessed).length}
+                            /{item.requesters.length} 已处理
+                          </Badge>
+                        )}
+                        {item.requesters.length > 0 ? (
+                          <CollapsibleTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-controls={`distributing-item-${item.errandTaskItemId}`}
+                              aria-expanded={
+                                expandedItemId === item.errandTaskItemId
+                              }
+                            >
+                              {expandedItemId === item.errandTaskItemId
+                                ? "收起"
+                                : "展开"}
+                            </Button>
+                          </CollapsibleTrigger>
+                        ) : null}
+                      </div>
+                    </CardHeader>
+                    {item.requesters.length > 0 ? (
+                      <CollapsibleContent
+                        id={`distributing-item-${item.errandTaskItemId}`}
+                      >
+                        <CardContent className="grid gap-2 border-t pt-4">
+                          {mode === "distributing"
+                            ? item.requesters.map((requester) => (
+                                <RequesterRow
+                                  key={requester.errandTaskAssignmentId}
+                                  requester={requester}
+                                  maxQuantity={getDistributionQuantityAvailable(
+                                    item,
+                                    requester.errandTaskAssignmentId,
+                                  )}
+                                  draft={
+                                    assignmentDrafts[
+                                      requester.errandTaskAssignmentId
+                                    ] ?? ""
+                                  }
+                                  busy={actionsDisabled}
+                                  onDraftChange={(value) =>
+                                    setAssignmentDrafts((current) => ({
+                                      ...current,
+                                      [requester.errandTaskAssignmentId]: value,
+                                    }))
+                                  }
+                                  onSave={(quantity) =>
+                                    void saveAssignment(
+                                      item,
+                                      requester,
+                                      quantity,
+                                    )
+                                  }
+                                />
+                              ))
+                            : item.requesters.map((requester) => (
+                                <div
+                                  key={requester.errandTaskAssignmentId}
+                                  className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
+                                >
+                                  <div className="flex min-w-0 items-center gap-2.5">
+                                    <Avatar className="size-8">
+                                      <AvatarImage
+                                        src={requester.purchaserAvatarUrl}
+                                        alt={requester.purchaserName}
+                                      />
+                                      <AvatarFallback>
+                                        {requester.purchaserName
+                                          .trim()
+                                          .slice(0, 1) || "用"}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                    <span className="truncate font-medium">
+                                      {requester.purchaserName}
+                                    </span>
+                                  </div>
+                                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                                    需求 {requester.quantity} 件
+                                  </span>
+                                </div>
+                              ))}
+                        </CardContent>
+                      </CollapsibleContent>
+                    ) : null}
+                  </Card>
+                </Collapsible>
+              ))}
+            </div>
+          </section>
+        ))}
 
       <Dialog
         open={priceItem !== undefined}
@@ -956,17 +981,38 @@ function RequesterRow({
         </p>
       </div>
       <form
-        className="flex shrink-0 items-center gap-2"
+        className="flex shrink-0 items-center gap-1.5"
         onSubmit={(event) => {
           event.preventDefault();
           if (draft.trim() !== "") onSave(Number(draft));
         }}
       >
+        {!processed && maxQuantity > 0 ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => onSave(Math.min(requester.quantity, maxQuantity))}
+          >
+            全分
+          </Button>
+        ) : null}
+        {!processed ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => onSave(0)}
+          >
+            不分
+          </Button>
+        ) : null}
         <Input
-          className="w-24"
-          type="number"
-          min={0}
-          max={maxQuantity}
+          className="w-20 tabular-nums"
+          type="text"
+          inputMode="numeric"
           value={draft}
           disabled={busy}
           onChange={(event) => onDraftChange(event.target.value)}

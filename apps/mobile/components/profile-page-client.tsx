@@ -35,7 +35,7 @@ export function ProfilePageClient({
   const user = resource.data;
 
   return (
-    <div className="flex flex-1 flex-col gap-6 py-6">
+    <div className="flex flex-1 flex-col gap-6 pt-4 pb-6">
       <h1 className="text-xl font-semibold md:text-2xl">我的</h1>
 
       {resource.error ? (

@@ -400,13 +400,18 @@ function ProductItemsCard({ items }: { items: BuyerErrandOrderProductItem[] }) {
                 <QuantityMetric label="采购" value={item.purchasedQuantity} />
                 <QuantityMetric label="分发" value={item.distributedQuantity} />
               </dl>
-              <div className="w-28 shrink-0 text-right">
-                <p className="font-semibold">
+              <div className="w-32 shrink-0 text-right">
+                <p className="font-semibold tabular-nums">
                   {item.purchasedQuantity === null
                     ? "待结算"
                     : formatPrice(item.subtotalCents)}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                {item.actualUnitPriceCents !== null ? (
+                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                    实际单价 {formatPrice(item.actualUnitPriceCents)}
+                  </p>
+                ) : null}
+                <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                   跑腿费 {formatPrice(item.serviceFeePerUnitCents)} / 件
                 </p>
               </div>
@@ -526,8 +531,9 @@ function BillCard({
                 付款标识码
                 <PaymentCodeHelp />
               </dt>
-              <dd className="break-all text-right font-mono font-semibold">
-                {bill.verifyCode}
+              <dd className="flex items-center justify-end gap-1.5 break-all text-right font-mono font-semibold tabular-nums">
+                <span>{bill.verifyCode}</span>
+                <CopyButton value={bill.verifyCode} label="付款标识码" />
               </dd>
             </>
           ) : null}
@@ -721,16 +727,16 @@ function PaymentDialog({
     >
       <DialogContent className="flex max-h-[min(90dvh,48rem)] flex-col sm:max-w-2xl">
         <DialogHeader className="shrink-0">
-          <DialogTitle>扫码支付 {formatPrice(bill.amountCents)}</DialogTitle>
-          <DialogDescription>
-            请核对收款人、金额和付款标识码，扫码完成后再提交支付状态。
+          <DialogTitle>扫码支付</DialogTitle>
+          <DialogDescription className="sr-only">
+            核对收款人、金额和付款标识码后扫码支付
           </DialogDescription>
         </DialogHeader>
         <div className="grid min-h-0 gap-5 overflow-y-auto overscroll-contain sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="flex flex-col gap-3">
             <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg bg-muted/70 p-3 text-sm">
               <dt className="text-muted-foreground">应付金额</dt>
-              <dd className="font-semibold text-primary">
+              <dd className="font-semibold tabular-nums text-primary">
                 {formatPrice(bill.amountCents)}
               </dd>
               <dt className="text-muted-foreground">收款人</dt>
@@ -750,8 +756,11 @@ function PaymentDialog({
                 付款标识码
                 <PaymentCodeHelp />
               </dt>
-              <dd className="break-all font-mono font-semibold">
-                {bill.verifyCode || "暂无"}
+              <dd className="flex items-center gap-1.5 break-all font-mono font-semibold tabular-nums">
+                <span>{bill.verifyCode || "暂无"}</span>
+                {bill.verifyCode ? (
+                  <CopyButton value={bill.verifyCode} label="付款标识码" />
+                ) : null}
               </dd>
             </dl>
           </div>

@@ -1,5 +1,5 @@
 import { TransactionForegroundRefresh } from "@/components/transaction-foreground-refresh";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import Script from "next/script";
 import { Toaster } from "@workspace/ui/components/sonner";
@@ -16,6 +16,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "SAST 商城",
   description: "SAST 商城移动端",
+};
+
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -70,11 +75,7 @@ export default function RootLayout({
             overview={null}
             error={null}
           >
-            <MobileShell
-              dataSource={mobileAppConfig.dataSource}
-              connectBaseUrl={mobileAppConfig.connectBaseUrl}
-              authRequired={authRequired}
-            >
+            <MobileShell>
               <TransactionAgreementProvider requireUserIdentity={authRequired}>
                 <TransactionForegroundRefresh />
                 {children}
@@ -82,7 +83,10 @@ export default function RootLayout({
             </MobileShell>
           </ProfileDialogsProvider>
         </AuthBootstrap>
-        <Toaster position="top-center" />
+        <Toaster
+          position="top-center"
+          offset={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
+        />
       </body>
     </html>
   );

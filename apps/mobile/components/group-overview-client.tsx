@@ -7,7 +7,12 @@ import {
   type DataSource,
   type Store,
 } from "@sast-shop/api";
-import { RiFileList3Line, RiStore2Line } from "@remixicon/react";
+import {
+  RiArrowRightSLine,
+  RiFileList3Line,
+  RiMapPinLine,
+  RiStore2Line,
+} from "@remixicon/react";
 import Link from "@/components/mobile-link";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -15,12 +20,8 @@ import {
   CollapsibleContent,
 } from "@workspace/ui/components/collapsible";
 import { Empty } from "@workspace/ui/components/empty";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card";
+import { ErrandFlowGuide } from "@workspace/ui/components/errand-flow-guide";
+import { Card } from "@workspace/ui/components/card";
 import { LoadFailure } from "@/components/load-failure";
 import { BrandIllustration } from "@/components/brand-illustration";
 import { ManagedImage } from "@/components/managed-image";
@@ -74,9 +75,42 @@ export function GroupOverviewClient({
   const taskError = tasksResource.error ? "采购任务暂不可用，请稍后再试" : null;
 
   return (
-    <div className="flex flex-1 flex-col py-6">
-      <section className="mb-8 flex flex-col gap-4">
+    <div className="flex flex-1 flex-col pt-4 pb-6">
+      <section className="mb-5 flex flex-col gap-3">
         <h1 className="text-xl font-semibold leading-7 md:text-2xl">团购</h1>
+        <ErrandFlowGuide />
+        <div className="grid grid-cols-2 gap-2.5">
+          <Link
+            href="/group/errand"
+            className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            <Card className="flex h-full items-center gap-2.5 rounded-2xl border-primary/15 bg-section-highlight px-3 py-3 text-section-highlight-foreground shadow-none">
+              <BrandIllustration name="errand" size={36} />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                跑腿大厅
+              </span>
+              <RiArrowRightSLine
+                aria-hidden="true"
+                className="size-4 shrink-0 opacity-70"
+              />
+            </Card>
+          </Link>
+          <Link
+            href="/group/templates"
+            className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            <Card className="flex h-full items-center gap-2.5 rounded-2xl px-3 py-3 shadow-none">
+              <BrandIllustration name="template" size={36} />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                商品模板
+              </span>
+              <RiArrowRightSLine
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </Card>
+          </Link>
+        </div>
       </section>
 
       <Collapsible open={tasks.length > 0 || Boolean(taskError)}>
@@ -153,9 +187,25 @@ export function GroupOverviewClient({
         ) : null}
 
         {storesResource.loading && !storesResource.data ? (
-          <div className="grid grid-cols-2 gap-3">
-            <Skeleton className="h-36 rounded-lg" />
-            <Skeleton className="h-36 rounded-lg" />
+          <div
+            className="grid grid-cols-1 gap-2.5 md:grid-cols-2"
+            role="status"
+            aria-label="正在加载店铺"
+          >
+            {Array.from({ length: 2 }, (_, index) => (
+              <div
+                key={index}
+                aria-hidden="true"
+                className="flex items-center gap-3 rounded-2xl border bg-card p-3"
+              >
+                <Skeleton className="size-14 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-4 w-2/5" />
+                  <Skeleton className="h-3.5 w-3/5" />
+                </div>
+                <Skeleton className="size-4 shrink-0 rounded-full" />
+              </div>
+            ))}
           </div>
         ) : storeError && !storesResource.data ? (
           <LoadFailure
@@ -165,19 +215,19 @@ export function GroupOverviewClient({
             onRetry={() => void storesResource.refresh()}
           />
         ) : stores.length > 0 ? (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] md:gap-4">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {stores.map((store) =>
               isValidRouteId(store.id) ? (
                 <Link
                   key={store.id}
                   href={`/group/shop/${store.id}`}
                   prefetch={false}
-                  className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <StoreCard store={store} />
                 </Link>
               ) : (
-                <div key={store.id} className="rounded-lg opacity-70">
+                <div key={store.id} className="rounded-2xl opacity-70">
                   <StoreCard store={store} />
                 </div>
               ),
@@ -190,76 +240,40 @@ export function GroupOverviewClient({
           />
         )}
       </section>
-
-      <section className="flex flex-col gap-4">
-        <div className="min-w-0">
-          <h2 className="text-xl font-semibold leading-7 md:text-2xl">
-            团长工具
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Link
-            href="/group/errand"
-            className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            <Card className="h-full rounded-lg border-primary/10 bg-section-highlight p-1 text-section-highlight-foreground">
-              <CardHeader className="gap-3">
-                <BrandIllustration name="errand" size={64} />
-                <div className="min-w-0">
-                  <CardTitle className="truncate text-base leading-5">
-                    跑腿大厅
-                  </CardTitle>
-                </div>
-              </CardHeader>
-            </Card>
-          </Link>
-          <Link
-            href="/group/templates"
-            className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            <Card className="h-full rounded-lg p-1">
-              <CardHeader className="gap-3">
-                <BrandIllustration name="template" size={64} />
-                <div className="min-w-0">
-                  <CardTitle className="truncate text-base leading-5">
-                    商品模板
-                  </CardTitle>
-                </div>
-              </CardHeader>
-            </Card>
-          </Link>
-        </div>
-      </section>
     </div>
   );
 }
 
 function StoreCard({ store }: { store: Store }) {
   return (
-    <Card className="overflow-hidden rounded-lg transition-colors hover:border-primary/30">
-      <CardHeader className="min-h-36 justify-between">
-        {store.logoUrl ? (
-          <ManagedImage
-            src={store.logoUrl}
-            alt={store.name}
-            className="size-11 rounded-md"
-            imageClassName="p-2"
-          />
-        ) : (
-          <BrandIllustration name="store" size={44} />
-        )}
-        <div className="min-w-0">
-          <CardTitle className="truncate text-lg leading-6">
-            {store.name}
-          </CardTitle>
-          {store.address ? (
-            <CardDescription className="truncate">
-              {store.address}
-            </CardDescription>
-          ) : null}
+    <Card className="flex items-center gap-3.5 overflow-hidden rounded-2xl p-3.5 transition-colors hover:border-primary/30 active:bg-accent/30">
+      {store.logoUrl ? (
+        <ManagedImage
+          src={store.logoUrl}
+          alt={store.name}
+          className="size-12 shrink-0 rounded-xl"
+          imageClassName="p-1.5"
+        />
+      ) : (
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-image-surface">
+          <BrandIllustration name="store" size={34} />
         </div>
-      </CardHeader>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-base font-semibold leading-6">
+          {store.name}
+        </p>
+        {store.address ? (
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+            <RiMapPinLine className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{store.address}</span>
+          </p>
+        ) : null}
+      </div>
+      <RiArrowRightSLine
+        aria-hidden="true"
+        className="size-5 shrink-0 text-muted-foreground"
+      />
     </Card>
   );
 }

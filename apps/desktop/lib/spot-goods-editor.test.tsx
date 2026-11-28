@@ -332,8 +332,8 @@ describe("seller spot goods combined editing", () => {
   it("rejects stock above 999 before agreement or a write", async () => {
     await render();
     expect(
-      container.querySelector<HTMLInputElement>("#spot-edit-stock")!.max,
-    ).toBe("999");
+      container.querySelector<HTMLInputElement>("#spot-edit-stock")!.inputMode,
+    ).toBe("numeric");
     await enter("spot-edit-stock", "1000");
     await submit();
     expect(container.textContent).toContain("请输入 0 至 999 的整数");

@@ -903,11 +903,10 @@ function DistributingTaskViewContent({
                 </FieldLabel>
                 <Input
                   id="partial-distribution-quantity"
-                  type="number"
+                  type="text"
                   disabled={assigningIds.size > 0}
                   inputMode="numeric"
-                  min={1}
-                  max={dialog.maxQuantity}
+                  enterKeyHint="done"
                   value={dialog.draft}
                   onChange={(e) =>
                     setDialog({ ...dialog, draft: e.target.value })

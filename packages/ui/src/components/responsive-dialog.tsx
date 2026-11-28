@@ -31,6 +31,9 @@ const ResponsiveDialogModeContext =
 function useMediaQuery(query: string): boolean {
   const subscribe = React.useCallback(
     (callback: () => void) => {
+      if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return () => {};
+      }
       const mql = window.matchMedia(query);
       mql.addEventListener("change", callback);
       return () => mql.removeEventListener("change", callback);
@@ -38,7 +41,10 @@ function useMediaQuery(query: string): boolean {
     [query],
   );
   const getSnapshot = React.useCallback(
-    () => window.matchMedia(query).matches,
+    () =>
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia(query).matches
+        : false,
     [query],
   );
 

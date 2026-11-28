@@ -81,13 +81,8 @@ export function AdminAuditView() {
   }
   return (
     <div className="space-y-5">
-      <header className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">操作记录</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            按业务查询操作依据、前后变化和整单处理进度
-          </p>
-        </div>
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">操作记录</h1>
         <Button variant="outline" disabled={busy} onClick={() => void load()}>
           刷新
         </Button>
@@ -189,6 +184,7 @@ export function AdminAuditView() {
             ? audits.map((entry) => (
                 <article key={entry.id} className="rounded-lg border">
                   <button
+                    type="button"
                     className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left text-sm hover:bg-muted/40"
                     aria-expanded={expanded === entry.id}
                     onClick={() =>
@@ -228,11 +224,11 @@ export function AdminAuditView() {
                       />
                       <div className="grid gap-4 lg:grid-cols-2">
                         <section className="space-y-3 rounded bg-muted/40 p-3">
-                          <h3 className="text-sm font-medium">操作前</h3>
+                          <h2 className="text-sm font-medium">操作前</h2>
                           <AdminFields fields={entry.before} />
                         </section>
                         <section className="space-y-3 rounded bg-muted/40 p-3">
-                          <h3 className="text-sm font-medium">操作后</h3>
+                          <h2 className="text-sm font-medium">操作后</h2>
                           <AdminFields fields={entry.after} />
                         </section>
                       </div>
@@ -243,6 +239,7 @@ export function AdminAuditView() {
             : corrections.map((entry) => (
                 <article key={entry.id} className="rounded-lg border">
                   <button
+                    type="button"
                     className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left text-sm hover:bg-muted/40"
                     aria-expanded={expanded === entry.id}
                     onClick={() =>

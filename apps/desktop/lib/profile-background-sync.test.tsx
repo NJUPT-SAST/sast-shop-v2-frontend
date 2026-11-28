@@ -142,7 +142,6 @@ async function changeRecipient(value: string) {
 describe("desktop profile background synchronization", () => {
   it("updates the address list when cached data revalidates", async () => {
     await render();
-    await click("地址簿");
     expect(container.textContent).toContain(address.recipientName);
     const latestAddress = { ...address, recipientName: "更新后的收货人" };
     await render(null, null, {
@@ -156,7 +155,6 @@ describe("desktop profile background synchronization", () => {
 
   it("keeps an open address draft during revalidation and applies the new list after closing", async () => {
     await render();
-    await click("地址簿");
     await click("编辑南邮同学的地址");
     await changeRecipient("正在输入的收货人");
     const latestAddress = { ...address, recipientName: "后台更新后的收货人" };

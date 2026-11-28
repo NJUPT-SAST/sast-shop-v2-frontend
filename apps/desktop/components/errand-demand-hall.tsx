@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   RiArrowLeftLine,
   RiArrowRightSLine,
-  RiSearchLine,
   RiStore2Line,
   RiUser3Line,
 } from "@remixicon/react";
@@ -33,11 +32,7 @@ import {
 import { Empty } from "@workspace/ui/components/empty";
 import { InfiniteListStatus } from "@workspace/ui/components/infinite-list-status";
 import { LoadFailure } from "@workspace/ui/components/load-failure";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@workspace/ui/components/input-group";
+import { SearchInput } from "@workspace/ui/components/search-input";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useInfinitePage } from "@workspace/ui/hooks/use-infinite-page";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
@@ -57,11 +52,13 @@ export function ErrandDemandHall({
   dataSource,
   connectBaseUrl,
   initialPage,
+  loading = false,
   error,
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
   initialPage: PageResult<ErrandDemandStoreSummary>;
+  loading?: boolean;
   error: string | null;
 }) {
   const router = useRouter();
@@ -144,27 +141,25 @@ export function ErrandDemandHall({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">跑腿采购大厅</h1>
-        <Button asChild variant="outline">
-          <Link href="/group">
-            <RiArrowLeftLine data-icon="inline-start" />
-            返回团购工作台
-          </Link>
-        </Button>
+      <section className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Button asChild variant="ghost" size="icon-sm">
+            <Link href="/group" aria-label="返回团购">
+              <RiArrowLeftLine aria-hidden="true" />
+            </Link>
+          </Button>
+          <h1 className="text-3xl font-semibold tracking-tight">跑腿大厅</h1>
+        </div>
+        <search className="w-full sm:max-w-xs">
+          <SearchInput
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            onClear={() => setKeyword("")}
+            placeholder="搜索店铺名称"
+            aria-label="搜索店铺名称"
+          />
+        </search>
       </section>
-
-      <InputGroup className="max-w-md">
-        <InputGroupAddon>
-          <RiSearchLine />
-        </InputGroupAddon>
-        <InputGroupInput
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          placeholder="搜索店铺名称"
-          aria-label="搜索店铺名称"
-        />
-      </InputGroup>
 
       {displayError ? (
         <LoadFailure
@@ -175,8 +170,10 @@ export function ErrandDemandHall({
             else router.refresh();
           }}
         />
-      ) : searching ? (
-        <DemandLoadingSkeletons />
+      ) : loading || searching ? (
+        <DemandLoadingSkeletons
+          label={loading && !searching ? "跑腿大厅加载中" : "正在加载更多跑腿需求"}
+        />
       ) : demands.length === 0 && !loadingMore && !hasMore ? (
         <Empty
           icon={<RiStore2Line className="size-5" />}
@@ -197,7 +194,7 @@ export function ErrandDemandHall({
         </section>
       ) : null}
 
-      {!displayError && !searching ? (
+      {!displayError && !loading && !searching ? (
         <InfiniteListStatus
           hasMore={hasMore}
           loading={loadingMore}
@@ -212,11 +209,16 @@ export function ErrandDemandHall({
   );
 }
 
-function DemandLoadingSkeletons() {
+function DemandLoadingSkeletons({
+  label = "正在加载更多跑腿需求",
+}: {
+  label?: string;
+}) {
   return (
     <div
       className="grid min-w-0 gap-4 lg:grid-cols-2"
-      aria-label="正在加载更多跑腿需求"
+      role="status"
+      aria-label={label}
     >
       {Array.from({ length: 2 }, (_, index) => (
         <Card key={index} aria-hidden="true">

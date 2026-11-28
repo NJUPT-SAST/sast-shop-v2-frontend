@@ -10,7 +10,7 @@ import {
   type SpotGoods,
 } from "@sast-shop/api";
 import { formatPrice } from "@sast-shop/domain";
-import { RiArrowRightSLine } from "@remixicon/react";
+import { RiArrowRightSLine, RiEditLine } from "@remixicon/react";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import {
   useInfinitePage,
@@ -35,7 +35,6 @@ import { InfiniteListStatus } from "./infinite-list-status";
 import { LoadFailure } from "./load-failure";
 import { ManagedImage } from "./managed-image";
 import { SpotGoodsEditor } from "./spot-goods-editor";
-import { EditActionLabel } from "./edit-action-label";
 
 export function SellerGoodsManager({
   dataSource,
@@ -316,7 +315,10 @@ function SellerGoodsList({
                       {(detail ?? selected).product.description}
                     </span>
                   </span>
-                  <EditActionLabel>编辑模板</EditActionLabel>
+                  <RiEditLine
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </Button>
               </div>
             ) : null}

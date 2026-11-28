@@ -392,7 +392,7 @@ function SpotOrderDetailContent({
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-[minmax(0,7fr)_minmax(20rem,3fr)] items-start gap-5">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(20rem,3fr)]">
         <Card>
           <CardHeader>
             <CardTitle>商品与订单信息</CardTitle>
@@ -403,6 +403,8 @@ function SpotOrderDetailContent({
                 src={resolvedOrder.productImageUrl}
                 alt={resolvedOrder.productTitle}
                 fit="contain"
+                sizes="112px"
+                fetchPriority="high"
                 preview
                 className="size-28 shrink-0 rounded-lg"
               />
@@ -496,8 +498,9 @@ function SpotOrderDetailContent({
                       付款标识码
                       <PaymentCodeHelp />
                     </dt>
-                    <dd className="font-mono text-lg font-semibold tracking-widest">
-                      {bill.verifyCode}
+                    <dd className="flex items-center gap-1.5 font-mono text-lg font-semibold tracking-widest tabular-nums">
+                      <span>{bill.verifyCode}</span>
+                      <CopyButton value={bill.verifyCode} label="付款标识码" />
                     </dd>
                   </>
                 ) : null}
@@ -635,12 +638,13 @@ function SpotOrderDetailContent({
               {confirmation === "cancel"
                 ? "取消后订单将停止处理，关联账单也会关闭。"
                 : confirmation === "complete"
-                  ? "完成后订单将进入最终状态。"
+                  ? "确认已经收到商品且无误吗？确认后订单将完成。"
                   : "请核对收款方、金额和付款标识码，确认实际款项已经到账。"}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
+              type="button"
               variant="outline"
               onClick={() => !pendingRef.current && setConfirmation(null)}
               disabled={pending || lifecycleUnverified}
@@ -648,6 +652,8 @@ function SpotOrderDetailContent({
               返回检查
             </Button>
             <Button
+              type="button"
+              variant={confirmation === "cancel" ? "destructive" : "default"}
               onClick={() => confirmation && mutate(confirmation)}
               disabled={pending || lifecycleUnverified}
             >
@@ -838,18 +844,16 @@ function PaymentDialog({
     >
       <DialogContent className="flex max-h-[min(90dvh,48rem)] flex-col sm:max-w-2xl">
         <DialogHeader className="shrink-0">
-          <DialogTitle>
-            扫码支付 {formatPrice(bill?.amountCents ?? order.totalAmountCents)}
-          </DialogTitle>
-          <DialogDescription>
-            请核对收款方、金额和付款标识码，扫码完成后点击“我已支付”。
+          <DialogTitle>扫码支付</DialogTitle>
+          <DialogDescription className="sr-only">
+            核对收款方、金额和付款标识码后扫码支付
           </DialogDescription>
         </DialogHeader>
         <div className="grid min-h-0 gap-5 overflow-y-auto overscroll-contain sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="flex flex-col gap-3">
             <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg bg-muted/70 p-3 text-sm">
               <dt className="text-muted-foreground">应付金额</dt>
-              <dd className="font-semibold text-primary">
+              <dd className="font-semibold tabular-nums text-primary">
                 {formatPrice(bill?.amountCents ?? order.totalAmountCents)}
               </dd>
               <dt className="text-muted-foreground">收款人</dt>
@@ -869,8 +873,11 @@ function PaymentDialog({
                 付款标识码
                 <PaymentCodeHelp />
               </dt>
-              <dd className="break-all font-mono font-semibold">
-                {bill?.verifyCode || "暂无"}
+              <dd className="flex items-center gap-1.5 break-all font-mono font-semibold tabular-nums">
+                <span>{bill?.verifyCode || "暂无"}</span>
+                {bill?.verifyCode ? (
+                  <CopyButton value={bill.verifyCode} label="付款标识码" />
+                ) : null}
               </dd>
             </dl>
           </div>

@@ -470,28 +470,29 @@ export function SpotGoodsEditor({
           ) : null}
         </FieldGroup>
       </form>
-      <ResponsiveDialogFooter className="shrink-0 border-t pb-0">
+      <ResponsiveDialogFooter className="shrink-0 flex-row items-center justify-between gap-3 border-t pt-3 pb-0 sm:justify-between">
         {latest.stock !== -1 ? (
           <Button
             type="button"
-            variant="outline"
+            variant="destructive-text"
+            className="shrink-0 px-2"
             disabled={locked}
             onClick={() => changeDelistConfirmation(true)}
           >
-            <RiSubtractLine data-icon="inline-start" />
+            <RiSubtractLine data-icon="inline-start" aria-hidden="true" />
             下架商品
           </Button>
         ) : null}
         <Button
           type="submit"
           form="spot-goods-edit-form"
-          className="w-full"
+          className="h-11 flex-1"
           disabled={locked || unchanged}
         >
           {busy ? (
             <Spinner data-icon="inline-start" />
           ) : (
-            <RiSaveLine data-icon="inline-start" />
+            <RiSaveLine data-icon="inline-start" aria-hidden="true" />
           )}
           {busy ? "正在保存" : "保存修改"}
         </Button>

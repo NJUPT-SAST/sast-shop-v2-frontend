@@ -79,13 +79,61 @@ export function CachedProductTemplates({
         />
       );
     return (
-      <div
-        className="space-y-3 py-6"
-        role="status"
-        aria-label="正在加载商品模板"
-      >
-        <Skeleton className="h-12" />
-        <Skeleton className="h-40" />
+      <div className="space-y-6" role="status" aria-label="正在加载商品模板">
+        <div
+          aria-hidden="true"
+          className="flex flex-wrap items-center justify-between gap-4"
+        >
+          <Skeleton className="h-9 w-28" />
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-9 w-24 rounded-md" />
+            <Skeleton className="h-9 w-24 rounded-md" />
+          </div>
+        </div>
+        <div
+          aria-hidden="true"
+          className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3"
+        >
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-9 w-full rounded-md" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-9 w-full rounded-md" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-12" />
+            <Skeleton className="h-9 w-full rounded-full" />
+          </div>
+        </div>
+        <div
+          aria-hidden="true"
+          className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3"
+        >
+          {Array.from({ length: 6 }, (_, index) => (
+            <div
+              key={index}
+              className="flex gap-3.5 rounded-xl border bg-card p-4"
+            >
+              <Skeleton className="size-16 shrink-0 rounded-lg" />
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Skeleton className="h-5 w-3/5" />
+                  <div className="flex gap-1.5">
+                    <Skeleton className="size-7 rounded-md" />
+                    <Skeleton className="size-7 rounded-md" />
+                  </div>
+                </div>
+                <Skeleton className="h-4 w-4/5" />
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <Skeleton className="h-4 w-14" />
+                  <Skeleton className="h-4 w-28" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

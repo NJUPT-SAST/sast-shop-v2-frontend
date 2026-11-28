@@ -9,7 +9,6 @@ import {
   type MouseEvent,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { RiSearchLine } from "@remixicon/react";
 import { BrandIllustration } from "./brand-illustration";
 import {
   listBuyerErrandOrdersPage,
@@ -35,12 +34,8 @@ import {
 import { Empty } from "@workspace/ui/components/empty";
 import { InfiniteListStatus } from "@/components/infinite-list-status";
 import { LoadFailure } from "@/components/load-failure";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from "@workspace/ui/components/input-group";
+import { SearchInput } from "@workspace/ui/components/search-input";
+import { StickySearchBar } from "@/components/sticky-search-bar";
 import {
   Select,
   SelectContent,
@@ -328,10 +323,15 @@ export function OrdersView({
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(updateStatusScrollState);
-    window.addEventListener("resize", updateStatusScrollState);
+    const scroller = statusScrollRef.current;
+    if (!scroller || typeof ResizeObserver === "undefined") {
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const observer = new ResizeObserver(updateStatusScrollState);
+    observer.observe(scroller);
     return () => {
       window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", updateStatusScrollState);
+      observer.disconnect();
     };
   }, [filters.type, filters.view, pocketTab, updateStatusScrollState]);
 
@@ -470,12 +470,10 @@ export function OrdersView({
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
-      <section>
+    <div className="flex min-w-0 flex-1 flex-col gap-3 pt-4 pb-6">
+      <section className="flex min-w-0 flex-col gap-2">
         <h1 className="text-xl font-semibold md:text-2xl">订单</h1>
-      </section>
 
-      <section aria-label="订单筛选" className="flex min-w-0 flex-col gap-3">
         <div className="flex min-w-0 items-center justify-between gap-3">
           <Tabs
             value={pocketTab ? "pocket" : filters.type}
@@ -538,80 +536,81 @@ export function OrdersView({
             </SelectContent>
           </Select>
         </div>
-
-        {!pocketTab ? (
-          <>
-            <InputGroup>
-              <InputGroupAddon>
-                <InputGroupText>
-                  <RiSearchLine />
-                </InputGroupText>
-              </InputGroupAddon>
-              <InputGroupInput
-                aria-label="搜索店铺或商品"
-                value={filters.query}
-                onChange={(event) => updateFilters({ q: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") flushPendingSearchRoute();
-                }}
-                placeholder="搜索店铺或商品"
-              />
-            </InputGroup>
-
-            <div className="flex min-w-0 items-center gap-2 pb-1">
-              <Button
-                type="button"
-                variant={filters.status === "all" ? "default" : "outline"}
-                size="sm"
-                className="h-8 shrink-0 rounded-full px-3 text-xs"
-                aria-pressed={filters.status === "all"}
-                onClick={() => updateFilters({ status: "all" })}
-              >
-                全部
-              </Button>
-              <div className="relative min-w-0 flex-1 overflow-hidden">
-                {statusScrollState.canScrollLeft ? (
-                  <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-background to-transparent" />
-                ) : null}
-                <div
-                  ref={statusScrollRef}
-                  className="min-w-0 touch-pan-x overflow-x-auto overscroll-x-contain app-scrollbar"
-                  onScroll={updateStatusScrollState}
-                >
-                  <ToggleGroup
-                    type="single"
-                    value={filters.status === "all" ? "" : filters.status}
-                    variant="outline"
-                    size="sm"
-                    spacing={1}
-                    selectionVariant="primary"
-                    aria-label="订单状态筛选"
-                    className="w-max flex-nowrap"
-                    onValueChange={(value) => {
-                      if (value)
-                        updateFilters({ status: value as OrderStatus });
-                    }}
-                  >
-                    {statusOptions.slice(1).map((option) => (
-                      <ToggleGroupItem
-                        key={option.value}
-                        value={option.value}
-                        aria-label={`筛选${option.label}订单`}
-                        className="h-8 min-w-0 rounded-full px-3 text-xs"
-                      >
-                        {option.label}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </div>
-                {statusScrollState.canScrollRight ? (
-                  <span className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-background to-transparent" />
-                ) : null}
-              </div>
-            </div>
-          </>
-        ) : null}
       </section>
+
+      {!pocketTab ? (
+        <StickySearchBar className="-mt-1">
+          <SearchInput
+            aria-label="搜索店铺或商品"
+            value={filters.query}
+            onChange={(event) => updateFilters({ q: event.target.value })}
+            onClear={() => updateFilters({ q: "" })}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.nativeEvent.isComposing &&
+                event.nativeEvent.keyCode !== 229
+              ) {
+                flushPendingSearchRoute();
+              }
+            }}
+            placeholder="搜索店铺或商品"
+          />
+        </StickySearchBar>
+      ) : null}
+
+      {!pocketTab ? (
+        <div className="flex min-w-0 items-center gap-2 pb-1">
+          <Button
+            type="button"
+            variant={filters.status === "all" ? "default" : "outline"}
+            size="sm"
+            className="h-8 shrink-0 rounded-full px-3 text-xs"
+            aria-pressed={filters.status === "all"}
+            onClick={() => updateFilters({ status: "all" })}
+          >
+            全部
+          </Button>
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            {statusScrollState.canScrollLeft ? (
+              <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-background to-transparent" />
+            ) : null}
+            <div
+              ref={statusScrollRef}
+              className="min-w-0 touch-pan-x overflow-x-auto overscroll-x-contain app-scrollbar"
+              onScroll={updateStatusScrollState}
+            >
+              <ToggleGroup
+                type="single"
+                value={filters.status === "all" ? "" : filters.status}
+                variant="outline"
+                size="sm"
+                spacing={1}
+                selectionVariant="primary"
+                aria-label="订单状态筛选"
+                className="w-max flex-nowrap"
+                onValueChange={(value) => {
+                  if (value) updateFilters({ status: value as OrderStatus });
+                }}
+              >
+                {statusOptions.slice(1).map((option) => (
+                  <ToggleGroupItem
+                    key={option.value}
+                    value={option.value}
+                    aria-label={`筛选${option.label}订单`}
+                    className="h-8 min-w-0 rounded-full px-3 text-xs"
+                  >
+                    {option.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+            {statusScrollState.canScrollRight ? (
+              <span className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-background to-transparent" />
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {pocketTab ? (
         <PocketProvider options={pocketOptions}>
@@ -850,7 +849,7 @@ function OrderCard({ order }: { order: RenderableOrder }) {
         ) : null}
       </CardFooter>
       {navigating ? (
-        <span className="absolute inset-0 flex items-center justify-center bg-card/70 backdrop-blur-[1px] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150">
+        <span className="absolute inset-0 flex items-center justify-center bg-card/70 backdrop-blur-[1px] motion-safe:animate-overlay-in">
           <Spinner className="size-5" />
           <span className="sr-only">正在打开订单详情</span>
         </span>

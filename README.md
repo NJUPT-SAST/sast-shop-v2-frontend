@@ -90,6 +90,7 @@ NEXT_PUBLIC_FEISHU_REDIRECT_URI=http://localhost:3001/
 NEXT_PUBLIC_CONNECT_BASE_URL=http://127.0.0.1:6660
 CONNECT_BASE_URL=http://127.0.0.1:6660
 NEXT_PUBLIC_FEEDBACK_FORM_URL=
+NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL=
 ```
 
 关键变量说明：
@@ -99,6 +100,7 @@ NEXT_PUBLIC_FEEDBACK_FORM_URL=
 - `NEXT_PUBLIC_APP_ORIGIN`：当前应用访问源（本地地址或线上子域名）。
 - `NEXT_PUBLIC_FEISHU_APP_ID` / `NEXT_PUBLIC_FEISHU_REDIRECT_URI`：双端飞书 JSAPI 免登所需的公开应用 ID 与同源根路径入口；桌面端独立 OAuth 回调另使用服务端 `FEISHU_APP_ID` 与指向同源 `/auth/callback` 的 `FEISHU_REDIRECT_URI`。
 - `NEXT_PUBLIC_FEEDBACK_FORM_URL`：个人中心“帮助与反馈”飞书问卷地址，仅接受 `feishu.cn` / `larksuite.com` 及其子域下无内嵌凭据的 HTTPS URL；留空或无效时不展示入口。飞书内通过 [AppLink](https://open.feishu.cn/document/common-capabilities/applink-protocol/supported-protocol/open-the-web-view-in-feishu-to-access-the-specified-url) 打开（桌面端使用独立窗口），普通浏览器直接打开。
+- `NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL`：商城频道敬请期待页“加入我们”飞书需求讨论群地址（支持飞书 AppLink 加群链接），仅接受 `feishu.cn` / `larksuite.com` 及其子域下无内嵌凭据的 HTTPS URL；留空或无效时不展示入口。
 - `NEXT_PUBLIC_FORCE_FEISHU_UI=true`：仅用于移动端本地视觉验收以展示飞书移动端专属入口，不模拟 JSAPI 且不跳过 `AUTH_MODE=required` 校验，生产保持关闭。
 - `CONNECT_BASE_URL` / `NEXT_PUBLIC_CONNECT_BASE_URL`：生产浏览器通过同源 `/api/connect` 代理访问后端，服务端读取无内嵌凭据的 HTTPS `CONNECT_BASE_URL`（仅运行时注入，禁止作为 Docker build arg）；`NEXT_PUBLIC_CONNECT_BASE_URL` 仅用于本地 `mock`/`local` 开发。
 - `SESSION_COOKIE_SECRET`：至少 32 字符的服务端随机密钥，用于签署 OAuth 返回的用户会话缓存（HttpOnly Cookie），双端分别配置，不得进入 `NEXT_PUBLIC_*`。
@@ -161,6 +163,7 @@ MOBILE_FEISHU_REDIRECT_URI=https://shop.example.com/
 DESKTOP_FEISHU_REDIRECT_URI=https://shop-admin.example.com/
 NEXT_PUBLIC_DATA_SOURCE=local
 NEXT_PUBLIC_FEEDBACK_FORM_URL=https://example.feishu.cn/share/base/form/example
+NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL=https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=example
 ```
 
 - 飞书 `requestAccess` 校验调用页面完整路径，须将根路径配置在同一飞书应用的「安全设置 → 重定向 URL」中（`/shop` 或 `/auth/callback` 不覆盖根路径）。登录验收需在真实飞书客户端或官方 H5 模拟器完成。

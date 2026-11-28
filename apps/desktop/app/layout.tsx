@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import Script from "next/script";
 import { Toaster } from "@workspace/ui/components/sonner";
@@ -9,6 +9,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: desktopAppConfig.appName,
   description: "SAST 商城桌面端运营工作台",
+};
+
+export const viewport: Viewport = {
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({

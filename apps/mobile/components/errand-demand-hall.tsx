@@ -5,7 +5,6 @@ import { BrandIllustration } from "@/components/brand-illustration";
 import { useRouter } from "next/navigation";
 import {
   RiArrowRightSLine,
-  RiSearchLine,
   RiStore2Line,
   RiUser3Line,
 } from "@remixicon/react";
@@ -31,11 +30,8 @@ import {
 } from "@workspace/ui/components/card";
 import { Empty } from "@workspace/ui/components/empty";
 import { InfiniteListStatus } from "@/components/infinite-list-status";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@workspace/ui/components/input-group";
+import { SearchInput } from "@workspace/ui/components/search-input";
+import { StickySearchBar } from "@/components/sticky-search-bar";
 import { LoadFailure } from "@/components/load-failure";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useInfinitePage } from "@workspace/ui/hooks/use-infinite-page";
@@ -49,6 +45,7 @@ type ErrandDemandHallProps = {
   dataSource: DataSource;
   connectBaseUrl: string;
   initialPage: PageResult<ErrandDemandStoreSummary>;
+  loading?: boolean;
   error: string | null;
 };
 
@@ -65,6 +62,7 @@ export function ErrandDemandHall({
   dataSource,
   connectBaseUrl,
   initialPage,
+  loading = false,
   error,
 }: ErrandDemandHallProps) {
   const router = useRouter();
@@ -148,28 +146,28 @@ export function ErrandDemandHall({
   });
 
   return (
-    <div className="flex flex-1 flex-col gap-5 py-6">
+    <div className="flex flex-1 flex-col gap-3 pb-6 pt-4">
       <section>
         <h1 className="text-xl font-semibold leading-7 md:text-2xl">
           跑腿采购大厅
         </h1>
       </section>
 
-      <InputGroup>
-        <InputGroupAddon>
-          <RiSearchLine />
-        </InputGroupAddon>
-        <InputGroupInput
+      <StickySearchBar>
+        <SearchInput
           aria-label="搜索店铺名称"
           ref={searchInputRef}
           value={keyword}
           onChange={(event) => {
             setKeyword(event.target.value);
           }}
+          onClear={() => {
+            setKeyword("");
+            searchInputRef.current?.focus();
+          }}
           placeholder="搜索店铺名称"
-          autoComplete="off"
         />
-      </InputGroup>
+      </StickySearchBar>
 
       {displayError ? (
         <LoadFailure
@@ -181,8 +179,10 @@ export function ErrandDemandHall({
             else router.refresh();
           }}
         />
-      ) : searching ? (
-        <DemandLoadingSkeletons />
+      ) : loading || searching ? (
+        <DemandLoadingSkeletons
+          label={loading && !searching ? "跑腿大厅加载中" : "正在加载更多跑腿需求"}
+        />
       ) : demands.length > 0 ? (
         <section className="flex flex-col gap-3">
           {demands.map((demand) => (
@@ -200,7 +200,6 @@ export function ErrandDemandHall({
             )
           }
           title={hasKeyword ? "没有匹配的店铺需求" : "暂无待接单需求"}
-          description={hasKeyword ? "请尝试其他店铺名称。" : undefined}
           action={
             hasKeyword ? (
               <Button
@@ -220,7 +219,7 @@ export function ErrandDemandHall({
         />
       ) : null}
 
-      {!displayError && !searching ? (
+      {!displayError && !loading && !searching ? (
         <InfiniteListStatus
           hasMore={hasMore}
           loading={loadingMore}
@@ -236,13 +235,13 @@ export function ErrandDemandHall({
   );
 }
 
-function DemandLoadingSkeletons() {
+function DemandLoadingSkeletons({
+  label = "正在加载更多跑腿需求",
+}: {
+  label?: string;
+}) {
   return (
-    <div
-      className="flex flex-col gap-3"
-      role="status"
-      aria-label="正在加载更多跑腿需求"
-    >
+    <div className="flex flex-col gap-3" role="status" aria-label={label}>
       {Array.from({ length: 2 }, (_, index) => (
         <Card key={index} aria-hidden="true">
           <CardHeader className="flex-row items-start justify-between gap-3">
@@ -322,9 +321,9 @@ function DemandCard({ demand }: { demand: ErrandDemandStoreSummary }) {
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <ParticipantAvatars avatars={demand.participantAvatars} />
-            <span className="truncate text-sm text-muted-foreground">
+            <span className="truncate text-sm tabular-nums text-muted-foreground">
               {demand.participantAvatars.length > 0
-                ? "已有成员参与"
+                ? `${demand.participantAvatars.length} 人参与`
                 : "暂无参与人"}
             </span>
           </div>

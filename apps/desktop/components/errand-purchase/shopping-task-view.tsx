@@ -315,46 +315,32 @@ function ShoppingTaskViewContent({
     }
   }
 
-  function renderItemGroup(
-    title: string,
-    description: string,
-    groupItems: ShoppingTaskItem[],
-  ) {
+  function renderItemGroup(title: string, groupItems: ShoppingTaskItem[]) {
+    if (groupItems.length === 0) return null;
     return (
       <section className="space-y-3">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold">{title}</h2>
-            <p className="text-sm text-muted-foreground">{description}</p>
-          </div>
-          <Badge variant="neutral">{groupItems.length} 种</Badge>
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <Badge variant="neutral" className="tabular-nums">
+            {groupItems.length} 种
+          </Badge>
         </div>
-        {groupItems.length ? (
-          <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-            {groupItems.map((item) => (
-              <ShoppingItemCard
-                key={item.id}
-                item={item}
-                disabled={actionsDisabled}
-                onToggle={() =>
-                  void saveItem(
-                    item,
-                    item.purchasedQuantity === null
-                      ? item.requiredQuantity
-                      : -1,
-                  )
-                }
-                onEdit={() => setDialog({ type: "edit", item })}
-              />
-            ))}
-          </div>
-        ) : (
-          <Card>
-            <CardContent className="p-4 text-sm text-muted-foreground">
-              当前没有{title}商品。
-            </CardContent>
-          </Card>
-        )}
+        <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+          {groupItems.map((item) => (
+            <ShoppingItemCard
+              key={item.id}
+              item={item}
+              disabled={actionsDisabled}
+              onToggle={() =>
+                void saveItem(
+                  item,
+                  item.purchasedQuantity === null ? item.requiredQuantity : -1,
+                )
+              }
+              onEdit={() => setDialog({ type: "edit", item })}
+            />
+          ))}
+        </div>
       </section>
     );
   }
@@ -415,16 +401,8 @@ function ShoppingTaskViewContent({
         </CardContent>
       </Card>
 
-      {renderItemGroup(
-        "待处理",
-        "勾选即按需求量全部购买，也可点击商品记录其他数量。",
-        pendingItems,
-      )}
-      {renderItemGroup(
-        "已处理",
-        "点击商品可直接修改实购数量。",
-        processedItems,
-      )}
+      {renderItemGroup("待处理", pendingItems)}
+      {renderItemGroup("已处理", processedItems)}
 
       <Dialog
         open={dialog.type === "edit"}

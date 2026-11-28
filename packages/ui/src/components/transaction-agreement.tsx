@@ -244,7 +244,8 @@ export function TransactionAgreementProvider({
           </Header>
           <div
             className={cn(
-              "app-scrollbar min-h-0 overflow-y-auto overscroll-contain px-4 pb-4",
+              "min-h-0 overflow-y-auto overscroll-contain px-4 pb-4",
+              !desktop && "app-scrollbar",
               desktop && "px-6 pb-5",
               mode === "view" &&
                 (desktop
@@ -287,6 +288,7 @@ export function TransactionAgreementProvider({
               ) : null}
               <div className="flex gap-2">
                 <Button
+                  type="button"
                   variant="outline"
                   className="min-h-11 flex-1"
                   onClick={() => finish(false)}
@@ -294,6 +296,7 @@ export function TransactionAgreementProvider({
                   暂不同意
                 </Button>
                 <Button
+                  type="button"
                   className="min-h-11 min-w-0 flex-1 whitespace-normal"
                   aria-label="同意并继续"
                   disabled={seconds > 0 || saving}

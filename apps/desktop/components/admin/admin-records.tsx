@@ -35,12 +35,11 @@ import { AdminActionDialog } from "./admin-action";
 export function AdminRecordsView({
   resource,
   title,
-  description,
   initialId,
 }: {
   resource: AdminResource;
   title: string;
-  description: string;
+  description?: string;
   initialId?: string;
 }) {
   const { options, identity, refresh: refreshIdentity } = useAdminSession();
@@ -135,11 +134,8 @@ export function AdminRecordsView({
   }
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{description}</p>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{title}</h1>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => void load()} disabled={busy}>
             刷新

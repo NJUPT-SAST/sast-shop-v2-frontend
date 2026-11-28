@@ -73,15 +73,17 @@ export function AdminAssignmentsField({
             <Input
               required={row.distributed_quantity !== null}
               disabled={disabled || row.distributed_quantity === null}
-              type="number"
-              min={0}
-              step={1}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               value={row.distributed_quantity ?? ""}
-              onChange={(event) =>
-                update(index, {
-                  distributed_quantity: Number(event.target.value),
-                })
-              }
+              onChange={(event) => {
+                const raw = event.target.value.trim();
+                const parsed = raw === "" ? 0 : Number(raw);
+                if (!Number.isNaN(parsed) && parsed >= 0) {
+                  update(index, { distributed_quantity: Math.trunc(parsed) });
+                }
+              }}
             />
           </label>
           <label className="flex items-center gap-2 text-sm">

@@ -817,7 +817,7 @@ function SwipeableAddressItem({
     >
       <div
         className={cn(
-          "absolute inset-y-0 right-0 z-10 flex translate-x-4 items-center gap-2 rounded-r-lg bg-card/95 px-3 opacity-0 shadow-sm backdrop-blur transition-all duration-200 ease-out motion-reduce:transition-none pointer-events-none",
+          "absolute inset-y-0 right-0 z-10 flex translate-x-4 items-center gap-2 rounded-r-lg bg-card/95 px-3 opacity-0 shadow-sm backdrop-blur transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none pointer-events-none",
           open && "translate-x-0 opacity-100 pointer-events-auto",
         )}
         aria-hidden={!open}
@@ -1055,6 +1055,9 @@ function AddressForm({
             >
               <Input
                 id="recipientName"
+                name="recipientName"
+                autoComplete="name"
+                enterKeyHint="next"
                 aria-invalid={Boolean(fieldErrors.recipientName)}
                 aria-describedby={
                   fieldErrors.recipientName ? "recipientName-error" : undefined
@@ -1072,13 +1075,17 @@ function AddressForm({
             >
               <Input
                 id="recipientPhone"
+                name="recipientPhone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                enterKeyHint="next"
                 aria-invalid={Boolean(fieldErrors.recipientPhone)}
                 aria-describedby={
                   fieldErrors.recipientPhone
                     ? "recipientPhone-error"
                     : undefined
                 }
-                inputMode="tel"
                 value={form.recipientPhone}
                 onChange={(event) =>
                   updateField("recipientPhone", event.target.value)
@@ -1165,6 +1172,9 @@ function AddressForm({
           >
             <Textarea
               id="detailAddress"
+              name="detailAddress"
+              autoComplete="street-address"
+              enterKeyHint="done"
               aria-invalid={Boolean(fieldErrors.detailAddress)}
               aria-describedby={
                 fieldErrors.detailAddress ? "detailAddress-error" : undefined

@@ -14,7 +14,8 @@ import {
   //Remix Icon 图标
   RiAddLine, //加号
   RiArrowLeftLine, //返回箭头
-  RiSearchLine,
+  RiBarcodeLine,
+  RiEditLine,
   RiShoppingBag3Line, //购物袋
   RiShoppingCartLine, //购物车图标
 } from "@remixicon/react";
@@ -37,7 +38,6 @@ import {
   toDateTimeLocalValue,
 } from "@sast-shop/domain";
 import { Button } from "@workspace/ui/components/button";
-import { EditActionLabel } from "@workspace/ui/components/edit-action-label";
 import { StoreEditDialog } from "./store-edit-dialog";
 // 展示商品列表，订单摘要，价格汇总面板
 import {
@@ -57,6 +57,7 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog";
 import { Empty } from "@workspace/ui/components/empty";
+import { SearchInput } from "@workspace/ui/components/search-input";
 import { InfiniteListStatus } from "@workspace/ui/components/infinite-list-status";
 import { LoadFailure } from "@workspace/ui/components/load-failure";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
@@ -235,6 +236,9 @@ export function ErrandShop({
   const submissionSucceededRef = useRef(false);
   const [storeEditOpen, setStoreEditOpen] = useState(false);
   const [savedStore, setSavedStore] = useState<Store | null>(null);
+  const [selectedTemplate, setSelectedTemplate] =
+    useState<ProductTemplate | null>(null);
+  const [templateDetailOpen, setTemplateDetailOpen] = useState(false);
 
   const cartById = useMemo(
     () => new Map(items.map((item) => [item.template.id, item])),
@@ -315,7 +319,7 @@ export function ErrandShop({
         onRetry={() => router.refresh()}
         secondaryAction={
           <Button asChild variant="outline">
-            <Link href="/group">返回团购工作台</Link>
+            <Link href="/group">返回团购</Link>
           </Button>
         }
       />
@@ -329,7 +333,7 @@ export function ErrandShop({
         title="没有找到店铺"
         action={
           <Button asChild variant="outline">
-            <Link href="/group">返回团购工作台</Link>
+            <Link href="/group">返回团购</Link>
           </Button>
         }
       />
@@ -472,7 +476,7 @@ export function ErrandShop({
           </Button>
         </div>
       ) : null}
-      <section className="sticky top-0 z-10 flex min-w-0 flex-wrap items-start justify-between gap-4 border-b bg-background py-3">
+      <section className="sticky top-0 z-10 -mt-6 flex min-w-0 flex-wrap items-start justify-between gap-4 border-b bg-background pt-6 pb-3">
         <div className="flex min-w-0 items-start gap-4">
           <ManagedImage
             src={displayedStore.logoUrl}
@@ -490,14 +494,16 @@ export function ErrandShop({
             ) : null}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            variant="text"
-            size="touch"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="编辑店铺"
+            title="编辑店铺"
             onClick={() => setStoreEditOpen(true)}
           >
-            <EditActionLabel>编辑店铺</EditActionLabel>
+            <RiEditLine aria-hidden="true" />
           </Button>
           <Button asChild variant="outline">
             <Link
@@ -513,8 +519,8 @@ export function ErrandShop({
                 }
               }}
             >
-              <RiArrowLeftLine data-icon="inline-start" />
-              返回团购工作台
+              <RiArrowLeftLine data-icon="inline-start" aria-hidden="true" />
+              返回团购
             </Link>
           </Button>
         </div>
@@ -592,36 +598,36 @@ export function ErrandShop({
               onSubmit={handleSearch}
               className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto"
             >
-              <InputGroup className="min-w-0 flex-1 sm:w-64">
-                <InputGroupAddon>
-                  <RiSearchLine aria-hidden="true" />
-                </InputGroupAddon>
-                <InputGroupInput
-                  type="search"
-                  aria-label="搜索商品名称"
-                  placeholder="搜索商品名称"
-                  value={draftKeyword}
-                  onChange={(event) => setDraftKeyword(event.target.value)}
-                  onCompositionStart={() => {
-                    composingRef.current = true;
-                  }}
-                  onCompositionEnd={() => {
-                    composingRef.current = false;
-                  }}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === "Enter" &&
-                      (composingRef.current ||
-                        event.nativeEvent.isComposing ||
-                        event.nativeEvent.keyCode === 229)
-                    ) {
-                      event.preventDefault();
-                    }
-                  }}
-                />
-              </InputGroup>
-              <Button type="submit">搜索</Button>
-              {draftKeyword || submittedKeyword ? (
+              <SearchInput
+                containerClassName="min-w-0 flex-1 sm:w-64"
+                aria-label="搜索商品名称"
+                placeholder="搜索商品名称"
+                value={draftKeyword}
+                onChange={(event) => setDraftKeyword(event.target.value)}
+                onClear={
+                  draftKeyword || submittedKeyword ? clearSearch : undefined
+                }
+                onCompositionStart={() => {
+                  composingRef.current = true;
+                }}
+                onCompositionEnd={() => {
+                  composingRef.current = false;
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    (composingRef.current ||
+                      event.nativeEvent.isComposing ||
+                      event.nativeEvent.keyCode === 229)
+                  ) {
+                    event.preventDefault();
+                  }
+                }}
+              />
+              <Button type="submit" className="rounded-full">
+                搜索
+              </Button>
+              {!draftKeyword && submittedKeyword ? (
                 <Button type="button" variant="ghost" onClick={clearSearch}>
                   清空搜索
                 </Button>
@@ -668,14 +674,23 @@ export function ErrandShop({
           ) : templates.length === 0 && !loadingMore && !hasMore ? (
             <Empty
               icon={<RiShoppingBag3Line className="size-5" />}
-              title={submittedKeyword ? "没有匹配的商品" : "此店铺暂无可选商品"}
+              title={
+                submittedKeyword
+                  ? "没有匹配的商品"
+                  : roots.length > 0 || hasUncategorizedProducts
+                    ? "该分类暂无商品"
+                    : "该店铺暂无商品"
+              }
             />
           ) : templates.length > 0 ? (
             <div className="grid min-w-0 gap-4 @2xl:grid-cols-2">
               {templates.map((template) => {
                 const cartItem = cartById.get(template.id);
                 return (
-                  <Card key={template.id} className="min-w-0 overflow-hidden">
+                  <Card
+                    key={template.id}
+                    className="relative min-w-0 overflow-hidden transition-colors hover:border-primary/40 has-[[data-card-trigger]:focus-visible]:ring-3 has-[[data-card-trigger]:focus-visible]:ring-ring/50"
+                  >
                     <CardContent className="flex min-w-0 gap-4 p-4">
                       <ManagedImage
                         src={template.mainImageUrl}
@@ -685,7 +700,18 @@ export function ErrandShop({
                       />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <h3 className="line-clamp-2 font-semibold">
-                          {template.title}
+                          <button
+                            type="button"
+                            data-card-trigger=""
+                            disabled={submitting}
+                            className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+                            onClick={() => {
+                              setSelectedTemplate(template);
+                              setTemplateDetailOpen(true);
+                            }}
+                          >
+                            {template.title}
+                          </button>
                         </h3>
                         {template.description ? (
                           <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
@@ -693,30 +719,41 @@ export function ErrandShop({
                           </p>
                         ) : null}
                         <div className="mt-auto flex flex-wrap items-end justify-between gap-3 pt-4">
-                          <span className="font-semibold text-primary">
+                          <span className="font-semibold tabular-nums text-primary">
                             {formatPrice(template.priceCents)}
                           </span>
-                          {cartItem ? (
-                            <QuantityControl
-                              title={template.title}
-                              quantity={cartItem.quantity}
-                              onDecrement={() =>
-                                updateQuantity(template, cartItem.quantity - 1)
-                              }
-                              onIncrement={() =>
-                                updateQuantity(template, cartItem.quantity + 1)
-                              }
-                            />
-                          ) : (
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => updateQuantity(template, 1)}
-                            >
-                              <RiAddLine data-icon="inline-start" />
-                              加入清单
-                            </Button>
-                          )}
+                          <div className="relative z-10">
+                            {cartItem ? (
+                              <QuantityControl
+                                title={template.title}
+                                quantity={cartItem.quantity}
+                                onDecrement={() =>
+                                  updateQuantity(
+                                    template,
+                                    cartItem.quantity - 1,
+                                  )
+                                }
+                                onIncrement={() =>
+                                  updateQuantity(
+                                    template,
+                                    cartItem.quantity + 1,
+                                  )
+                                }
+                              />
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => updateQuantity(template, 1)}
+                              >
+                                <RiAddLine
+                                  data-icon="inline-start"
+                                  aria-hidden="true"
+                                />
+                                加入清单
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </CardContent>
@@ -755,11 +792,15 @@ export function ErrandShop({
                 </CardDescription>
               ) : null}
             </CardHeader>
-            <CardContent className="app-scrollbar max-h-[calc(100dvh-18rem)] space-y-4 overflow-y-auto p-4">
+            <CardContent className="max-h-[calc(100dvh-18rem)] space-y-4 overflow-y-auto p-4">
               {items.length === 0 ? (
-                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-                  请选择需要代购的商品。
-                </p>
+                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-8 text-sm text-muted-foreground">
+                  <RiShoppingCartLine
+                    aria-hidden="true"
+                    className="mb-2 size-5 opacity-60"
+                  />
+                  <span>清单为空</span>
+                </div>
               ) : (
                 <div className="grid gap-4">
                   {items.map((item) => (
@@ -861,6 +902,87 @@ export function ErrandShop({
           </Card>
         </aside>
       </div>
+
+      <Dialog
+        open={templateDetailOpen}
+        onOpenChange={(open) => {
+          if (!open) setTemplateDetailOpen(false);
+        }}
+      >
+        {selectedTemplate ? (
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{selectedTemplate.title}</DialogTitle>
+              <DialogDescription className="sr-only">
+                商品详情
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <ManagedImage
+                preview
+                fit="contain"
+                src={selectedTemplate.mainImageUrl}
+                alt={selectedTemplate.title}
+                sizes="400px"
+                className="h-56 w-full rounded-lg border"
+              />
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-2xl font-semibold tabular-nums text-primary">
+                  {formatPrice(selectedTemplate.priceCents)}
+                </span>
+                {selectedTemplate.barcode ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-muted-foreground">
+                    <RiBarcodeLine
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    {selectedTemplate.barcode}
+                  </span>
+                ) : null}
+              </div>
+              {selectedTemplate.description ? (
+                <div className="rounded-lg bg-secondary/70 px-3 py-2.5 text-sm leading-relaxed text-foreground">
+                  {selectedTemplate.description}
+                </div>
+              ) : null}
+            </div>
+            <DialogFooter>
+              {(() => {
+                const detailCartItem = cartById.get(selectedTemplate.id);
+                return detailCartItem ? (
+                  <QuantityControl
+                    title={selectedTemplate.title}
+                    quantity={detailCartItem.quantity}
+                    onDecrement={() =>
+                      updateQuantity(
+                        selectedTemplate,
+                        detailCartItem.quantity - 1,
+                      )
+                    }
+                    onIncrement={() =>
+                      updateQuantity(
+                        selectedTemplate,
+                        detailCartItem.quantity + 1,
+                      )
+                    }
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      updateQuantity(selectedTemplate, 1);
+                      setTemplateDetailOpen(false);
+                    }}
+                  >
+                    <RiAddLine data-icon="inline-start" aria-hidden="true" />
+                    加入清单
+                  </Button>
+                );
+              })()}
+            </DialogFooter>
+          </DialogContent>
+        ) : null}
+      </Dialog>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent>

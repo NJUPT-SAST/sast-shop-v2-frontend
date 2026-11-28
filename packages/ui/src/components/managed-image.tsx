@@ -24,6 +24,7 @@ export type ManagedImageProps = {
   sizes?: string;
   progressive?: boolean;
   loading?: "lazy" | "eager";
+  fetchPriority?: "high" | "low" | "auto";
 };
 
 export type ManagedImageRenderer = (props: {
@@ -33,6 +34,7 @@ export type ManagedImageRenderer = (props: {
   sizes: string;
   stage: "thumbnail" | "display" | "original";
   loading: "lazy" | "eager";
+  fetchPriority?: "high" | "low" | "auto";
   onLoad: () => void;
   onError: () => void;
 }) => ReactNode;
@@ -56,6 +58,8 @@ export function ManagedImageFrame(props: FrameProps) {
   );
 }
 
+const noop = () => {};
+
 function ImageFrame({
   src,
   alt,
@@ -66,6 +70,7 @@ function ImageFrame({
   overlay,
   sizes = "96px",
   loading = "lazy",
+  fetchPriority,
   renderImage,
   thumbnailSrc,
   cacheKey,
@@ -121,73 +126,117 @@ function ImageFrame({
   };
   const imageClasses = (contentFit = fit) =>
     cn(
-      "absolute inset-0 size-full",
+      "absolute inset-0 z-[1] size-full",
       contentFit === "contain" ? "object-contain" : "object-cover",
       imageClassName,
     );
   const Icon = state === "error" ? RiFileDamageLine : RiImageLine;
-  const renderContent = (includeOverlay: boolean, contentFit = fit) => (
-    <div
-      aria-busy={state === "loading" && !hasThumbnail}
-      className={cn(
-        "relative flex items-center justify-center overflow-hidden bg-image-surface text-muted-foreground",
-        preview ? "size-full" : className,
-      )}
-    >
-      {fallback && state !== "loaded" ? fallback : null}
-      {!visible && !fallback && state === "loading" ? (
-        <Skeleton className="absolute inset-0 rounded-none" />
-      ) : null}
-      {!visible && !fallback && state !== "loading" ? (
-        <span
-          role="img"
-          aria-label={state === "error" ? "图片加载失败" : "暂无图片"}
-          className="relative z-10 flex size-11 items-center justify-center rounded-md bg-card/70"
-        >
-          <Icon className="size-6" aria-hidden="true" />
-        </span>
-      ) : null}
-      {showThumbnail
-        ? renderImage({
-            src: thumbnailSrc!,
-            alt: "",
-            sizes: "64px",
-            stage: "thumbnail",
-            loading,
-            className: cn(
-              imageClasses(contentFit),
-              !hasThumbnail && "opacity-0",
-            ),
-            onLoad: () => updateThumbnailState("loaded"),
-            onError: () => updateThumbnailState("error"),
-          })
-        : null}
-      {currentSrc && loadDisplay && state !== "error"
-        ? renderImage({
-            src: currentSrc,
-            alt,
-            sizes,
-            stage: original || usingOriginal ? "original" : "display",
-            loading: original || thumbnailSrc ? "eager" : loading,
-            className: cn(
-              imageClasses(contentFit),
-              state !== "loaded" && !progressiveOriginal && "opacity-0",
-            ),
-            onLoad: () => updateState("loaded"),
-            onError: () => updateState("error"),
-          })
-        : null}
-      {state === "error" && fallback ? (
-        <span
-          role="status"
-          className="absolute bottom-2 rounded-md bg-card/90 px-2 py-1 text-xs"
-        >
-          原图加载失败，请关闭后重试
-        </span>
-      ) : null}
-      {includeOverlay ? overlay : null}
-    </div>
-  );
+  const renderContent = (
+    includeOverlay: boolean,
+    contentFit = fit,
+    allowBackdrop = !original,
+  ) => {
+    const backdropSrc =
+      state === "loaded" ? currentSrc : hasThumbnail ? thumbnailSrc : null;
+    const showBackdrop =
+      allowBackdrop &&
+      contentFit === "contain" &&
+      visible &&
+      Boolean(backdropSrc) &&
+      state !== "error";
+
+    return (
+      <div
+        aria-busy={state === "loading" && !hasThumbnail}
+        className={cn(
+          "relative flex items-center justify-center overflow-hidden bg-image-surface text-muted-foreground",
+          preview ? "size-full" : className,
+        )}
+      >
+        {fallback && state !== "loaded" ? fallback : null}
+        {!visible && !fallback && state === "loading" ? (
+          <Skeleton className="absolute inset-0 rounded-none" />
+        ) : null}
+        {!visible && !fallback && state !== "loading" ? (
+          <span
+            role="img"
+            aria-label={state === "error" ? "图片加载失败" : "暂无图片"}
+            className="relative z-10 flex size-11 items-center justify-center rounded-md bg-card/70"
+          >
+            <Icon className="size-6" aria-hidden="true" />
+          </span>
+        ) : null}
+        {showBackdrop ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+          >
+            {renderImage({
+              src: backdropSrc!,
+              alt: "",
+              sizes: state === "loaded" ? sizes : "64px",
+              stage:
+                state === "loaded"
+                  ? usingOriginal
+                    ? "original"
+                    : "display"
+                  : "thumbnail",
+              loading: "eager",
+              className:
+                "absolute inset-0 size-full scale-125 object-cover opacity-85 blur-xl saturate-110",
+              onLoad: noop,
+              onError: noop,
+            })}
+            <span className="absolute inset-0 bg-card/10" />
+          </span>
+        ) : null}
+        {showThumbnail
+          ? renderImage({
+              src: thumbnailSrc!,
+              alt: "",
+              sizes: "64px",
+              stage: "thumbnail",
+              loading,
+              className: cn(
+                imageClasses(contentFit),
+                !hasThumbnail && "opacity-0",
+              ),
+              onLoad: () => updateThumbnailState("loaded"),
+              onError: () => updateThumbnailState("error"),
+            })
+          : null}
+        {currentSrc && loadDisplay && state !== "error"
+          ? renderImage({
+              src: currentSrc,
+              alt,
+              sizes,
+              stage: original || usingOriginal ? "original" : "display",
+              loading:
+                fetchPriority === "high" || original || thumbnailSrc
+                  ? "eager"
+                  : loading,
+              fetchPriority:
+                fetchPriority === "auto" ? undefined : fetchPriority,
+              className: cn(
+                imageClasses(contentFit),
+                state !== "loaded" && !progressiveOriginal && "opacity-0",
+              ),
+              onLoad: () => updateState("loaded"),
+              onError: () => updateState("error"),
+            })
+          : null}
+        {state === "error" && fallback ? (
+          <span
+            role="status"
+            className="absolute bottom-2 z-10 rounded-md bg-card/90 px-2 py-1 text-xs"
+          >
+            原图加载失败，请关闭后重试
+          </span>
+        ) : null}
+        {includeOverlay ? overlay : null}
+      </div>
+    );
+  };
   const content = renderContent(true);
 
   if (!preview) return content;
@@ -205,7 +254,7 @@ function ImageFrame({
           imageClassName={imageClassName}
           className="size-full"
           original
-          fallback={renderContent(false, "contain")}
+          fallback={renderContent(false, "contain", false)}
           onImageError={() => setOriginalFailed(true)}
           renderImage={renderImage}
         />

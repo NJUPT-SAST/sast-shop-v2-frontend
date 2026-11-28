@@ -1,16 +1,17 @@
 @import "@workspace/ui/globals.css";
 
-html {
-  min-height: 100%;
-  background: var(--background);
-}
+@layer base {
+  html {
+    min-height: 100%;
+    background: var(--background);
+  }
 
-body {
-  min-height: 100%;
-  overflow-x: hidden;
-}
+  body {
+    min-height: 100%;
+  }
 
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
 }

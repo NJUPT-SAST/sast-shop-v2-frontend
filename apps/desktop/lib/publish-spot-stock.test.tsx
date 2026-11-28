@@ -96,8 +96,9 @@ describe("desktop publish inventory limit", () => {
   it("rejects 1000 before agreement, QR lookup, or creating goods", async () => {
     await setup();
     expect(
-      container.querySelector<HTMLInputElement>("#desktop-spot-stock")!.max,
-    ).toBe("999");
+      container.querySelector<HTMLInputElement>("#desktop-spot-stock")!
+        .inputMode,
+    ).toBe("numeric");
     await enter("desktop-spot-stock", "1000");
     await publish();
     expect(container.textContent).toContain("初始库存必须是 1 至 999 的整数");

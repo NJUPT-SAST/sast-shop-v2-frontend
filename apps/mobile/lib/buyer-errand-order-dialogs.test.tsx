@@ -5,11 +5,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BuyerErrandOrderDetail, PaymentBill } from "@sast-shop/api";
 
-const { ensureAgreement, payBill, supplementBillSerialNumber } = vi.hoisted(
+const { ensureAgreement, payBill, supplementBillSerialNumber, cancelErrandDemand } = vi.hoisted(
   () => ({
     ensureAgreement: vi.fn(),
     payBill: vi.fn(),
     supplementBillSerialNumber: vi.fn(),
+    cancelErrandDemand: vi.fn(),
   }),
 );
 
@@ -21,6 +22,7 @@ vi.mock("@sast-shop/api", async (importOriginal) => ({
   listPaymentQrCodes: vi.fn().mockResolvedValue([]),
   payBill,
   supplementBillSerialNumber,
+  cancelErrandDemand,
 }));
 vi.mock("../components/transaction-agreement-provider", () => ({
   useTransactionAgreement: () => ({ ensureAgreement }),
@@ -32,6 +34,11 @@ vi.mock("../components/lark-contact-button", () => ({
 vi.mock("../components/mobile-fixed-footer", () => ({
   MobileFixedFooter: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
+  ),
+}));
+vi.mock("../components/mobile-header-actions", () => ({
+  MobileHeaderActions: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="header-actions">{children}</div>
   ),
 }));
 vi.mock("../components/payment-dialog", () => ({
@@ -82,6 +89,7 @@ beforeEach(() => {
   ensureAgreement.mockReset();
   payBill.mockReset();
   supplementBillSerialNumber.mockReset();
+  cancelErrandDemand.mockReset();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -143,6 +151,61 @@ describe("buyer errand order drawers", () => {
       expect(supplementBillSerialNumber).not.toHaveBeenCalled();
     },
   );
+
+  it("exposes edit link and agreement-gated withdrawal for open demands", async () => {
+    ensureAgreement.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    cancelErrandDemand.mockResolvedValue(undefined);
+    const openOrder: BuyerErrandOrderDetail = {
+      ...makeOrder("unpaid"),
+      status: "open",
+      updatedAt: "2026-07-18T02:00:00Z",
+      store: {
+        id: "3001",
+        name: "SAST 小卖部",
+        address: "南邮仙林校区",
+        logoUrl: "",
+        themeColor: "#c9431f",
+      },
+      bill: null,
+    };
+
+    await act(async () =>
+      root.render(
+        <BuyerErrandOrderDetailView
+          order={openOrder}
+          dataSource="local"
+          connectBaseUrl="http://127.0.0.1:1323"
+        />,
+      ),
+    );
+
+    const editLink = Array.from(container.querySelectorAll("a")).find(
+      (link) => link.textContent?.trim() === "修改需求",
+    );
+    expect(editLink?.getAttribute("href")).toBe(
+      "/group/shop/3001?editDemandId=9001",
+    );
+
+    await click("撤回需求");
+    const confirmButtons = () =>
+      Array.from(
+        container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+      ).find((button) => button.textContent?.trim() === "撤回需求");
+    expect(confirmButtons()).toBeDefined();
+
+    await act(async () => confirmButtons()!.click());
+    expect(ensureAgreement).toHaveBeenCalledTimes(1);
+    expect(cancelErrandDemand).not.toHaveBeenCalled();
+
+    await click("撤回需求");
+    await act(async () => confirmButtons()!.click());
+    expect(cancelErrandDemand).toHaveBeenCalledExactlyOnceWith("9001", {
+      dataSource: "local",
+      connectBaseUrl: "http://127.0.0.1:1323",
+      updatedAt: "2026-07-18T02:00:00Z",
+      lifecycleRound: "1",
+    });
+  });
 });
 
 async function click(label: string) {

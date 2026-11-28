@@ -1,22 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import Link from "@/components/mobile-link";
 import { useRouter } from "next/navigation";
 import {
   RiCheckboxCircleLine,
   RiCloseCircleLine,
   RiArrowDownSLine,
-  RiArrowUpSLine,
+  RiEditLine,
   RiErrorWarningLine,
   RiFileList3Line,
   RiInformationLine,
   RiTimeLine,
 } from "@remixicon/react";
-import type {
-  BuyerErrandOrderDetail,
-  BuyerErrandOrderProductItem,
-  DataSource,
-  PaymentBill,
+import {
+  cancelErrandDemand,
+  getBuyerErrandOrderDetail,
+  type BuyerErrandOrderDetail,
+  type BuyerErrandOrderProductItem,
+  type DataSource,
+  type PaymentBill,
 } from "@sast-shop/api";
 import { formatPrice } from "@sast-shop/domain";
 import {
@@ -38,7 +41,17 @@ import {
   CardTitle,
 } from "@workspace/ui/components/card";
 import { CopyButton } from "@workspace/ui/components/copy-button";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@workspace/ui/components/responsive-dialog";
 import { Separator } from "@workspace/ui/components/separator";
+import { Spinner } from "@workspace/ui/components/spinner";
+import { toast } from "sonner";
 
 import {
   buildBuyerErrandOrderTimeline,
@@ -48,6 +61,7 @@ import {
 } from "@/lib/buyer-errand-order-detail";
 import { resolveOrderContactAction } from "@/lib/order-contact";
 import { getStatusBadgeVariant, getStatusLabel } from "@/lib/order-filters";
+import { isValidRouteId } from "@/lib/route-id";
 import { ManagedImage } from "./managed-image";
 import { PaymentBillCard as BillCard } from "./payment-bill-card";
 import {
@@ -55,11 +69,13 @@ import {
   useLarkContactAvailability,
 } from "./lark-contact-button";
 import { MobileFixedFooter } from "./mobile-fixed-footer";
+import { MobileHeaderActions } from "./mobile-header-actions";
 import {
   isPayablePaymentBill,
   PaymentSection,
   SupplementSerialNumberDialog,
 } from "./payment-flow";
+import { useTransactionAgreement } from "./transaction-agreement-provider";
 
 function BuyerErrandOrderDetailViewContent({
   order,
@@ -71,10 +87,15 @@ function BuyerErrandOrderDetailViewContent({
   connectBaseUrl: string;
 }) {
   const router = useRouter();
+  const { ensureAgreement } = useTransactionAgreement();
   const [currentOrder, setCurrentOrder] = useState(order);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [supplementOpen, setSupplementOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelUnverified, setCancelUnverified] = useState(false);
+  const cancellingRef = useRef(false);
   const [unverifiedPaymentBillVersion, setUnverifiedPaymentBillVersion] =
     useState<string | null>(null);
   const [unverifiedSupplementBillVersion, setUnverifiedSupplementBillVersion] =
@@ -111,9 +132,64 @@ function BuyerErrandOrderDetailViewContent({
     isFeishuEnvironment: feishuUiEnvironment,
   });
   const canContactCaptain = Boolean(contactAction);
+  const canManageOpenDemand =
+    resolvedOrder.status === "open" && !cancelUnverified;
+  const modifyDemandHref =
+    canManageOpenDemand &&
+    resolvedOrder.store?.id &&
+    isValidRouteId(resolvedOrder.store.id)
+      ? `/group/shop/${resolvedOrder.store.id}?editDemandId=${resolvedOrder.id}`
+      : null;
   const showActionBar =
     canContactCaptain ||
+    Boolean(modifyDemandHref) ||
     (paymentState === "payable" && payableBill && !paymentVersionUnverified);
+
+  async function confirmCancelDemand() {
+    if (cancellingRef.current || cancelUnverified) return;
+    if (!(await ensureAgreement(() => setCancelOpen(false)))) return;
+    if (cancellingRef.current) return;
+    cancellingRef.current = true;
+    setCancelling(true);
+    try {
+      await cancelErrandDemand(resolvedOrder.id, {
+        dataSource,
+        connectBaseUrl,
+        updatedAt: resolvedOrder.updatedAt ?? undefined,
+        lifecycleRound: resolvedOrder.lifecycleRound ?? "1",
+      });
+      setCancelOpen(false);
+      setCurrentOrder((value) => ({ ...value, status: "cancelled" }));
+      toast.success("跑腿需求已撤回");
+      router.refresh();
+    } catch (caught) {
+      try {
+        const latest = await getBuyerErrandOrderDetail(resolvedOrder.id, {
+          dataSource,
+          connectBaseUrl,
+        });
+        setCurrentOrder(latest);
+        setCancelOpen(false);
+        if (latest.status === "cancelled") {
+          toast.info("已读取最新撤回状态");
+        } else {
+          toast.error(
+            caught instanceof Error
+              ? `${caught.message}，需求状态已刷新`
+              : "撤回未完成，请核对后重试",
+          );
+        }
+      } catch {
+        setCancelUnverified(true);
+        setCancelOpen(false);
+        toast.error("无法确认撤回结果，请重新进入订单核对状态");
+      }
+      router.refresh();
+    } finally {
+      cancellingRef.current = false;
+      setCancelling(false);
+    }
+  }
 
   function updateBill(updatedBill: PaymentBill) {
     setCurrentOrder((value) =>
@@ -127,6 +203,19 @@ function BuyerErrandOrderDetailViewContent({
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
+      <MobileHeaderActions>
+        {canManageOpenDemand ? (
+          <Button
+            type="button"
+            variant="destructive-text"
+            size="touch"
+            disabled={cancelling}
+            onClick={() => setCancelOpen(true)}
+          >
+            撤回需求
+          </Button>
+        ) : null}
+      </MobileHeaderActions>
       <div className="flex min-w-0 flex-1 flex-col gap-2 py-3">
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0">
@@ -189,6 +278,14 @@ function BuyerErrandOrderDetailViewContent({
             </AlertDescription>
           </Alert>
         ) : null}
+        {cancelUnverified ? (
+          <Alert>
+            <AlertTitle>撤回结果待确认</AlertTitle>
+            <AlertDescription>
+              请重新进入订单核对最新需求状态后再操作。
+            </AlertDescription>
+          </Alert>
+        ) : null}
       </div>
 
       {showActionBar ? (
@@ -204,6 +301,14 @@ function BuyerErrandOrderDetailViewContent({
               className="shrink-0"
             />
           ) : null}
+          {modifyDemandHref ? (
+            <Button asChild variant="outline" className="flex-1">
+              <Link href={modifyDemandHref}>
+                <RiEditLine data-icon="inline-start" aria-hidden="true" />
+                修改需求
+              </Link>
+            </Button>
+          ) : null}
           {paymentState === "payable" &&
           payableBill &&
           !paymentVersionUnverified ? (
@@ -217,6 +322,41 @@ function BuyerErrandOrderDetailViewContent({
           ) : null}
         </MobileFixedFooter>
       ) : null}
+
+      <ResponsiveDialog
+        open={cancelOpen}
+        onOpenChange={(next) => {
+          if (!cancellingRef.current) setCancelOpen(next);
+        }}
+      >
+        <ResponsiveDialogContent className="px-4 pb-0 md:pb-6">
+          <ResponsiveDialogHeader className="px-0">
+            <ResponsiveDialogTitle>撤回跑腿需求？</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
+              撤回后该需求将从跑腿大厅移除，团长将无法接单，此操作不可撤销。
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={cancelling}
+              onClick={() => setCancelOpen(false)}
+            >
+              保留需求
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelling}
+              onClick={() => void confirmCancelDemand()}
+            >
+              {cancelling ? <Spinner data-icon="inline-start" /> : null}
+              {cancelling ? "正在撤回" : "撤回需求"}
+            </Button>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {paymentState === "payable" &&
       payableBill &&
@@ -484,16 +624,20 @@ function OrderTimelinePanel({
           <RiTimeLine data-icon="inline-start" />
           <span className="truncate">订单节点</span>
         </span>
-        {open ? (
-          <RiArrowUpSLine className="size-5 text-muted-foreground" />
-        ) : (
-          <RiArrowDownSLine className="size-5 text-muted-foreground" />
-        )}
+        <RiArrowDownSLine
+          aria-hidden="true"
+          className={`size-5 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${
+            open ? "rotate-180" : ""
+          }`}
+        />
       </Button>
       <div
         id="buyer-errand-order-timeline"
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
-          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        aria-hidden={!open}
+        className={`grid transition-[grid-template-rows,opacity,visibility] duration-250 ease-out motion-reduce:transition-none ${
+          open
+            ? "visible grid-rows-[1fr] opacity-100"
+            : "invisible grid-rows-[0fr] opacity-0"
         }`}
       >
         <div className="min-h-0 overflow-hidden">

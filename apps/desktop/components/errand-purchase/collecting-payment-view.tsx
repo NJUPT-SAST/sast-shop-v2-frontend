@@ -41,6 +41,11 @@ import {
   CardTitle,
 } from "@workspace/ui/components/card";
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@workspace/ui/components/collapsible";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -141,7 +146,6 @@ function CollectingPaymentViewContent({
     {
       key: "pending_confirmation",
       title: "待确认",
-      description: "买家已提交支付信息，请核对实际到账记录。",
       bills: bills.filter(
         (bill) => bill.paymentStatus === "pending_confirmation",
       ),
@@ -149,13 +153,11 @@ function CollectingPaymentViewContent({
     {
       key: "pending",
       title: "未支付",
-      description: "等待买家完成付款并提交支付信息。",
       bills: bills.filter((bill) => bill.paymentStatus === "pending"),
     },
     {
       key: "confirmed",
       title: "已收款",
-      description: "已经核对并确认到账的账单。",
       bills: bills.filter((bill) => bill.paymentStatus === "confirmed"),
     },
   ];
@@ -321,10 +323,7 @@ function CollectingPaymentViewContent({
 
       <Card>
         <CardContent className="grid grid-cols-2 gap-6 p-5">
-          <Metric
-            label={`共 ${totalCount} 笔账单`}
-            value={`${confirmedCount}/${totalCount} 人已收款`}
-          />
+          <Metric label="账单笔数" value={`${totalCount} 笔`} />
           <Metric
             label="账单总额"
             value={formatPrice(totalAmount)}
@@ -333,18 +332,16 @@ function CollectingPaymentViewContent({
         </CardContent>
       </Card>
 
-      {billGroups.map((group) => (
-        <section key={group.key} className="space-y-3">
-          <div className="flex items-end justify-between gap-4">
-            <div>
+      {billGroups
+        .filter((group) => group.bills.length > 0)
+        .map((group) => (
+          <section key={group.key} className="space-y-3">
+            <div className="flex items-center justify-between gap-4">
               <h2 className="text-lg font-semibold">{group.title}</h2>
-              <p className="text-sm text-muted-foreground">
-                {group.description}
-              </p>
+              <Badge variant="neutral" className="tabular-nums">
+                {group.bills.length} 笔
+              </Badge>
             </div>
-            <Badge variant="neutral">{group.bills.length} 笔</Badge>
-          </div>
-          {group.bills.length ? (
             <div className="grid min-w-0 gap-4 xl:grid-cols-2">
               {group.bills.map((bill) => {
                 const billKey = collectingBillKey(bill);
@@ -370,15 +367,8 @@ function CollectingPaymentViewContent({
                 );
               })}
             </div>
-          ) : (
-            <Card>
-              <CardContent className="p-4 text-sm text-muted-foreground">
-                当前没有{group.title}账单。
-              </CardContent>
-            </Card>
-          )}
-        </section>
-      ))}
+          </section>
+        ))}
 
       {abnormalBills.length ? (
         <Alert>
@@ -565,7 +555,7 @@ function PaymentItemBreakdown({
   const mismatchLabel = getQuantityMismatchLabel(item);
 
   return (
-    <div className="rounded-lg border bg-muted/30 p-3">
+    <div className="space-y-2.5 border-b pb-3 last:border-b-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="min-w-0 flex-1 text-sm font-medium">{item.title}</p>
         {mismatchLabel ? (
@@ -574,40 +564,34 @@ function PaymentItemBreakdown({
           </Badge>
         ) : null}
       </div>
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
-        <div className="rounded-md bg-background px-2 py-2">
-          <dt className="text-muted-foreground">需求</dt>
-          <dd className="mt-1 font-medium">{item.requiredQuantity}</dd>
-        </div>
-        <div className="rounded-md bg-background px-2 py-2">
-          <dt className="text-muted-foreground">采购</dt>
-          <dd className="mt-1 font-medium">{item.purchasedQuantity}</dd>
-        </div>
-        <div className="rounded-md bg-background px-2 py-2">
-          <dt className="text-muted-foreground">分发</dt>
-          <dd className="mt-1 font-medium">{item.distributedQuantity}</dd>
-        </div>
-      </dl>
-      <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-sm tabular-nums">
-        <dt className="text-muted-foreground">实际单价</dt>
-        <dd className="text-right">{formatPrice(item.actualUnitPriceCents)}</dd>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-muted-foreground">
+        <span>需求 {item.requiredQuantity}</span>
+        <span>采购 {item.purchasedQuantity}</span>
+        <span>分发 {item.distributedQuantity}</span>
+        <span>单价 {formatPrice(item.actualUnitPriceCents)}</span>
+      </div>
+      <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm tabular-nums">
         <dt className="text-muted-foreground">商品金额</dt>
         <dd className="text-right">{formatPrice(item.productAmountCents)}</dd>
         <dt className="text-muted-foreground">跑腿费</dt>
         <dd className="text-right">
           {formatPrice(item.serviceFeeAmountCents)}
         </dd>
-        <dt className="text-muted-foreground">包装费分摊</dt>
-        <dd className="text-right">
-          {formatPrice(item.packagingFeeShareCents)}
-        </dd>
+        {item.packagingFeeShareCents > 0 ? (
+          <>
+            <dt className="text-muted-foreground">包装费分摊</dt>
+            <dd className="text-right">
+              {formatPrice(item.packagingFeeShareCents)}
+            </dd>
+          </>
+        ) : null}
         <dt className="font-medium">小计</dt>
         <dd className="text-right font-semibold">
           {formatPrice(item.subtotalCents)}
         </dd>
       </dl>
       {item.nonPurchaseReason ? (
-        <p className="mt-3 rounded-md bg-warning/10 px-3 py-2 text-xs text-warning-foreground">
+        <p className="rounded-md bg-muted px-3 py-1.5 text-xs text-muted-foreground">
           未采购原因：{item.nonPurchaseReason}
         </p>
       ) : null}
@@ -630,51 +614,59 @@ function BillCard({
   onToggle: () => void;
   onConfirm: () => void;
 }) {
+  const detailsId = `collecting-bill-${bill.billId || bill.requesterId}`;
   return (
-    <Card className="min-w-0 overflow-hidden">
-      <CardHeader className="flex-row items-start justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="size-10">
-            <AvatarImage
-              src={bill.requesterAvatarUrl}
-              alt={bill.requesterName}
-            />
-            <AvatarFallback>
-              {bill.requesterName.trim().slice(0, 1) || "用"}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0">
-            <CardTitle className="truncate text-base">
-              {bill.requesterName || bill.billNo || "待核对账单"}
-            </CardTitle>
-            {bill.billNo || bill.billId ? (
-              <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
-                {bill.billNo || bill.billId}
-              </p>
-            ) : null}
-            {bill.paymentStatus === "pending_confirmation" &&
-            bill.verifyCode ? (
-              <p className="mt-1 font-mono text-xs font-semibold tracking-widest text-foreground">
-                标识码 {bill.verifyCode}
-              </p>
-            ) : null}
+    <Collapsible open={expanded} onOpenChange={() => onToggle()}>
+      <Card className="min-w-0 overflow-hidden">
+        <CardHeader className="flex-row items-start justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar className="size-10">
+              <AvatarImage
+                src={bill.requesterAvatarUrl}
+                alt={bill.requesterName}
+              />
+              <AvatarFallback>
+                {bill.requesterName.trim().slice(0, 1) || "用"}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <CardTitle className="truncate text-base">
+                {bill.requesterName || bill.billNo || "待核对账单"}
+              </CardTitle>
+              {bill.billNo || bill.billId ? (
+                <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+                  {bill.billNo || bill.billId}
+                </p>
+              ) : null}
+              {bill.paymentStatus === "pending_confirmation" &&
+              bill.verifyCode ? (
+                <p className="mt-1 font-mono text-xs font-semibold tracking-widest tabular-nums text-foreground">
+                  标识码 {bill.verifyCode}
+                </p>
+              ) : null}
+            </div>
           </div>
-        </div>
-        <div className="shrink-0 text-right">
-          <PaymentStatusBadge status={bill.paymentStatus} />
-          <p className="mt-2 text-lg font-semibold text-primary">
-            {formatPrice(bill.totalAmountCents)}
-          </p>
-        </div>
-      </CardHeader>
-      <CardContent className="grid gap-3 border-t pt-4">
-        <div className="flex justify-end">
-          <Button variant="ghost" size="sm" onClick={onToggle}>
-            {expanded ? "收起明细" : "查看明细"}
-          </Button>
-        </div>
-        {expanded ? (
-          <>
+          <div className="flex shrink-0 flex-col items-end gap-1.5 text-right">
+            <PaymentStatusBadge status={bill.paymentStatus} />
+            <p className="text-lg font-semibold tabular-nums text-primary">
+              {formatPrice(bill.totalAmountCents)}
+            </p>
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="-mr-2 h-7 px-2 text-xs text-muted-foreground"
+                aria-controls={detailsId}
+                aria-expanded={expanded}
+              >
+                {expanded ? "收起明细" : "查看明细"}
+              </Button>
+            </CollapsibleTrigger>
+          </div>
+        </CardHeader>
+        <CollapsibleContent id={detailsId}>
+          <CardContent className="grid gap-3 border-t pt-4">
             <div className="grid gap-3">
               {bill.items.map((item) => (
                 <PaymentItemBreakdown
@@ -683,36 +675,49 @@ function BillCard({
                 />
               ))}
             </div>
-            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm">
+            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-t pt-3 text-sm tabular-nums">
               <dt className="text-muted-foreground">支付平台</dt>
               <dd className="text-right">
                 <PaymentChannelDisplay channel={bill.paymentChannel} />
               </dd>
               <dt className="text-muted-foreground">商品费</dt>
-              <dd>{formatPrice(bill.productAmountCents)}</dd>
+              <dd className="text-right">
+                {formatPrice(bill.productAmountCents)}
+              </dd>
               <dt className="text-muted-foreground">跑腿费</dt>
-              <dd>{formatPrice(bill.serviceFeeAmountCents)}</dd>
-              <dt className="text-muted-foreground">包装费</dt>
-              <dd>{formatPrice(bill.packagingFeeShareCents)}</dd>
+              <dd className="text-right">
+                {formatPrice(bill.serviceFeeAmountCents)}
+              </dd>
+              {bill.packagingFeeShareCents > 0 ? (
+                <>
+                  <dt className="text-muted-foreground">包装费</dt>
+                  <dd className="text-right">
+                    {formatPrice(bill.packagingFeeShareCents)}
+                  </dd>
+                </>
+              ) : null}
             </dl>
-          </>
-        ) : null}
+          </CardContent>
+        </CollapsibleContent>
         {bill.paymentStatus === "pending_confirmation" ? (
-          <Button
-            className="mt-1"
-            disabled={
-              confirmDisabled ||
-              confirming ||
-              !bill.billId ||
-              !bill.billUpdatedAt
-            }
-            onClick={onConfirm}
-          >
-            {confirming ? <Spinner /> : null}确认收款
-          </Button>
+          <CardContent className="border-t pt-3">
+            <Button
+              type="button"
+              className="w-full"
+              disabled={
+                confirmDisabled ||
+                confirming ||
+                !bill.billId ||
+                !bill.billUpdatedAt
+              }
+              onClick={onConfirm}
+            >
+              {confirming ? <Spinner /> : null}确认收款
+            </Button>
+          </CardContent>
         ) : null}
-      </CardContent>
-    </Card>
+      </Card>
+    </Collapsible>
   );
 }
 

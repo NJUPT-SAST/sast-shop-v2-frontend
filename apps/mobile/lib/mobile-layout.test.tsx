@@ -210,7 +210,7 @@ describe("mobile layout", () => {
     await touch(target, "touchstart", 100);
     await touch(target, "touchend", 260);
     expect(container.querySelector('[role="status"]')).toBeNull();
-    expect(viewport.style.transform).toBe("translateY(0px)");
+    expect(viewport.style.transform).toBe("");
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -225,7 +225,7 @@ describe("mobile layout", () => {
       await touch(target, "touchstart", 100);
       const move = await touch(target, "touchmove", 260);
       expect(container.querySelector('[role="status"]')).toBeNull();
-      expect(viewport.style.transform).toBe("translateY(0px)");
+      expect(viewport.style.transform).toBe("");
       expect(move.defaultPrevented).toBe(false);
 
       await act(async () => root.render(<TouchPage drawerOpen={false} />));

@@ -252,6 +252,33 @@ describe("desktop self purchase", () => {
     expect(listPaymentQrCodes).not.toHaveBeenCalled();
   });
 
+  it("shows an inline manage entry when viewing your own listed product", async () => {
+    await act(async () =>
+      root.render(
+        <SpotMarketplace
+          dataSource="local"
+          connectBaseUrl="/api/connect"
+          currentUserId="1001"
+          initialPage={{
+            goods: [goods],
+            currentPage: 1,
+            pageSize: 24,
+            totalCount: 1,
+          }}
+          error={null}
+        />,
+      ),
+    );
+    await act(async () => button("选购矿泉水").click());
+    expect(document.body.textContent).toContain("我上架的");
+    await act(async () => button("编辑商品").click());
+    expect(document.body.textContent).toContain("管理上架商品");
+    expect(
+      document.body.querySelector('button[aria-label="编辑商品模板"]'),
+    ).not.toBeNull();
+    expect(document.body.querySelector("#spot-edit-stock")).not.toBeNull();
+  });
+
   it("does not label a missing bill on an incomplete order as payment-free", async () => {
     await renderOrder({
       ...completedOrder,

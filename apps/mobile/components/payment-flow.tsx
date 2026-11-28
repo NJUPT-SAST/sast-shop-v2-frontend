@@ -24,7 +24,10 @@ import {
 import { Spinner } from "@workspace/ui/components/spinner";
 import { toast } from "sonner";
 
-import type { PaymentPlatform } from "@/lib/payment-preferences";
+import {
+  readDefaultPaymentPlatform,
+  type PaymentPlatform,
+} from "@/lib/payment-preferences";
 import { PaymentDialog, type PaymentDialogStatus } from "./payment-dialog";
 import { useTransactionAgreement } from "./transaction-agreement-provider";
 
@@ -260,7 +263,8 @@ export function PaymentSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, dataSource, connectBaseUrl, payeeId, paymentVersion]);
 
-  const defaultPlatform: PaymentPlatform = bill.channel ?? "wechat";
+  const defaultPlatform: PaymentPlatform =
+    bill.channel ?? readDefaultPaymentPlatform();
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) {

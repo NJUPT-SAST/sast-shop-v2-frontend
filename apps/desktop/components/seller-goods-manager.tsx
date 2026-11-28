@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   getSpotGoods,
@@ -10,7 +11,12 @@ import {
   type SpotGoods,
 } from "@sast-shop/api";
 import { formatPrice } from "@sast-shop/domain";
-import { RiArrowRightSLine } from "@remixicon/react";
+import {
+  RiAddLine,
+  RiArrowLeftLine,
+  RiArrowRightSLine,
+  RiEditLine,
+} from "@remixicon/react";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import {
   useInfinitePage,
@@ -34,7 +40,6 @@ import { InfiniteListStatus } from "@workspace/ui/components/infinite-list-statu
 import { LoadFailure } from "@workspace/ui/components/load-failure";
 import { ManagedImage } from "./managed-image";
 import { SpotGoodsEditor } from "./spot-goods-editor";
-import { EditActionLabel } from "@workspace/ui/components/edit-action-label";
 
 export function SellerGoodsManager({
   dataSource,
@@ -61,7 +66,22 @@ export function SellerGoodsManager({
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <h1 className="text-2xl font-semibold">我上架的商品</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon-sm" asChild>
+            <Link href="/profile" aria-label="返回我的">
+              <RiArrowLeftLine aria-hidden="true" />
+            </Link>
+          </Button>
+          <h1 className="text-3xl font-semibold tracking-tight">我上架的商品</h1>
+        </div>
+        <Button asChild size="sm">
+          <Link href="/publish/spot">
+            <RiAddLine data-icon="inline-start" aria-hidden="true" />
+            上架现货
+          </Link>
+        </Button>
+      </div>
       {user.error ? (
         <LoadFailure
           variant="page"
@@ -314,7 +334,10 @@ function SellerGoodsList({
                     {(detail ?? selected).product.description}
                   </span>
                 </span>
-                <EditActionLabel>编辑模板</EditActionLabel>
+                <RiEditLine
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </Button>
             </div>
             {detailError ? (

@@ -1,5 +1,8 @@
 import type { DataSource } from "@sast-shop/api";
-import { resolveFeedbackFormUrl } from "@sast-shop/domain";
+import {
+  resolveFeedbackFormUrl,
+  resolveShopDiscussionGroupUrl,
+} from "@sast-shop/domain";
 
 const supportedDesktopDataSources = new Set<DataSource>([
   "mock",
@@ -34,5 +37,8 @@ export const desktopAppConfig = {
   connectBaseUrl: `${appOrigin}/api/connect`,
   feedbackFormUrl: resolveFeedbackFormUrl(
     process.env.NEXT_PUBLIC_FEEDBACK_FORM_URL,
+  ),
+  shopDiscussionGroupUrl: resolveShopDiscussionGroupUrl(
+    process.env.NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL,
   ),
 };

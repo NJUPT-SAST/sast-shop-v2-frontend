@@ -15,12 +15,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme="system"
       className="toaster group"
       icons={{
-        success: <RiCheckboxCircleLine className="size-4" />,
-        info: <RiInformationLine className="size-4" />,
-        warning: <RiErrorWarningLine className="size-4" />,
-        error: <RiCloseCircleLine className="size-4" />,
+        success: <RiCheckboxCircleLine aria-hidden="true" className="size-4" />,
+        info: <RiInformationLine aria-hidden="true" className="size-4" />,
+        warning: <RiErrorWarningLine aria-hidden="true" className="size-4" />,
+        error: <RiCloseCircleLine aria-hidden="true" className="size-4" />,
         loading: (
-          <RiLoaderLine className="size-4 animate-spin motion-reduce:animate-none" />
+          <RiLoaderLine
+            aria-hidden="true"
+            className="size-4 animate-spin motion-reduce:animate-none"
+          />
         ),
       }}
       style={

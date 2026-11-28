@@ -93,7 +93,7 @@ describe("group cached overview", () => {
     await render("visit-1");
     expect(container.textContent).not.toContain("进行中的任务");
     expect(container.textContent).toContain("已加载的店铺");
-    expect(container.textContent).toContain("团长工具");
+    expect(container.textContent).toContain("商品模板");
 
     await act(async () => resolveTasks([]));
     expect(container.textContent).not.toContain("进行中的任务");

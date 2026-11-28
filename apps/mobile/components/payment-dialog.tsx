@@ -146,9 +146,6 @@ function PaymentDialogBody({
   const [attemptedAlipayContent, setAttemptedAlipayContent] = useState<
     string | null
   >(null);
-  const [transitionDirection, setTransitionDirection] = useState<
-    "previous" | "next"
-  >("next");
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const qrCanvasRefs = useRef<
     Partial<Record<PaymentPlatform, HTMLCanvasElement | null>>
@@ -242,13 +239,6 @@ function PaymentDialogBody({
   function selectPlatform(nextPlatform: PaymentPlatform) {
     if (nextPlatform === platform || !allowedPlatforms.includes(nextPlatform))
       return;
-    const currentIndex = platforms.findIndex(
-      (item) => item.platform === platform,
-    );
-    const nextIndex = platforms.findIndex(
-      (item) => item.platform === nextPlatform,
-    );
-    setTransitionDirection(nextIndex > currentIndex ? "next" : "previous");
     setPlatform(nextPlatform);
   }
 
@@ -370,12 +360,7 @@ function PaymentDialogBody({
                   <TabsContent
                     key={value}
                     value={value}
-                    className={cn(
-                      "mt-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200",
-                      transitionDirection === "next"
-                        ? "motion-safe:slide-in-from-right-3"
-                        : "motion-safe:slide-in-from-left-3",
-                    )}
+                    className="mt-2 motion-safe:animate-overlay-in"
                   >
                     <div
                       className="flex flex-col gap-4"
