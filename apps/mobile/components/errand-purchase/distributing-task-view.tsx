@@ -4,7 +4,7 @@ import { waitForDrawerHistoryCleanup } from "@workspace/ui/lib/drawer-history";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useMobileRouter as useRouter } from "@/components/mobile-navigation-feedback";
-import { RiArrowDownSLine, RiEditLine, RiForbidLine } from "@remixicon/react";
+import { RiArrowDownSLine, RiEditLine } from "@remixicon/react";
 import {
   compareUpdatedAt,
   latestUpdatedAt,
@@ -35,7 +35,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@workspace/ui/components/collapsible";
-import { Field, FieldLabel } from "@workspace/ui/components/field";
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import {
   InputGroup,
@@ -77,13 +77,19 @@ export type DistributingTaskViewProps = {
 
 type DialogState =
   | { type: "none" }
-  | { type: "edit_price"; item: DistributingTaskItem; draft: string }
+  | {
+      type: "edit_price";
+      item: DistributingTaskItem;
+      draft: string;
+      submitted?: boolean;
+    }
   | {
       type: "partial_dist";
       item: DistributingTaskItem;
       requester: DistributingRequester;
       maxQuantity: number;
       draft: string;
+      submitted?: boolean;
     }
   | { type: "confirm_start" }
   | { type: "confirm_finish" }
@@ -151,9 +157,10 @@ function DistributingTaskViewContent({
     (i) => i.purchasedQuantity != null && i.purchasedQuantity > 0,
   );
 
-  const allPricesSet = purchasedItems.every(
-    (i) => i.actualUnitPriceCents != null,
-  );
+  const unpricedCount = purchasedItems.filter(
+    (i) => i.actualUnitPriceCents == null,
+  ).length;
+  const allPricesSet = unpricedCount === 0;
 
   const undistributed = items.filter((i) => !isDistributionItemComplete(i));
   const distributed = items.filter(isDistributionItemComplete);
@@ -339,7 +346,7 @@ function DistributingTaskViewContent({
     }
     const cents = parseYuanToCents(dialog.draft);
     if (cents === null) {
-      toast.error("请输入不超过两位小数且未超出上限的实际单价");
+      setDialog({ ...dialog, submitted: true });
       return;
     }
     submittingRef.current = true;
@@ -549,7 +556,7 @@ function DistributingTaskViewContent({
                     <p className="line-clamp-2 text-sm font-medium leading-5">
                       {item.title}
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
                       <span>实购 {item.purchasedQuantity ?? 0} 件</span>
                       {mode === "pending_distributing" &&
                       (item.purchasedQuantity ?? 0) > 0 ? (
@@ -557,8 +564,12 @@ function DistributingTaskViewContent({
                           <Button
                             type="button"
                             size="xs"
-                            variant="plain"
-                            className="min-h-11 px-1 tabular-nums has-data-[icon=inline-end]:pr-1"
+                            variant="outline"
+                            className={cn(
+                              "h-8 rounded-full px-2.5 text-xs tabular-nums md:h-7",
+                              item.actualUnitPriceCents == null &&
+                                "border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 hover:text-primary",
+                            )}
                             aria-label={`修改${item.title}的单价`}
                             disabled={
                               submitting ||
@@ -580,9 +591,14 @@ function DistributingTaskViewContent({
                             {item.actualUnitPriceCents == null
                               ? "填写单价"
                               : `实际 ${formatPrice(item.actualUnitPriceCents)}/件`}
-                            <RiEditLine data-icon="inline-end" />
+                            <RiEditLine
+                              data-icon="inline-end"
+                              aria-hidden="true"
+                            />
                           </Button>
                         </span>
+                      ) : (item.purchasedQuantity ?? 0) === 0 ? (
+                        <Badge variant="neutral">未采购</Badge>
                       ) : item.actualUnitPriceCents == null ? (
                         <span className="text-muted-foreground">未定价</span>
                       ) : (
@@ -766,8 +782,7 @@ function DistributingTaskViewContent({
 
       {mode === "distributing" && renderItemList(undistributed, "待分发")}
       {mode === "distributing" && renderItemList(distributed, "已分发")}
-      {mode === "pending_distributing" &&
-        renderItemList(purchasedItems, "采购商品")}
+      {mode === "pending_distributing" && renderItemList(items, "采购商品")}
 
       <MobileFixedFooter>
         {mode === "pending_distributing" ? (
@@ -784,7 +799,9 @@ function DistributingTaskViewContent({
             className="h-12 w-full"
             onClick={() => setDialog({ type: "confirm_start" })}
           >
-            确认开始分发
+            {allPricesSet
+              ? "确认开始分发"
+              : `还有 ${unpricedCount} 种商品待填单价`}
           </Button>
         ) : (
           <Button
@@ -819,39 +836,61 @@ function DistributingTaskViewContent({
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
           <div className="min-h-0 overflow-y-auto">
-            {dialog.type === "edit_price" && (
-              <Field>
-                <FieldLabel
-                  htmlFor="distribution-unit-price"
-                  className="sr-only"
-                >
-                  实际单价
-                </FieldLabel>
-                <InputGroup>
-                  <InputGroupAddon>
-                    <InputGroupText>¥</InputGroupText>
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    id="distribution-unit-price"
-                    type="text"
-                    inputMode="decimal"
-                    disabled={savingPrice}
-                    value={dialog.draft}
-                    onChange={(e) => {
-                      if (MONEY_PATTERN.test(e.target.value)) {
-                        setDialog({ ...dialog, draft: e.target.value });
-                      }
-                    }}
-                    placeholder="0.00"
-                  />
-                </InputGroup>
-                {parseYuanToCents(dialog.draft) === null ? (
-                  <p className="text-xs text-destructive">
-                    请输入不超过两位小数且未超出金额上限的单价
-                  </p>
-                ) : null}
-              </Field>
-            )}
+            {dialog.type === "edit_price" &&
+              (() => {
+                const isPriceValid = parseYuanToCents(dialog.draft) !== null;
+                const showPriceError =
+                  !isPriceValid &&
+                  (dialog.draft.trim() !== "" || Boolean(dialog.submitted));
+                return (
+                  <Field data-invalid={showPriceError}>
+                    <FieldLabel
+                      htmlFor="distribution-unit-price"
+                      className="sr-only"
+                    >
+                      实际单价
+                    </FieldLabel>
+                    <InputGroup>
+                      <InputGroupAddon>
+                        <InputGroupText>¥</InputGroupText>
+                      </InputGroupAddon>
+                      <InputGroupInput
+                        id="distribution-unit-price"
+                        type="text"
+                        inputMode="decimal"
+                        aria-invalid={showPriceError}
+                        aria-describedby={
+                          showPriceError
+                            ? "distribution-unit-price-error"
+                            : undefined
+                        }
+                        disabled={savingPrice}
+                        value={dialog.draft}
+                        onChange={(e) => {
+                          if (MONEY_PATTERN.test(e.target.value)) {
+                            setDialog({
+                              ...dialog,
+                              draft: e.target.value,
+                              submitted: false,
+                            });
+                          }
+                        }}
+                        placeholder="0.00"
+                      />
+                    </InputGroup>
+                    {showPriceError ? (
+                      <FieldError
+                        id="distribution-unit-price-error"
+                        className="text-xs"
+                      >
+                        {dialog.draft.trim() === ""
+                          ? "请输入实际单价"
+                          : "请输入不超过两位小数且未超出金额上限的单价"}
+                      </FieldError>
+                    ) : null}
+                  </Field>
+                );
+              })()}
           </div>
           <ResponsiveDialogFooter>
             <Button
@@ -866,8 +905,9 @@ function DistributingTaskViewContent({
               type="button"
               disabled={
                 dialog.type !== "edit_price" ||
-                parseYuanToCents(dialog.draft) === null ||
-                savingPrice
+                savingPrice ||
+                (dialog.draft.trim() !== "" &&
+                  parseYuanToCents(dialog.draft) === null)
               }
               onClick={() => void handleUpdatePrice()}
             >
@@ -892,61 +932,93 @@ function DistributingTaskViewContent({
                 : ""}
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="min-h-0 overflow-y-auto">
-            {dialog.type === "partial_dist" && (
-              <Field>
-                <FieldLabel
-                  htmlFor="partial-distribution-quantity"
-                  className="sr-only"
-                >
-                  实际分发数量
-                </FieldLabel>
-                <Input
-                  id="partial-distribution-quantity"
-                  type="text"
-                  disabled={assigningIds.size > 0}
-                  inputMode="numeric"
-                  enterKeyHint="done"
-                  value={dialog.draft}
-                  onChange={(e) =>
-                    setDialog({ ...dialog, draft: e.target.value })
-                  }
-                  placeholder="分发数量"
-                />
-              </Field>
-            )}
-          </div>
-          <ResponsiveDialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={assigningIds.size > 0}
-              onClick={() => setDialog({ type: "none" })}
-            >
-              取消
-            </Button>
-            <Button
-              type="button"
-              disabled={
-                dialog.type !== "partial_dist" ||
-                assigningIds.size > 0 ||
-                !dialog.draft ||
-                !Number.isInteger(Number(dialog.draft)) ||
-                Number(dialog.draft) < 1 ||
-                Number(dialog.draft) > dialog.maxQuantity
-              }
-              onClick={() => {
-                if (dialog.type !== "partial_dist") return;
-                void handleSaveAssignment(
-                  dialog.item,
-                  dialog.requester,
-                  Number(dialog.draft),
-                );
-              }}
-            >
-              {assigningIds.size > 0 ? "保存中" : "记录分发数量"}
-            </Button>
-          </ResponsiveDialogFooter>
+          {(() => {
+            if (dialog.type !== "partial_dist") return null;
+            const trimmed = dialog.draft.trim();
+            const parsed = Number(trimmed);
+            const isValid =
+              /^\d+$/.test(trimmed) &&
+              Number.isSafeInteger(parsed) &&
+              parsed >= 1 &&
+              parsed <= dialog.maxQuantity;
+            const errorMessage =
+              !isValid && (trimmed !== "" || Boolean(dialog.submitted))
+                ? !/^-?\d+$/.test(trimmed)
+                  ? `请输入 1 至 ${dialog.maxQuantity} 之间的整数`
+                  : parsed < 1
+                    ? "分发数量至少为 1 件"
+                    : `当前最多可分发 ${dialog.maxQuantity} 件`
+                : null;
+            return (
+              <>
+                <div className="min-h-0 overflow-y-auto">
+                  <Field data-invalid={Boolean(errorMessage)}>
+                    <FieldLabel
+                      htmlFor="partial-distribution-quantity"
+                      className="sr-only"
+                    >
+                      实际分发数量
+                    </FieldLabel>
+                    <Input
+                      id="partial-distribution-quantity"
+                      type="text"
+                      disabled={assigningIds.size > 0}
+                      inputMode="numeric"
+                      enterKeyHint="done"
+                      aria-invalid={Boolean(errorMessage)}
+                      aria-describedby={
+                        errorMessage ? "partial-distribution-error" : undefined
+                      }
+                      value={dialog.draft}
+                      onChange={(e) =>
+                        setDialog({
+                          ...dialog,
+                          draft: e.target.value,
+                          submitted: false,
+                        })
+                      }
+                      placeholder="分发数量"
+                    />
+                    {errorMessage ? (
+                      <FieldError
+                        id="partial-distribution-error"
+                        className="text-xs"
+                      >
+                        {errorMessage}
+                      </FieldError>
+                    ) : null}
+                  </Field>
+                </div>
+                <ResponsiveDialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={assigningIds.size > 0}
+                    onClick={() => setDialog({ type: "none" })}
+                  >
+                    取消
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={assigningIds.size > 0 || !isValid}
+                    onClick={() => {
+                      if (!isValid) {
+                        setDialog({ ...dialog, submitted: true });
+                        return;
+                      }
+                      void handleSaveAssignment(
+                        dialog.item,
+                        dialog.requester,
+                        parsed,
+                      );
+                    }}
+                  >
+                    {assigningIds.size > 0 ? "保存中" : "记录分发数量"}
+                  </Button>
+                </ResponsiveDialogFooter>
+              </>
+            );
+          })()}
         </ResponsiveDialogContent>
       </ResponsiveDialog>
 
@@ -1147,33 +1219,47 @@ function RequesterRow({
           ) : null}
         </div>
       </div>
-      {mode === "distributing" && !recorded ? (
-        <div className="flex shrink-0 items-center">
-          {canDistributePartial ? (
+      {mode === "distributing" ? (
+        !recorded ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {canDistributePartial ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                className="h-9 rounded-full px-3 text-xs md:h-7"
+                aria-label={`${requester.purchaserName}部分分发`}
+                disabled={disabled}
+                onClick={onDistributePartial}
+              >
+                部分
+              </Button>
+            ) : null}
             <Button
               type="button"
-              size="icon-touch"
-              variant="ghost"
-              className="text-muted-foreground active:bg-muted"
-              aria-label={`${requester.purchaserName}部分分发`}
+              size="xs"
+              variant="outline"
+              className="h-9 rounded-full px-3 text-xs text-muted-foreground md:h-7"
+              aria-label={`${requester.purchaserName}不分发`}
               disabled={disabled}
-              onClick={onDistributePartial}
+              onClick={onSkip}
             >
-              <RiEditLine className="size-4" aria-hidden="true" />
+              不发
             </Button>
-          ) : null}
+          </div>
+        ) : (
           <Button
             type="button"
-            size="icon-touch"
+            size="xs"
             variant="ghost"
-            className="text-muted-foreground active:bg-muted"
-            aria-label={`${requester.purchaserName}不分发`}
+            className="h-9 shrink-0 rounded-full px-3 text-xs text-muted-foreground md:h-7"
+            aria-label={`撤销${requester.purchaserName}的分发记录`}
             disabled={disabled}
-            onClick={onSkip}
+            onClick={onRevoke}
           >
-            <RiForbidLine className="size-4" aria-hidden="true" />
+            撤销
           </Button>
-        </div>
+        )
       ) : null}
     </div>
   );

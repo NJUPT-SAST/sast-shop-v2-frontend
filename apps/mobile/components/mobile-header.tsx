@@ -12,6 +12,14 @@ import { MobileHeaderActionSlot } from "./mobile-header-actions";
 
 const mainRoutes = ["/shop", "/group", "/orders", "/profile"] as const;
 
+function getDeepLinkBackFallback(pathname: string): string {
+  if (pathname.startsWith("/orders/")) return "/orders";
+  if (pathname.startsWith("/group/")) return "/group";
+  if (pathname.startsWith("/profile/")) return "/profile";
+  if (pathname.startsWith("/pocket/")) return "/orders?tab=pocket";
+  return "/shop";
+}
+
 export function MobileHeader() {
   const pathname = usePathname();
   const router = useRouter();
@@ -38,11 +46,8 @@ export function MobileHeader() {
             className="border-0 bg-transparent shadow-none"
             aria-label="返回上一页"
             onClick={() => {
-              if (
-                pathname.startsWith("/pocket/") &&
-                window.history.length <= 1
-              ) {
-                router.replace("/orders?tab=pocket");
+              if (window.history.length <= 1) {
+                router.replace(getDeepLinkBackFallback(pathname));
                 return;
               }
               router.back();

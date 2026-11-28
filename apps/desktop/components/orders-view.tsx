@@ -943,16 +943,8 @@ function OrderItem({
             {statusLabel}
           </Badge>
         </div>
-        {order.store || order.orderNo ? (
-          <ItemDescription className="truncate">
-            {order.store}
-            {order.store && order.orderNo ? (
-              <span aria-hidden="true"> · </span>
-            ) : null}
-            {order.orderNo ? (
-              <span className="font-mono tabular-nums">{order.orderNo}</span>
-            ) : null}
-          </ItemDescription>
+        {order.store ? (
+          <ItemDescription className="truncate">{order.store}</ItemDescription>
         ) : null}
         <ItemDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {order.unitPriceCents !== null ? (

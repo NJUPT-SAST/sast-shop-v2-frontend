@@ -140,10 +140,12 @@ function BuyerErrandOrderDetailViewContent({
     isValidRouteId(resolvedOrder.store.id)
       ? `/group/shop/${resolvedOrder.store.id}?editDemandId=${resolvedOrder.id}`
       : null;
-  const showActionBar =
-    canContactCaptain ||
-    Boolean(modifyDemandHref) ||
-    (paymentState === "payable" && payableBill && !paymentVersionUnverified);
+  const canPayOrder =
+    paymentState === "payable" &&
+    Boolean(payableBill) &&
+    !paymentVersionUnverified;
+  const hasPrimaryAction = Boolean(modifyDemandHref) || canPayOrder;
+  const showActionBar = canContactCaptain || hasPrimaryAction;
 
   async function confirmCancelDemand() {
     if (cancellingRef.current || cancelUnverified) return;
@@ -217,25 +219,27 @@ function BuyerErrandOrderDetailViewContent({
         ) : null}
       </MobileHeaderActions>
       <div className="flex min-w-0 flex-1 flex-col gap-2 py-3">
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 items-center justify-between gap-3">
             <h1 className="text-lg font-semibold">跑腿订单详情</h1>
-            <div className="mt-1 flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-              {resolvedOrder.store?.name ? (
-                <>
-                  <span className="truncate">{resolvedOrder.store.name}</span>
-                  <span aria-hidden="true">·</span>
-                </>
-              ) : null}
-              <span className="shrink-0 font-mono tabular-nums">
-                {resolvedOrder.id}
-              </span>
-              <CopyButton value={String(resolvedOrder.id)} label="订单号" />
-            </div>
+            <Badge
+              variant={getStatusBadgeVariant(resolvedOrder.status)}
+              className="shrink-0"
+            >
+              {getStatusLabel(resolvedOrder.status)}
+            </Badge>
           </div>
-          <Badge variant={getStatusBadgeVariant(resolvedOrder.status)}>
-            {getStatusLabel(resolvedOrder.status)}
-          </Badge>
+          {resolvedOrder.store?.name ? (
+            <p className="truncate text-sm text-muted-foreground">
+              {resolvedOrder.store.name}
+            </p>
+          ) : null}
+          <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+            <span className="min-w-0 truncate font-mono tabular-nums">
+              {resolvedOrder.id}
+            </span>
+            <CopyButton value={String(resolvedOrder.id)} label="订单号" />
+          </div>
         </div>
 
         <OrderTimelinePanel
@@ -297,8 +301,8 @@ function BuyerErrandOrderDetailViewContent({
               dataSource={dataSource}
               connectBaseUrl={connectBaseUrl}
               label={contactAction.label}
-              iconOnly
-              className="shrink-0"
+              iconOnly={hasPrimaryAction}
+              className={hasPrimaryAction ? "shrink-0" : "w-full"}
             />
           ) : null}
           {modifyDemandHref ? (
@@ -529,17 +533,19 @@ function ProductItem({ item }: { item: BuyerErrandOrderProductItem }) {
       <dl className="grid grid-cols-3 gap-2 border-y py-2 text-center text-xs">
         <div>
           <dt className="text-muted-foreground">需求</dt>
-          <dd className="mt-1 font-medium">{item.requiredQuantity} 件</dd>
+          <dd className="mt-1 font-medium tabular-nums">
+            {item.requiredQuantity} 件
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">采购</dt>
-          <dd className="mt-1 font-medium">
+          <dd className="mt-1 font-medium tabular-nums">
             {formatQuantity(item.purchasedQuantity)}
           </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">分发</dt>
-          <dd className="mt-1 font-medium">
+          <dd className="mt-1 font-medium tabular-nums">
             {formatQuantity(item.distributedQuantity)}
           </dd>
         </div>
@@ -547,7 +553,7 @@ function ProductItem({ item }: { item: BuyerErrandOrderProductItem }) {
 
       <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">实际单价</dt>
-        <dd>
+        <dd className="text-right tabular-nums">
           {item.actualUnitPriceCents != null
             ? formatPrice(item.actualUnitPriceCents)
             : hasPurchaseResult
@@ -555,9 +561,11 @@ function ProductItem({ item }: { item: BuyerErrandOrderProductItem }) {
               : "待采购"}
         </dd>
         <dt className="text-muted-foreground">单件跑腿费</dt>
-        <dd>{formatPrice(item.serviceFeePerUnitCents)}</dd>
+        <dd className="text-right tabular-nums">
+          {formatPrice(item.serviceFeePerUnitCents)}
+        </dd>
         <dt className="font-medium">小计</dt>
-        <dd className="font-semibold">
+        <dd className="text-right font-semibold tabular-nums">
           {hasPurchaseResult ? formatPrice(item.subtotalCents) : "待结算"}
         </dd>
       </dl>
@@ -580,17 +588,23 @@ function AmountSummaryCard({ order }: { order: BuyerErrandOrderDetail }) {
               ? "预估商品金额"
               : "商品金额"}
           </dt>
-          <dd>{formatPrice(amount.productAmountCents)}</dd>
+          <dd className="text-right tabular-nums">
+            {formatPrice(amount.productAmountCents)}
+          </dd>
           <dt className="text-muted-foreground">跑腿费</dt>
-          <dd>{formatPrice(amount.serviceFeeCents)}</dd>
+          <dd className="text-right tabular-nums">
+            {formatPrice(amount.serviceFeeCents)}
+          </dd>
           {amount.packagingShareCents > 0 ? (
             <>
               <dt className="text-muted-foreground">分摊包装费</dt>
-              <dd>{formatPrice(amount.packagingShareCents)}</dd>
+              <dd className="text-right tabular-nums">
+                {formatPrice(amount.packagingShareCents)}
+              </dd>
             </>
           ) : null}
           <dt className="pt-2 font-medium">合计</dt>
-          <dd className="pt-2 text-base font-semibold text-primary">
+          <dd className="pt-2 text-right text-base font-semibold tabular-nums text-primary">
             {formatPrice(amount.totalAmountCents)}
           </dd>
         </dl>
@@ -648,32 +662,41 @@ function OrderTimelinePanel({
                 <p>暂无订单节点</p>
               </div>
             ) : (
-              timeline.map((item, index) => (
-                <div
-                  key={`${item.label}-${item.timestamp}`}
-                  className="flex gap-3"
-                >
-                  <div className="flex flex-col items-center">
-                    <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      {order.status === "cancelled" &&
-                      index === timeline.length - 1 ? (
-                        <RiCloseCircleLine className="size-4" />
-                      ) : (
-                        <RiCheckboxCircleLine className="size-4" />
-                      )}
-                    </span>
-                    {index < timeline.length - 1 ? (
-                      <span className="min-h-8 w-px flex-1 bg-border" />
-                    ) : null}
+              timeline.map((item, index) => {
+                const isCancelledNode =
+                  order.status === "cancelled" && index === timeline.length - 1;
+                return (
+                  <div
+                    key={`${item.label}-${item.timestamp}`}
+                    className="flex gap-3"
+                  >
+                    <div className="flex flex-col items-center">
+                      <span
+                        className={
+                          isCancelledNode
+                            ? "flex size-7 items-center justify-center rounded-full bg-destructive/10 text-destructive"
+                            : "flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary"
+                        }
+                      >
+                        {isCancelledNode ? (
+                          <RiCloseCircleLine className="size-4" />
+                        ) : (
+                          <RiCheckboxCircleLine className="size-4" />
+                        )}
+                      </span>
+                      {index < timeline.length - 1 ? (
+                        <span className="min-h-8 w-px flex-1 bg-border" />
+                      ) : null}
+                    </div>
+                    <div className="min-w-0 pb-3">
+                      <p className="font-medium">{item.label}</p>
+                      <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                        {formatDateTime(item.timestamp)}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0 pb-3">
-                    <p className="font-medium">{item.label}</p>
-                    <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                      {formatDateTime(item.timestamp)}
-                    </p>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

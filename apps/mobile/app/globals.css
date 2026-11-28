@@ -1,6 +1,21 @@
 @import "@workspace/ui/globals.css";
 
 @layer base {
+  :root {
+    --mobile-safe-top: env(safe-area-inset-top, 0px);
+  }
+
+  /*
+   * iOS / iPadOS WKWebView (including Feishu with showNavBar=false + viewport-fit=cover)
+   * can report 0px or tight safe-area-inset-top on iPadOS and hugs the Dynamic Island
+   * on iPhone. Reserve at least 24px plus an 8px cushion on Apple touch devices.
+   */
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      --mobile-safe-top: calc(max(env(safe-area-inset-top, 0px), 24px) + 8px);
+    }
+  }
+
   html {
     height: 100%;
     background: var(--background);

@@ -372,48 +372,55 @@ function ProductItemsCard({ items }: { items: BuyerErrandOrderProductItem[] }) {
         {items.map((item, index) => (
           <div key={item.demandItemId} className="grid gap-4">
             {index > 0 ? <Separator /> : null}
-            <div className="flex min-w-0 gap-4">
-              <ManagedImage
-                src={item.productTemplate.mainImageUrl}
-                alt={item.productTemplate.title}
-                fit="contain"
-                preview
-                className="size-24 shrink-0 rounded-lg border"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
-                  {item.productTemplate.title}
-                </p>
-                {item.productTemplate.description ? (
-                  <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                    {item.productTemplate.description}
+            <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-start">
+              <div className="flex min-w-0 flex-1 gap-4">
+                <ManagedImage
+                  src={item.productTemplate.mainImageUrl}
+                  alt={item.productTemplate.title}
+                  fit="contain"
+                  preview
+                  className="size-24 shrink-0 rounded-lg border"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">
+                    {item.productTemplate.title}
                   </p>
-                ) : null}
-                {item.nonPurchaseReason ? (
-                  <p className="mt-2 text-sm text-destructive">
-                    未购买：{item.nonPurchaseReason}
-                  </p>
-                ) : null}
+                  {item.productTemplate.description ? (
+                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                      {item.productTemplate.description}
+                    </p>
+                  ) : null}
+                  {item.nonPurchaseReason ? (
+                    <p className="mt-2 text-sm text-destructive">
+                      未购买：{item.nonPurchaseReason}
+                    </p>
+                  ) : null}
+                </div>
               </div>
-              <dl className="grid shrink-0 grid-cols-3 gap-5 text-center text-sm">
-                <QuantityMetric label="需求" value={item.requiredQuantity} />
-                <QuantityMetric label="采购" value={item.purchasedQuantity} />
-                <QuantityMetric label="分发" value={item.distributedQuantity} />
-              </dl>
-              <div className="w-32 shrink-0 text-right">
-                <p className="font-semibold tabular-nums">
-                  {item.purchasedQuantity === null
-                    ? "待结算"
-                    : formatPrice(item.subtotalCents)}
-                </p>
-                {item.actualUnitPriceCents !== null ? (
-                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                    实际单价 {formatPrice(item.actualUnitPriceCents)}
+              <div className="flex flex-wrap items-start justify-between gap-4 border-t pt-3 xl:shrink-0 xl:flex-nowrap xl:border-t-0 xl:pt-0">
+                <dl className="grid shrink-0 grid-cols-3 gap-5 text-center text-sm">
+                  <QuantityMetric label="需求" value={item.requiredQuantity} />
+                  <QuantityMetric label="采购" value={item.purchasedQuantity} />
+                  <QuantityMetric
+                    label="分发"
+                    value={item.distributedQuantity}
+                  />
+                </dl>
+                <div className="min-w-32 shrink-0 text-right">
+                  <p className="font-semibold tabular-nums">
+                    {item.purchasedQuantity === null
+                      ? "待结算"
+                      : formatPrice(item.subtotalCents)}
                   </p>
-                ) : null}
-                <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                  跑腿费 {formatPrice(item.serviceFeePerUnitCents)} / 件
-                </p>
+                  {item.actualUnitPriceCents !== null ? (
+                    <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                      实际单价 {formatPrice(item.actualUnitPriceCents)}
+                    </p>
+                  ) : null}
+                  <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                    跑腿费 {formatPrice(item.serviceFeePerUnitCents)} / 件
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -454,17 +461,23 @@ function AmountSummaryCard({ order }: { order: BuyerErrandOrderDetail }) {
               ? "预估商品金额"
               : "商品金额"}
           </dt>
-          <dd>{formatPrice(amount.productAmountCents)}</dd>
+          <dd className="text-right tabular-nums">
+            {formatPrice(amount.productAmountCents)}
+          </dd>
           <dt className="text-muted-foreground">跑腿费</dt>
-          <dd>{formatPrice(amount.serviceFeeCents)}</dd>
+          <dd className="text-right tabular-nums">
+            {formatPrice(amount.serviceFeeCents)}
+          </dd>
           {amount.packagingShareCents > 0 ? (
             <>
               <dt className="text-muted-foreground">分摊包装费</dt>
-              <dd>{formatPrice(amount.packagingShareCents)}</dd>
+              <dd className="text-right tabular-nums">
+                {formatPrice(amount.packagingShareCents)}
+              </dd>
             </>
           ) : null}
           <dt className="border-t pt-3 font-medium">合计</dt>
-          <dd className="border-t pt-3 text-lg font-semibold text-primary">
+          <dd className="border-t pt-3 text-right text-lg font-semibold tabular-nums text-primary">
             {formatPrice(amount.totalAmountCents)}
           </dd>
         </dl>

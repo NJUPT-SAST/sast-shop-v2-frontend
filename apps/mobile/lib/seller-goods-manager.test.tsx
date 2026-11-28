@@ -446,4 +446,14 @@ describe("seller goods management", () => {
       expect.anything(),
     );
   });
+
+  it("shows a publish CTA when the seller has no listed goods", async () => {
+    vi.mocked(listSellerSpotGoods).mockResolvedValueOnce(page([]));
+    await render();
+    expect(container.textContent).toContain("暂无上架商品");
+    const link = Array.from(container.querySelectorAll("a")).find((element) =>
+      element.textContent?.includes("上架现货"),
+    );
+    expect(link?.getAttribute("href")).toBe("/publish/spot");
+  });
 });

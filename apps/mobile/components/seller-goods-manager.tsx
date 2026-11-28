@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "@/components/mobile-link";
 import { useMobileRouter as useRouter } from "@/components/mobile-navigation-feedback";
 import {
   getSpotGoods,
@@ -10,7 +11,7 @@ import {
   type SpotGoods,
 } from "@sast-shop/api";
 import { formatPrice } from "@sast-shop/domain";
-import { RiArrowRightSLine, RiEditLine } from "@remixicon/react";
+import { RiAddLine, RiArrowRightSLine, RiEditLine } from "@remixicon/react";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import {
   useInfinitePage,
@@ -29,6 +30,7 @@ import {
   ResponsiveDialogTitle,
 } from "@workspace/ui/components/responsive-dialog";
 import { waitForDrawerHistoryCleanup } from "@workspace/ui/lib/drawer-history";
+import { cn } from "@workspace/ui/lib/utils";
 import { loadCurrentUser } from "@/lib/current-user";
 import { BrandIllustration } from "./brand-illustration";
 import { InfiniteListStatus } from "./infinite-list-status";
@@ -208,7 +210,10 @@ function SellerGoodsList({
                 soldOut={goods.stock === 0}
                 src={goods.product.mainImageUrl}
                 alt={goods.product.title}
-                className="size-16 shrink-0 rounded-lg"
+                className={cn(
+                  "size-16 shrink-0 rounded-lg",
+                  goods.stock === -1 && "opacity-60",
+                )}
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span className="truncate text-sm font-medium">
@@ -218,10 +223,18 @@ function SellerGoodsList({
                   {goods.product.description}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-primary">
+                  <span className="text-sm font-semibold tabular-nums text-primary">
                     {formatPrice(goods.salePriceCents)}
                   </span>
-                  <Badge variant="secondary">
+                  <Badge
+                    variant={
+                      goods.stock === -1
+                        ? "neutral"
+                        : goods.stock === 0
+                          ? "warning"
+                          : "secondary"
+                    }
+                  >
                     {goods.stock === -1
                       ? "已下架"
                       : goods.stock === 0
@@ -242,6 +255,14 @@ function SellerGoodsList({
         <Empty
           illustration={<BrandIllustration name="spot-empty" size={112} />}
           title="暂无上架商品"
+          action={
+            <Button asChild size="touch">
+              <Link href="/publish/spot">
+                <RiAddLine data-icon="inline-start" aria-hidden="true" />
+                上架现货
+              </Link>
+            </Button>
+          }
         />
       ) : null}
       {resource.data ? (
@@ -264,7 +285,7 @@ function SellerGoodsList({
         }}
       >
         {selected ? (
-          <ResponsiveDialogContent className="max-h-[88dvh] overflow-hidden px-4 pb-4">
+          <ResponsiveDialogContent className="max-h-[88dvh] overflow-hidden px-4 pb-0 md:pb-6">
             <ResponsiveDialogHeader className="px-0 text-left">
               <ResponsiveDialogTitle>
                 {confirmingDelist ? "确认下架商品" : "编辑现货商品"}
@@ -305,7 +326,10 @@ function SellerGoodsList({
                     soldOut={(detail ?? selected).stock === 0}
                     src={(detail ?? selected).product.mainImageUrl}
                     alt=""
-                    className="size-12 shrink-0 rounded-lg"
+                    className={cn(
+                      "size-12 shrink-0 rounded-lg",
+                      (detail ?? selected).stock === -1 && "opacity-60",
+                    )}
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <span className="truncate font-medium leading-5">
@@ -397,7 +421,7 @@ function GoodsEditorSkeleton() {
           </div>
         ))}
       </div>
-      <ResponsiveDialogFooter className="shrink-0 border-t pb-0">
+      <ResponsiveDialogFooter className="shrink-0 border-t">
         <Skeleton className="h-11 w-full" />
       </ResponsiveDialogFooter>
     </>

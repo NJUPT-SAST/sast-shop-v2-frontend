@@ -7,7 +7,6 @@ import { useMobileRouter as useRouter } from "@/components/mobile-navigation-fee
 import {
   RiAlipayLine,
   RiArrowDownSLine,
-  RiArrowUpSLine,
   RiWechatPayLine,
 } from "@remixicon/react";
 import {
@@ -34,6 +33,11 @@ import {
 } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@workspace/ui/components/collapsible";
 import { Empty } from "@workspace/ui/components/empty";
 import { BrandIllustration } from "@/components/brand-illustration";
 import { PaymentCodeHelp } from "@workspace/ui/components/payment-code-help";
@@ -45,6 +49,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@workspace/ui/components/responsive-dialog";
+import { cn } from "@workspace/ui/lib/utils";
 import { toast } from "sonner";
 
 import { MobileFixedFooter } from "@/components/mobile-fixed-footer";
@@ -56,6 +61,7 @@ export type CollectingPaymentViewProps = {
   detail: CollectingPaymentDetail;
   taskId: string;
   taskUpdatedAt: string | null;
+  storeName?: string;
   billingNotice?: boolean;
 };
 
@@ -178,9 +184,15 @@ function CollectingPaymentViewContent({
   detail,
   taskId,
   taskUpdatedAt,
+  storeName,
   billingNotice = false,
 }: CollectingPaymentViewProps) {
   const router = useRouter();
+  const resolvedStoreName =
+    storeName?.trim() ||
+    ("storeName" in detail && typeof detail.storeName === "string"
+      ? detail.storeName.trim()
+      : "");
   const { ensureAgreement } = useTransactionAgreement();
   const submittingRef = useRef(false);
   const confirmingRef = useRef(false);
@@ -402,19 +414,20 @@ function CollectingPaymentViewContent({
           {list.map((bill) => {
             const expandKey = collectingBillKey(bill);
             const isExpanded = expandedBillKey === expandKey;
+            const detailId = `payment-bill-${bill.billId ?? bill.requesterId}`;
             return (
-              <div
+              <Collapsible
                 key={expandKey}
+                open={isExpanded}
+                onOpenChange={(open) =>
+                  setExpandedBillKey(open ? expandKey : null)
+                }
                 className="rounded-lg border bg-card overflow-hidden"
               >
-                <button
+                <CollapsibleTrigger
                   type="button"
-                  aria-controls={`payment-bill-${bill.billId ?? bill.requesterId}`}
-                  aria-expanded={isExpanded}
-                  className="flex w-full items-center gap-3 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() =>
-                    setExpandedBillKey(isExpanded ? null : expandKey)
-                  }
+                  aria-controls={detailId}
+                  className="flex w-full cursor-pointer items-center gap-3 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <Avatar className="size-10 shrink-0">
                     <AvatarImage
@@ -443,19 +456,18 @@ function CollectingPaymentViewContent({
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {getStatusBadge(bill.paymentStatus)}
-                    {isExpanded ? (
-                      <RiArrowUpSLine className="size-4 text-muted-foreground" />
-                    ) : (
-                      <RiArrowDownSLine className="size-4 text-muted-foreground" />
-                    )}
+                    <RiArrowDownSLine
+                      aria-hidden="true"
+                      className={cn(
+                        "size-4 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+                        isExpanded && "rotate-180",
+                      )}
+                    />
                   </div>
-                </button>
+                </CollapsibleTrigger>
 
-                {isExpanded && (
-                  <div
-                    id={`payment-bill-${bill.billId ?? bill.requesterId}`}
-                    className="border-t px-3 pb-3"
-                  >
+                <CollapsibleContent id={detailId}>
+                  <div className="border-t px-3 pb-3">
                     <div className="mt-3 flex flex-col gap-3 tabular-nums">
                       {bill.items.map((item) => (
                         <PaymentItemBreakdown
@@ -464,14 +476,17 @@ function CollectingPaymentViewContent({
                         />
                       ))}
                       <div className="mt-1 flex flex-col gap-1 pt-2 text-sm">
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">
-                            支付平台
-                          </span>
-                          <PaymentChannelDisplay
-                            channel={bill.paymentChannel}
-                          />
-                        </div>
+                        {bill.paymentStatus !== "pending" ||
+                        bill.paymentChannel ? (
+                          <div className="flex justify-between gap-3">
+                            <span className="text-muted-foreground">
+                              支付平台
+                            </span>
+                            <PaymentChannelDisplay
+                              channel={bill.paymentChannel}
+                            />
+                          </div>
+                        ) : null}
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">商品费</span>
                           <span>{formatPrice(bill.productAmountCents)}</span>
@@ -504,45 +519,43 @@ function CollectingPaymentViewContent({
                         </div>
                       </div>
                     </div>
+                  </div>
+                </CollapsibleContent>
 
-                    {bill.paymentStatus === "pending_confirmation" && (
-                      <div className="mt-3">
-                        <Button
-                          type="button"
-                          size="touch"
-                          className="w-full"
-                          onClick={() =>
-                            setDialog({ type: "confirm_bill", bill })
-                          }
-                          disabled={
-                            confirmingBillId !== null ||
-                            submitting ||
-                            taskNeedsVerification ||
-                            billNeedsVerification(bill) ||
-                            !bill.billId ||
-                            !bill.billUpdatedAt
-                          }
-                        >
-                          {confirmingBillId === bill.requesterId
-                            ? "处理中"
-                            : "确认收款"}
-                        </Button>
-                        {!bill.billId || !bill.billUpdatedAt ? (
-                          <Button
-                            type="button"
-                            size="touch"
-                            variant="outline"
-                            className="mt-2 w-full"
-                            onClick={() => router.refresh()}
-                          >
-                            刷新账单
-                          </Button>
-                        ) : null}
-                      </div>
-                    )}
+                {bill.paymentStatus === "pending_confirmation" && (
+                  <div className="border-t px-3 py-2.5">
+                    <Button
+                      type="button"
+                      size="touch"
+                      className="w-full"
+                      onClick={() => setDialog({ type: "confirm_bill", bill })}
+                      disabled={
+                        confirmingBillId !== null ||
+                        submitting ||
+                        taskNeedsVerification ||
+                        billNeedsVerification(bill) ||
+                        !bill.billId ||
+                        !bill.billUpdatedAt
+                      }
+                    >
+                      {confirmingBillId === bill.requesterId
+                        ? "处理中"
+                        : "确认收款"}
+                    </Button>
+                    {!bill.billId || !bill.billUpdatedAt ? (
+                      <Button
+                        type="button"
+                        size="touch"
+                        variant="outline"
+                        className="mt-2 w-full"
+                        onClick={() => router.refresh()}
+                      >
+                        刷新账单
+                      </Button>
+                    ) : null}
                   </div>
                 )}
-              </div>
+              </Collapsible>
             );
           })}
         </div>
@@ -552,9 +565,14 @@ function CollectingPaymentViewContent({
 
   return (
     <div className="flex flex-1 flex-col gap-5 py-5">
-      <div className="flex items-center gap-2">
+      <section className="flex flex-col gap-0.5">
         <h1 className="text-lg font-semibold leading-7">支付核对</h1>
-      </div>
+        {resolvedStoreName ? (
+          <p className="truncate text-sm text-muted-foreground">
+            {resolvedStoreName}
+          </p>
+        ) : null}
+      </section>
 
       {taskNeedsVerification ||
       bills.some(
@@ -580,6 +598,7 @@ function CollectingPaymentViewContent({
             type="button"
             size="touch"
             variant="outline"
+            className="mt-2"
             onClick={() => router.refresh()}
           >
             刷新账单
@@ -606,6 +625,7 @@ function CollectingPaymentViewContent({
             type="button"
             size="touch"
             variant="outline"
+            className="mt-2"
             onClick={() => router.refresh()}
           >
             刷新账单

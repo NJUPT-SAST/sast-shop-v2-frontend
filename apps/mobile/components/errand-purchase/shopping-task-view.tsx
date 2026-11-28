@@ -37,6 +37,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@workspace/ui/components/responsive-dialog";
+import { Spinner } from "@workspace/ui/components/spinner";
 import { toast } from "sonner";
 
 import { ManagedImage } from "@/components/managed-image";
@@ -555,7 +556,13 @@ function ShoppingItemCard({
       >
         <Checkbox
           id={checkboxId}
-          checked={recorded}
+          checked={
+            item.purchasedQuantity === item.requiredQuantity
+              ? true
+              : recorded
+                ? "indeterminate"
+                : false
+          }
           disabled={disabled}
           aria-label={
             recorded
@@ -593,7 +600,15 @@ function ShoppingItemCard({
               截止时间 {formatDeadline(item.deadline)}
             </ItemDescription>
           ) : null}
-          {saving ? <span role="status">保存中，请稍候</span> : null}
+          {saving ? (
+            <span
+              role="status"
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            >
+              <Spinner className="size-3" aria-hidden="true" />
+              保存中，请稍候
+            </span>
+          ) : null}
         </ItemContent>
         <RiEditLine
           className="size-4 shrink-0 text-muted-foreground"

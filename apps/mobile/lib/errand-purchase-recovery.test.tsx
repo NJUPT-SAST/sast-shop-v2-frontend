@@ -477,6 +477,49 @@ describe("errand purchase refresh recovery", () => {
     },
   );
 
+  it("hides payment platform on unpaid bills without a channel, shows storeName, and surfaces direct confirm action", async () => {
+    await render(
+      <CollectingPaymentView
+        dataSource="local"
+        connectBaseUrl="http://127.0.0.1:1327"
+        detail={{
+          ...collectingDetail,
+          bills: [
+            {
+              ...bill,
+              billId: "9101",
+              requesterId: "1001",
+              paymentStatus: "pending_confirmation",
+            },
+            {
+              ...bill,
+              billId: "9102",
+              requesterId: "1002",
+              requesterName: "陈同学",
+              paymentStatus: "pending",
+              paymentChannel: null,
+            },
+          ],
+        }}
+        taskId="7004"
+        taskUpdatedAt={collectingDetail.taskUpdatedAt}
+        storeName="SAST 小卖部"
+      />,
+    );
+
+    expect(container.textContent).toContain("SAST 小卖部");
+    // Direct confirm button is visible without expanding the pending_confirmation bill
+    expect(getButton("确认收款")).toBeDefined();
+
+    const unpaidToggle = container.querySelector<HTMLButtonElement>(
+      '[aria-controls="payment-bill-9102"]',
+    );
+    await act(async () => unpaidToggle!.click());
+    const unpaidDetail = container.querySelector("#payment-bill-9102");
+    expect(unpaidDetail?.textContent).not.toContain("支付平台");
+    expect(unpaidDetail?.textContent).not.toContain("未提供");
+  });
+
   it("keeps price editing separate from requester expansion", async () => {
     getDistributingTaskDetail.mockResolvedValue(distributingDetail);
     const view = (mode: "pending_distributing" | "distributing") => (
@@ -1165,5 +1208,106 @@ describe("distribution requester actions", () => {
       "false",
     );
     expect(container.textContent).not.toContain("已分发 1 件");
+  });
+
+  it("shows remaining unpriced count, unpurchased items, and defers empty price validation error until submit", async () => {
+    const item = distributingDetail.items[0]!;
+    await render(
+      distributionView(
+        {
+          ...distributingDetail,
+          items: [
+            { ...item, actualUnitPriceCents: null },
+            {
+              ...item,
+              errandTaskItemId: "7202",
+              title: "缺货面包",
+              purchasedQuantity: 0,
+              actualUnitPriceCents: null,
+            },
+          ],
+        },
+        "pending_distributing",
+      ),
+    );
+
+    expect(container.textContent).toContain("缺货面包");
+    expect(container.textContent).toContain("未采购");
+    const cta = getButton("还有 1 种商品待填单价");
+    expect(cta?.disabled).toBe(true);
+
+    const priceButton = getAction("修改矿泉水的单价");
+    await act(async () => priceButton!.click());
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+
+    await click("保存单价");
+    expect(updateActualPrice).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "请输入实际单价",
+    );
+  });
+
+  it("shows explicit validation feedback in partial distribution and allows revoking via text button", async () => {
+    const item = distributingDetail.items[0]!;
+    await render(
+      distributionView({
+        ...distributingDetail,
+        items: [
+          {
+            ...item,
+            purchasedQuantity: 2,
+            requesters: [{ ...item.requesters[0]!, quantity: 3 }],
+          },
+        ],
+      }),
+    );
+    await expandDistributionItem();
+    expect(getAction("李同学部分分发")?.textContent?.trim()).toBe("部分");
+    expect(getAction("李同学不分发")?.textContent?.trim()).toBe("不发");
+
+    await act(async () => getAction("李同学部分分发")!.click());
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+
+    const input = container.querySelector<HTMLInputElement>(
+      "#partial-distribution-quantity",
+    )!;
+    const setDraft = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+
+    await setDraft("0");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "分发数量至少为 1 件",
+    );
+    await setDraft("3");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "当前最多可分发 2 件",
+    );
+    await setDraft("1.5");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "请输入 1 至 2 之间的整数",
+    );
+
+    await setDraft("2");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    saveDistributingAssignment
+      .mockResolvedValueOnce({ assignmentUpdatedAt: "2026-07-18T02:00:01Z" })
+      .mockResolvedValueOnce({ assignmentUpdatedAt: "2026-07-18T02:00:02Z" });
+    await click("记录分发数量");
+
+    const revokeButton = getAction("撤销李同学的分发记录");
+    expect(revokeButton?.textContent?.trim()).toBe("撤销");
+    await act(async () => revokeButton!.click());
+    expect(saveDistributingAssignment).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ distributedQuantity: -1 }),
+      expect.any(Object),
+    );
   });
 });

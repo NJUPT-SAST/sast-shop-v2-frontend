@@ -751,7 +751,7 @@ export function OrdersView({
           >
             <SelectTrigger
               aria-label={pocketTab ? "Pocket视角" : "订单视角"}
-              className="h-11 w-fit shrink-0 gap-2 border-transparent bg-transparent shadow-none"
+              className="h-9 w-fit shrink-0 gap-1.5 rounded-full border-transparent bg-secondary/75 px-3 text-sm font-medium shadow-none"
             >
               <SelectValue />
             </SelectTrigger>
@@ -805,7 +805,7 @@ export function OrdersView({
             type="button"
             variant={filters.status === "all" ? "default" : "outline"}
             size="sm"
-            className="h-8 shrink-0 rounded-full px-3 text-xs"
+            className="h-9 shrink-0 rounded-full px-3 text-xs"
             aria-pressed={filters.status === "all"}
             onClick={() => updateFilters({ status: "all" })}
           >
@@ -838,7 +838,7 @@ export function OrdersView({
                     key={option.value}
                     value={option.value}
                     aria-label={`筛选${option.label}订单`}
-                    className="h-8 min-w-0 rounded-full px-3 text-xs"
+                    className="h-9 min-w-0 rounded-full px-3 text-xs"
                   >
                     {option.label}
                   </ToggleGroupItem>
@@ -1050,17 +1050,9 @@ function OrderCard({ order }: { order: RenderableOrder }) {
             {getStatusLabel(order.status, order.view)}
           </Badge>
         </div>
-        {order.store || order.orderNo ? (
+        {order.store ? (
           <p className="min-w-0 truncate text-sm text-muted-foreground">
             {order.store}
-            {order.store && order.orderNo ? (
-              <span aria-hidden="true"> · </span>
-            ) : null}
-            {order.orderNo ? (
-              <span className="font-mono text-xs tabular-nums">
-                {order.orderNo}
-              </span>
-            ) : null}
           </p>
         ) : null}
       </CardHeader>
@@ -1073,9 +1065,6 @@ function OrderCard({ order }: { order: RenderableOrder }) {
               {order.quantity !== null ? ` × ${order.quantity}` : null}
             </p>
           ) : null}
-          {order.itemCount > 1 ? (
-            <p className="text-muted-foreground">共 {order.itemCount} 种商品</p>
-          ) : null}
           {formatOrderDate(order.createdAt) ? (
             <p className="text-xs text-muted-foreground">
               创建于 {formatOrderDate(order.createdAt)}
@@ -1083,19 +1072,26 @@ function OrderCard({ order }: { order: RenderableOrder }) {
           ) : null}
         </div>
       </CardContent>
-      <CardFooter className="min-w-0 justify-between gap-3 border-t bg-muted/30 px-4 py-3">
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-          {order.summary}
-        </p>
-        {order.amount !== null ? (
-          <div className="flex shrink-0 items-baseline gap-1 text-right">
-            <span className="text-xs text-muted-foreground">合计</span>
-            <span className="text-lg font-semibold tabular-nums text-primary">
-              {formatPrice(order.amount)}
-            </span>
-          </div>
-        ) : null}
-      </CardFooter>
+      {(order.summary &&
+        !(order.unitPriceCents !== null && order.quantity !== null)) ||
+      order.amount !== null ? (
+        <CardFooter className="min-w-0 justify-between gap-3 border-t bg-muted/30 px-4 py-3">
+          {order.summary &&
+          !(order.unitPriceCents !== null && order.quantity !== null) ? (
+            <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+              {order.summary}
+            </p>
+          ) : null}
+          {order.amount !== null ? (
+            <div className="ml-auto flex shrink-0 items-baseline gap-1 text-right">
+              <span className="text-xs text-muted-foreground">合计</span>
+              <span className="text-lg font-semibold tabular-nums text-primary">
+                {formatPrice(order.amount)}
+              </span>
+            </div>
+          ) : null}
+        </CardFooter>
+      ) : null}
       {navigating ? (
         <span className="absolute inset-0 flex items-center justify-center bg-card/70 backdrop-blur-[1px] motion-safe:animate-overlay-in">
           <Spinner className="size-5" />

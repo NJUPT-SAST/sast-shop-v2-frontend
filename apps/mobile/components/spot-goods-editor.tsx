@@ -371,9 +371,9 @@ export function SpotGoodsEditor({
     return (
       <>
         <p className="pb-4 text-sm text-muted-foreground">
-          下架后商品将不在商城展示，可在这里重新上架
+          确认下架“{latest.product.title}”吗？下架后商品将不在商城展示，可在这里重新上架。
         </p>
-        <ResponsiveDialogFooter className="shrink-0 border-t pb-0">
+        <ResponsiveDialogFooter className="shrink-0 border-t">
           <Button
             ref={cancelDelistRef}
             type="button"
@@ -470,12 +470,12 @@ export function SpotGoodsEditor({
           ) : null}
         </FieldGroup>
       </form>
-      <ResponsiveDialogFooter className="shrink-0 flex-row items-center justify-between gap-3 border-t pt-3 pb-0 sm:justify-between">
+      <ResponsiveDialogFooter className="shrink-0 flex-row items-center justify-between gap-3 border-t pt-3 sm:justify-between">
         {latest.stock !== -1 ? (
           <Button
             type="button"
             variant="destructive-text"
-            className="shrink-0 px-2"
+            className="!flex-none shrink-0 px-2"
             disabled={locked}
             onClick={() => changeDelistConfirmation(true)}
           >

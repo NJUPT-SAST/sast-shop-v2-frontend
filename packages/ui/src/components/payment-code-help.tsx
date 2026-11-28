@@ -41,7 +41,7 @@ function PaymentCodeHelp({
       type="button"
       variant="ghost"
       size="icon-xs"
-      className="size-6 text-muted-foreground"
+      className="relative min-h-6 min-w-6 size-6 text-muted-foreground after:absolute after:-inset-2 md:after:inset-0"
       aria-label="付款标识码说明"
     >
       <RiQuestionLine className="size-4" aria-hidden="true" />

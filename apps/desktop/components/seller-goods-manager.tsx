@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog";
+import { cn } from "@workspace/ui/lib/utils";
 import { loadCurrentUser } from "@/lib/current-user";
 import { BrandIllustration } from "./brand-illustration";
 import { InfiniteListStatus } from "@workspace/ui/components/infinite-list-status";
@@ -226,7 +227,10 @@ function SellerGoodsList({
                 src={goods.product.mainImageUrl}
                 alt={goods.product.title}
                 fit="contain"
-                className="size-16 shrink-0 rounded-lg"
+                className={cn(
+                  "size-16 shrink-0 rounded-lg",
+                  goods.stock === -1 && "opacity-60",
+                )}
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span className="truncate text-sm font-medium">
@@ -236,10 +240,18 @@ function SellerGoodsList({
                   {goods.product.description}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-primary">
+                  <span className="text-sm font-semibold tabular-nums text-primary">
                     {formatPrice(goods.salePriceCents)}
                   </span>
-                  <Badge variant="secondary">
+                  <Badge
+                    variant={
+                      goods.stock === -1
+                        ? "neutral"
+                        : goods.stock === 0
+                          ? "warning"
+                          : "secondary"
+                    }
+                  >
                     {goods.stock === -1
                       ? "已下架"
                       : goods.stock === 0
@@ -326,7 +338,10 @@ function SellerGoodsList({
                   src={(detail ?? selected).product.mainImageUrl}
                   alt=""
                   fit="contain"
-                  className="size-12 shrink-0 rounded-lg"
+                  className={cn(
+                    "size-12 shrink-0 rounded-lg",
+                    (detail ?? selected).stock === -1 && "opacity-60",
+                  )}
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="truncate font-medium leading-5">

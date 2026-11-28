@@ -43,6 +43,7 @@ export default async function GroupPurchasePaymentPage({
       connectBaseUrl={mobileAppConfig.connectBaseUrl}
       detail={detail}
       taskId={id}
+      storeName={state.task.storeName}
       taskUpdatedAt={detail.taskUpdatedAt ?? state.task.updatedAt}
       billingNotice={getNotice(query.notice) === "billing_generation_failed"}
     />

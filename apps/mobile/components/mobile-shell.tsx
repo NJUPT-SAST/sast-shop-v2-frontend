@@ -37,7 +37,7 @@ function MobileShellContent({ children }: { children: ReactNode }) {
   const isKeyboardOpen = useMobileKeyboard();
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] text-foreground">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background pt-[var(--mobile-safe-top)] text-foreground">
       <MobileScrollProvider>
         <MobileHeaderActionsProvider>
           <MobileHeader />

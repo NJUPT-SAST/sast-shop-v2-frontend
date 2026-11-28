@@ -309,7 +309,7 @@ export function AuthBootstrap({
 
   if (unsupported) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-muted/40 px-6 py-10">
+      <main className="flex min-h-dvh items-center justify-center bg-muted/40 px-6 pt-[calc(2.5rem+var(--mobile-safe-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
         <section className="flex w-full max-w-sm flex-col items-center text-center">
           <h1 className="text-xl font-semibold">请在飞书中打开应用</h1>
           <BrandIllustration
@@ -344,7 +344,7 @@ export function AuthBootstrap({
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-muted/40 px-6 py-10">
+    <main className="flex min-h-dvh items-center justify-center bg-muted/40 px-6 pt-[calc(2.5rem+var(--mobile-safe-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
       <section className="flex w-full max-w-sm flex-col items-center text-center">
         <BrandIllustration
           name="login"

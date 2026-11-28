@@ -202,4 +202,68 @@ describe("orders view tail status", () => {
     );
     expect(loadMore).toHaveBeenCalledTimes(1);
   });
+
+  it("omits orderNo and avoids redundant item count repetition on brief cards", async () => {
+    const spotOrder: SpotOrder = {
+      id: "5001",
+      orderNo: "SO-5001",
+      store: {
+        id: "3001",
+        name: "SAST 小卖部",
+        address: "",
+        logoUrl: "",
+        themeColor: "#c9431f",
+      },
+      productTitle: "矿泉水",
+      productDescription: "",
+      productImageUrl: "",
+      quantity: 2,
+      unitPriceCents: 200,
+      totalAmountCents: 400,
+      seller: null,
+      status: "pending_payment",
+      createdAt: "2026-07-18T02:00:00Z",
+      paidAt: null,
+      completedAt: null,
+      cancelledAt: null,
+      bill: undefined,
+    };
+    window.history.replaceState(null, "", "/orders?type=spot&view=buyer");
+    await act(async () =>
+      root.render(
+        <OrdersView
+          dataSource="mock"
+          connectBaseUrl="http://127.0.0.1:6660"
+          initialFilters={{
+            type: "spot",
+            view: "buyer",
+            status: "all",
+            query: "",
+          }}
+          spotBuyerPage={{
+            items: [spotOrder],
+            currentPage: 1,
+            pageSize: 10,
+            totalCount: 1,
+            hasMore: false,
+          }}
+          spotSellerPage={emptyPage<SpotOrder>()}
+          buyerErrandPage={emptyPage<BuyerErrandOrder>()}
+          errandTaskPage={emptyPage<ErrandTaskBrief>()}
+          errors={{
+            spotBuyer: false,
+            spotSeller: false,
+            errandParticipant: false,
+            errandCaptain: false,
+          }}
+        />,
+      ),
+    );
+
+    expect(container.textContent).toContain("矿泉水");
+    expect(container.textContent).toContain("SAST 小卖部");
+    expect(container.textContent).toContain("¥2 × 2");
+    expect(container.textContent).not.toContain("SO-5001");
+    expect(container.textContent).not.toContain("2 件商品");
+  });
 });

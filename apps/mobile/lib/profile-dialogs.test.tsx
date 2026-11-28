@@ -230,6 +230,38 @@ describe("address form failures", () => {
     ).not.toBeNull();
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
+
+  it("exposes visible set-default, edit, and delete actions directly on address cards", async () => {
+    const secondaryAddress = {
+      ...address,
+      id: "1002",
+      recipientName: "备用联系人",
+      detailAddress: "南邮三牌楼校区教学主楼",
+      isDefault: false,
+    };
+    addressResponse = () =>
+      jsonResponse({ shippingAddresses: [secondaryAddress] });
+    await renderProvider();
+    await click("打开地址簿");
+
+    expect(container.textContent).toContain("设为默认");
+    expect(container.textContent).toContain("编辑");
+    expect(container.textContent).toContain("删除");
+
+    await click("设为默认");
+    expect(requests.some((request) => request.path === updateAddressPath)).toBe(
+      true,
+    );
+
+    await click("编辑");
+    expect(container.textContent).toContain("编辑地址");
+    await click("取消");
+
+    await click("删除");
+    expect(container.textContent).toContain(
+      "删除后，这个收货地址不会再出现在地址簿中。",
+    );
+  });
 });
 
 afterEach(async () => {
@@ -273,11 +305,11 @@ describe("profile drawer loading", () => {
 
     expect(requests).toEqual([{ path: qrPath, body: {} }]);
     expect(
-      container.querySelector('[aria-label="更改微信支付收款码"]'),
-    ).not.toBeNull();
+      container.querySelector('[aria-label="更改微信支付收款码"]')?.textContent,
+    ).toContain("点击更换收款码");
     expect(
-      container.querySelector('[aria-label="上传支付宝收款码"]'),
-    ).not.toBeNull();
+      container.querySelector('[aria-label="上传支付宝收款码"]')?.textContent,
+    ).toContain("点击上传收款码");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 

@@ -218,6 +218,9 @@ describe("shopping task checklist", () => {
         itemUpdatedAt: water.updatedAt,
       }),
     );
+    expect(
+      getCheckbox("将矿泉水恢复为待采购").getAttribute("aria-checked"),
+    ).toBe("mixed");
 
     await click(getButton("修改面包的采购结果"));
     expect(quantity().value).toBe("1");
@@ -237,7 +240,7 @@ describe("shopping task checklist", () => {
       }),
     );
     expect(getCheckbox("将面包恢复为待采购").getAttribute("aria-checked")).toBe(
-      "true",
+      "mixed",
     );
   });
 

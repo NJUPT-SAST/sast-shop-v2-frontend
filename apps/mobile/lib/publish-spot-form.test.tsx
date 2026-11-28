@@ -155,13 +155,13 @@ describe("publish spot scan recovery", () => {
     expect(container.textContent).toContain("矿泉水");
   });
 
-  it("keeps manual entry hidden until the Feishu SDK is ready and scanning succeeds", async () => {
+  it("offers manual barcode entry while waiting for Feishu SDK and still allows scanning when ready", async () => {
     vi.stubGlobal("h5sdk", undefined);
     vi.stubGlobal("tt", undefined);
     await renderForm("scan");
 
     expect(container.querySelector("#barcode")).toBeNull();
-    expect(container.textContent).not.toContain("手动输入");
+    expect(container.textContent).toContain("手动输入条码");
     expect(scanLarkBarcode).not.toHaveBeenCalled();
     vi.stubGlobal("h5sdk", {});
     vi.stubGlobal("tt", {});
@@ -194,19 +194,37 @@ describe("publish spot scan recovery", () => {
     expect(container.textContent).toContain("矿泉水");
   });
 
-  it("keeps manual entry hidden after cancellation and allows scanning again", async () => {
+  it("offers manual entry and retry after scan cancellation", async () => {
     vi.mocked(scanLarkBarcode).mockRejectedValueOnce(new Error("cancelled"));
     await renderForm("scan");
 
-    expect(container.textContent).toContain("已取消扫码，可以重试");
+    expect(container.textContent).toContain("已取消扫码，可以重试或手动输入条码");
     expect(container.querySelector("#barcode")).toBeNull();
-    expect(container.textContent).not.toContain("手动输入");
+    expect(container.textContent).toContain("手动输入条码");
     vi.mocked(scanLarkBarcode).mockResolvedValueOnce("690000000001");
     await click("再次扫码");
     expect(scanLarkBarcode).toHaveBeenCalledTimes(2);
     expect(container.querySelector<HTMLInputElement>("#barcode")?.value).toBe(
       "690000000001",
     );
+  });
+
+  it("switches from scan card to manual barcode input on click", async () => {
+    vi.mocked(scanLarkBarcode).mockRejectedValueOnce(new Error("cancelled"));
+    vi.mocked(getProductTemplatesByBarcode).mockResolvedValue([match]);
+    await renderForm("scan");
+
+    await click("手动输入条码");
+    expect(container.querySelector<HTMLInputElement>("#barcode")).not.toBeNull();
+    await enterBarcode("690000000001");
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
+    });
+    expect(getProductTemplatesByBarcode).toHaveBeenCalledWith(
+      "690000000001",
+      expect.objectContaining({ dataSource: "mock" }),
+    );
+    expect(container.textContent).toContain("矿泉水");
   });
 
   it("retries after an SDK failure", async () => {
@@ -240,17 +258,20 @@ describe("publish spot scan recovery", () => {
     expect(container.textContent).toContain("请先上传收款码");
   });
 
-  it("keeps a scanned barcode editable after clearing and changing it", async () => {
+  it("keeps a scanned barcode editable after clearing and changing it, with an inline re-scan action", async () => {
     vi.mocked(scanLarkBarcode).mockResolvedValueOnce("690000000001");
     await renderForm("scan");
     expect(container.querySelector<HTMLInputElement>("#barcode")?.value).toBe(
       "690000000001",
     );
+    const rescanButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="扫码填写商品条码"]',
+    );
+    expect(rescanButton).not.toBeNull();
     await enterBarcode("");
     expect(container.querySelector<HTMLInputElement>("#barcode")?.value).toBe(
       "",
     );
-    expect(container.textContent).not.toContain("手动输入");
     await enterBarcode("690000000002");
     await act(async () => {
       await new Promise((resolve) => window.setTimeout(resolve, 350));
@@ -265,13 +286,39 @@ describe("publish spot scan recovery", () => {
     expect(scanLarkBarcode).toHaveBeenCalledOnce();
   });
 
+  it("shows a link to seller goods management alongside continue-publishing after publish succeeds", async () => {
+    vi.mocked(getProductTemplatesByBarcode).mockResolvedValue([match]);
+    vi.mocked(listPaymentQrCodes).mockResolvedValue([
+      { id: "1", channel: "wechat", content: "wxp://qr" },
+    ]);
+    vi.mocked(createSpotGoods).mockResolvedValue({
+      id: "5001",
+      sellerId: "42",
+      sellerName: "张同学",
+      sellerAvatarUrl: "",
+      salePriceCents: 200,
+      stock: 1,
+      updatedAt: "2026-07-18T02:00:00Z",
+      product: match.productTemplate,
+    });
+    await renderForm("manual", "690000000001");
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
+    });
+    await click("上架商品");
+
+    expect(container.textContent).toContain("已上架矿泉水");
+    const manageLink = Array.from(container.querySelectorAll("a")).find(
+      (element) => element.textContent === "查看我上架的商品",
+    );
+    expect(manageLink?.getAttribute("href")).toBe("/profile/goods");
+  });
+
   it.each(["", "invalid"])(
-    "hides manual barcode input for a legacy manual entry without a valid initial barcode (%s)",
+    "opens editable barcode input directly for manual entry (%s)",
     async (initialBarcode) => {
       await renderForm("manual", initialBarcode);
-      expect(container.querySelector("#barcode")).toBeNull();
-      expect(container.textContent).not.toContain("手动输入");
-      expect(container.textContent).toContain("开始扫码");
+      expect(container.querySelector("#barcode")).not.toBeNull();
       expect(scanLarkBarcode).not.toHaveBeenCalled();
       expect(getProductTemplatesByBarcode).not.toHaveBeenCalled();
     },

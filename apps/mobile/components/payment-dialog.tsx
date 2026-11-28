@@ -29,7 +29,6 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@workspace/ui/components/responsive-dialog";
-import { Separator } from "@workspace/ui/components/separator";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
   Tabs,
@@ -273,8 +272,8 @@ function PaymentDialogBody({
   }
 
   return (
-    <ResponsiveDialogContent className="max-h-[94dvh] overflow-hidden px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-md">
-      <ResponsiveDialogHeader className="px-0 py-3">
+    <ResponsiveDialogContent className="max-h-[min(92dvh,calc(100dvh-var(--mobile-safe-top)-0.5rem))] overflow-hidden px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-md">
+      <ResponsiveDialogHeader className="px-0 py-2.5">
         <ResponsiveDialogTitle className="text-lg">支付</ResponsiveDialogTitle>
         <ResponsiveDialogDescription className="sr-only">
           支付状态
@@ -309,7 +308,7 @@ function PaymentDialogBody({
           />
         ) : null}
         {status === "ready" ? (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             <PaymentBillSummary
               amountCents={amountCents}
               payeeName={payeeName}
@@ -363,7 +362,7 @@ function PaymentDialogBody({
                     className="mt-2 motion-safe:animate-overlay-in"
                   >
                     <div
-                      className="flex flex-col gap-4"
+                      className="flex flex-col gap-3"
                       onTouchStart={handleTouchStart}
                       onTouchEnd={handleTouchEnd}
                       onTouchCancel={() => {
@@ -372,14 +371,15 @@ function PaymentDialogBody({
                     >
                       <div
                         className={cn(
-                          "flex flex-col items-center gap-3",
-                          panelHasQrCode && "rounded-lg bg-muted p-3",
+                          "flex flex-col items-center gap-2.5",
+                          panelHasQrCode && "rounded-lg bg-muted p-2.5",
                         )}
                       >
                         {panelQrCodeContent ? (
                           <PaymentQrCode
                             content={panelQrCodeContent}
                             channel={value}
+                            size={164}
                             canvasRef={(canvas) => {
                               qrCanvasRefs.current[value] = canvas;
                             }}
@@ -395,13 +395,12 @@ function PaymentDialogBody({
                         )}
                       </div>
 
-                      <Separator />
-
                       <div className="grid gap-2">
                         {canOpenAlipay ? (
                           <>
                             <Button
                               type="button"
+                              variant="secondary"
                               disabled={submitting}
                               onClick={openAlipay}
                             >
@@ -415,34 +414,43 @@ function PaymentDialogBody({
                             </p>
                           </>
                         ) : null}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={!panelHasQrCode}
-                          onClick={saveQrCode}
-                        >
-                          {panelQrSaved ? (
-                            <RiCheckboxCircleLine data-icon="inline-start" />
-                          ) : (
-                            <RiDownload2Line data-icon="inline-start" />
-                          )}
-                          {panelQrSaved ? "收款码已保存" : "保存收款码"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant={panelQrSaved ? "secondary" : "outline"}
-                          disabled={!panelHasQrCode || !panelQrSaved}
-                          onClick={openScanner}
-                        >
-                          {panelScannerAttempted ? (
-                            <RiCheckboxCircleLine data-icon="inline-start" />
-                          ) : (
-                            <RiQrScan2Line data-icon="inline-start" />
-                          )}
-                          {panelScannerAttempted
-                            ? `已尝试打开${scannerLabel}`
-                            : `打开${scannerLabel}扫一扫`}
-                        </Button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-w-0 px-2"
+                            disabled={!panelHasQrCode}
+                            onClick={saveQrCode}
+                          >
+                            {panelQrSaved ? (
+                              <RiCheckboxCircleLine data-icon="inline-start" />
+                            ) : (
+                              <RiDownload2Line data-icon="inline-start" />
+                            )}
+                            {panelQrSaved ? "收款码已保存" : "保存收款码"}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={panelQrSaved ? "secondary" : "outline"}
+                            className="min-w-0 px-2"
+                            disabled={!panelHasQrCode || !panelQrSaved}
+                            onClick={openScanner}
+                          >
+                            {panelScannerAttempted ? (
+                              <RiCheckboxCircleLine data-icon="inline-start" />
+                            ) : (
+                              <RiQrScan2Line data-icon="inline-start" />
+                            )}
+                            {panelScannerAttempted
+                              ? `已尝试打开${scannerLabel}`
+                              : `打开${scannerLabel}扫一扫`}
+                          </Button>
+                        </div>
+                        {panelHasQrCode && !panelQrSaved ? (
+                          <p className="text-center text-xs text-muted-foreground">
+                            先保存收款码，再打开扫一扫从相册识别
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   </TabsContent>
@@ -496,12 +504,12 @@ function PaymentDialogBody({
 
 function PaymentDialogSkeleton() {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="space-y-2 rounded-lg bg-muted/70 p-3">
+    <div className="flex flex-col gap-3">
+      <div className="space-y-1.5 rounded-lg bg-muted/70 p-3">
         {Array.from({ length: 3 }, (_, index) => (
           <div
             key={index}
-            className="flex min-h-10 items-center justify-between gap-3"
+            className="flex min-h-9 items-center justify-between gap-3"
           >
             <Skeleton className="h-4 w-16" />
             <Skeleton className="h-5 w-24" />
@@ -512,9 +520,9 @@ function PaymentDialogSkeleton() {
         <Skeleton className="h-10 rounded-md" />
         <Skeleton className="h-10 rounded-md" />
       </div>
-      <div className="flex flex-col items-center gap-3 rounded-lg bg-muted p-4">
-        <Skeleton className="size-44 rounded-lg" />
-        <Skeleton className="h-6 w-32 rounded-full" />
+      <div className="flex flex-col items-center gap-2.5 rounded-lg bg-muted p-3">
+        <Skeleton className="size-40 rounded-lg" />
+        <Skeleton className="h-5 w-32 rounded-full" />
       </div>
     </div>
   );
@@ -536,13 +544,13 @@ function PaymentBillSummary({
 
   return (
     <dl className="shrink-0 divide-y divide-border/70 rounded-lg bg-muted/70 px-3">
-      <div className="flex min-h-10 items-center justify-between gap-4 py-1.5">
+      <div className="flex min-h-9 items-center justify-between gap-4 py-1">
         <dt className="shrink-0 text-sm text-muted-foreground">金额</dt>
         <dd className="text-lg font-semibold tabular-nums text-primary">
           {formatPrice(amountCents)}
         </dd>
       </div>
-      <div className="flex min-h-10 items-center justify-between gap-4 py-1.5">
+      <div className="flex min-h-9 items-center justify-between gap-4 py-1">
         <dt className="shrink-0 text-sm text-muted-foreground">收款人</dt>
         <dd className="flex min-w-0 items-center justify-end gap-2 text-sm font-medium">
           <Avatar className="size-6" aria-hidden="true">
@@ -557,7 +565,7 @@ function PaymentBillSummary({
         </dd>
       </div>
 
-      <div className="flex min-h-12 items-center justify-between gap-4 py-1">
+      <div className="flex min-h-10 items-center justify-between gap-4 py-1">
         <dt className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground">
           付款标识码
           <PaymentCodeHelp presentation="drawer" />

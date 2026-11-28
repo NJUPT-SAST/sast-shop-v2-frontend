@@ -85,7 +85,7 @@ export default function RootLayout({
         </AuthBootstrap>
         <Toaster
           position="top-center"
-          offset={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
+          offset={{ top: "calc(var(--mobile-safe-top) + 12px)" }}
         />
       </body>
     </html>

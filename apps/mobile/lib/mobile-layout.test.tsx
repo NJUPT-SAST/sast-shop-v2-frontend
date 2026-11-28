@@ -149,6 +149,7 @@ async function touch(target: Element, type: string, y: number) {
 
 describe("mobile layout", () => {
   it("returns home without adding history and keeps back and page actions independent", async () => {
+    vi.spyOn(window.history, "length", "get").mockReturnValue(2);
     const cancel = vi.fn();
     await act(async () =>
       root.render(
@@ -189,6 +190,28 @@ describe("mobile layout", () => {
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(replace).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["/orders/spot/5001", "/orders"],
+    ["/group/demands/42", "/group"],
+    ["/profile/face", "/profile"],
+    ["/pocket/9001", "/orders?tab=pocket"],
+    ["/publish/spot", "/shop"],
+  ])(
+    "falls back from deep-linked %s to %s when browser history is empty",
+    async (pathname, expectedFallback) => {
+      navigation.pathname = pathname;
+      vi.spyOn(window.history, "length", "get").mockReturnValue(1);
+      await act(async () => root.render(<MobileHeader />));
+      await act(async () =>
+        container
+          .querySelector<HTMLButtonElement>('[aria-label="返回上一页"]')!
+          .click(),
+      );
+      expect(replace).toHaveBeenCalledExactlyOnceWith(expectedFallback);
+      expect(back).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(["/shop", "/group", "/orders", "/profile"])(
     "keeps the secondary header hidden on %s",

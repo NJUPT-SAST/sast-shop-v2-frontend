@@ -206,6 +206,7 @@ describe("errand demand selection controls", () => {
     expect(all.getAttribute("aria-checked")).toBe("mixed");
     expect(container.textContent).toContain("已选 1 行 · 2 件");
     expect(container.textContent).toContain("¥5");
+    expect(container.textContent).toContain("含跑腿费 ¥1");
 
     await clickLabel("全选");
     expect(first.getAttribute("aria-checked")).toBe("true");
@@ -213,12 +214,14 @@ describe("errand demand selection controls", () => {
     expect(all.getAttribute("aria-checked")).toBe("true");
     expect(container.textContent).toContain("已选 2 行 · 5 件");
     expect(container.textContent).toContain("¥14");
+    expect(container.textContent).toContain("含跑腿费 ¥4");
 
     await clickLabel("全选");
     expect(first.getAttribute("aria-checked")).toBe("false");
     expect(second.getAttribute("aria-checked")).toBe("false");
     expect(all.getAttribute("aria-checked")).toBe("false");
     expect(container.textContent).toContain("已选 0 行 · 0 件");
+    expect(container.textContent).toContain("含跑腿费 ¥0");
   });
 
   it("does not select a row with no current demand version", async () => {

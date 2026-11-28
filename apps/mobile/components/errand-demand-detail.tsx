@@ -191,6 +191,7 @@ function ErrandDemandDetailContent({
               type="button"
               size="touch"
               variant="outline"
+              className="mt-2"
               onClick={() => router.refresh()}
             >
               刷新需求
@@ -222,13 +223,18 @@ function ErrandDemandDetailContent({
 
       <MobileFixedFooter>
         <div className="min-w-0">
-          <p className="text-xs leading-5 text-muted-foreground">
+          <p className="text-xs leading-5 text-muted-foreground tabular-nums">
             已选 {formatErrandDisplayCount(totals.selectedRowCount)} 行 ·{" "}
             {formatErrandDisplayCount(totals.selectedQuantity)} 件
           </p>
-          <p className="text-base font-semibold text-primary">
-            {formatErrandDisplayPrice(totals.totalAmountCents)}
-          </p>
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <p className="text-base font-semibold tabular-nums text-primary">
+              {formatErrandDisplayPrice(totals.totalAmountCents)}
+            </p>
+            <p className="text-xs font-medium tabular-nums text-service-fee">
+              含跑腿费 {formatErrandDisplayPrice(totals.serviceFeeCents)}
+            </p>
+          </div>
         </div>
         <Button
           type="button"
@@ -344,22 +350,20 @@ function DemandProductGroup({
           src={productImageUrl}
           alt={title}
           className={cn(
-            "size-24 shrink-0 rounded-lg border",
+            "size-16 shrink-0 rounded-lg border",
             allSelected && "border-primary",
           )}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex min-h-7 items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <h2 className="line-clamp-1 text-base font-semibold leading-5">
-                {title}
-              </h2>
-            </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="min-w-0 flex-1 line-clamp-2 pt-0.5 text-sm font-semibold leading-5">
+              {title}
+            </h2>
             <label
               htmlFor={productCheckboxId}
               className={cn(
-                "flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-2 text-sm text-muted-foreground",
+                "-mr-1 -mt-1.5 flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 text-xs font-medium text-muted-foreground",
                 (!hasSelectableRows || disabled) &&
                   "cursor-not-allowed opacity-50",
               )}
@@ -375,24 +379,16 @@ function DemandProductGroup({
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="min-w-0 rounded-md bg-muted/40 px-2.5 py-1.5">
-              <p className="text-xs leading-4 text-muted-foreground">
-                需求总数
-              </p>
-              <p className="break-words text-sm font-medium leading-5">
-                {formatErrandDisplayCount(group.quantity)} 件
-              </p>
-            </div>
-            <div className="min-w-0 rounded-md bg-muted/40 px-2.5 py-1.5">
-              <p className="text-xs leading-4 text-muted-foreground">
-                估算单价
-              </p>
-              <p className="break-words text-sm font-medium leading-5 text-primary">
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-4 tabular-nums text-muted-foreground">
+            <span>需求 {formatErrandDisplayCount(group.quantity)} 件</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              估算{" "}
+              <span className="font-medium text-primary">
                 {formatErrandDisplayPrice(group.estimatedUnitPriceCents)}
-              </p>
-            </div>
-          </div>
+              </span>
+            </span>
+          </p>
         </div>
       </div>
 

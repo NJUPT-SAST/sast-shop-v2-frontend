@@ -34,6 +34,7 @@ import {
 import { uploadPocketPhoto, type PocketUpload } from "@/lib/pocket-upload";
 import { PocketPhotoDeleteDialog } from "./photo-delete-dialog";
 import { ManagedImage } from "../managed-image";
+import { MobileHeaderActions } from "../mobile-header-actions";
 import { PocketMembersDrawer } from "./members-drawer";
 import { PocketPhotoPicker, type SelectedPocketPhoto } from "./photo-picker";
 import {
@@ -187,6 +188,11 @@ function PocketCaptureContent({
   }
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
+      <MobileHeaderActions>
+        <Button asChild variant="text" size="touch" className="px-2">
+          <Link href={`/pocket/${pocketId}`}>活动详情</Link>
+        </Button>
+      </MobileHeaderActions>
       <PocketHeading title="选择分摊人" />
       {!canUpload ? (
         <PocketNotice>
@@ -253,12 +259,17 @@ function PocketCaptureContent({
           <PocketPhotoPicker
             photos={photos}
             onChange={setPhotos}
-            disabled={action.busy || !consented}
+            disabled={action.busy}
             maxPhotos={Math.max(
               0,
               (caps?.maxPhotos ?? 10) - current.photos.length,
             )}
           />
+          {!consented ? (
+            <p className="text-xs leading-5 text-muted-foreground">
+              请先勾选上方知情同意后再上传合照
+            </p>
+          ) : null}
           <Button
             size="touch"
             className="w-full"
@@ -304,9 +315,10 @@ function PocketCaptureContent({
                     className="aspect-[4/3] rounded-lg"
                   />
                   <Button
-                    variant="outline"
+                    type="button"
+                    variant="ghost"
                     size="icon-xs"
-                    className="absolute right-2 top-2 bg-card text-destructive"
+                    className="absolute right-2 top-2 size-7 rounded-full bg-black/65 text-white backdrop-blur-[2px] hover:bg-black/80 hover:text-white active:bg-black/80 after:absolute after:-inset-1.5 md:size-7 [&_svg]:size-3.5"
                     aria-label={`删除合照 ${index + 1}`}
                     disabled={action.busy}
                     onClick={() => setDeletingPhoto(photo.id)}

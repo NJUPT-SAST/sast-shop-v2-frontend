@@ -181,6 +181,7 @@ describe("seller spot goods combined editing", () => {
     await render();
     await changeBoth();
     await act(async () => button("下架商品").click());
+    expect(container.textContent).toContain("矿泉水");
     expect(container.textContent).toContain("下架后商品将不在商城展示");
     expect(updateSpotGoodsStock).not.toHaveBeenCalled();
     expect(ensureAgreement).not.toHaveBeenCalled();

@@ -326,7 +326,7 @@ export function PocketFacePage() {
       >
         <DrawerContent className="overflow-clip">
           <DrawerHeader className="shrink-0 text-center">
-            <DrawerTitle>撤回人脸授权</DrawerTitle>
+            <DrawerTitle className="text-center">撤回人脸授权</DrawerTitle>
             <DrawerDescription className="sr-only">
               停止人脸匹配，并删除已保存的人脸信息
             </DrawerDescription>

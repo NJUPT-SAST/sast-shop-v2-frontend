@@ -421,6 +421,7 @@ export function SpotGoodsEditor({
           {pending ? (
             <Button
               type="button"
+              className="sm:col-span-2"
               disabled={busy}
               onClick={() => void refreshPending()}
             >

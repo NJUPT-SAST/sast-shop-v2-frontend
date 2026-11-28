@@ -26,6 +26,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@workspace/ui/components/alert";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
   Card,
@@ -46,7 +47,10 @@ import { Separator } from "@workspace/ui/components/separator";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { toast } from "sonner";
 
-import type { SpotOrderView } from "@/lib/order-filters";
+import {
+  getStatusBadgeVariant,
+  type SpotOrderView,
+} from "@/lib/order-filters";
 import { resolveOrderContactAction } from "@/lib/order-contact";
 import {
   hasPaymentRecipient,
@@ -155,11 +159,9 @@ function SpotOrderDetailContent({
     isFeishuEnvironment: feishuUiEnvironment,
   });
   const canContactSeller = Boolean(contactAction);
-  const showActionBar =
-    canContactSeller ||
-    canSubmitPayment ||
-    canConfirmPayment ||
-    actions.canComplete;
+  const hasPrimaryAction =
+    canSubmitPayment || canConfirmPayment || actions.canComplete;
+  const showActionBar = canContactSeller || hasPrimaryAction;
   const currentStatusLabel = getCurrentStatusLabel(
     view,
     resolvedOrder.status,
@@ -335,7 +337,15 @@ function SpotOrderDetailContent({
         ) : null}
       </MobileHeaderActions>
       <div className="flex flex-1 flex-col gap-2 py-3">
-        <h1 className="text-lg font-semibold">订单详情</h1>
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <h1 className="text-lg font-semibold">订单详情</h1>
+          <Badge
+            variant={getStatusBadgeVariant(resolvedOrder.status)}
+            className="shrink-0"
+          >
+            {currentStatusLabel}
+          </Badge>
+        </div>
 
         <OrderTimelinePanel
           order={resolvedOrder}
@@ -406,8 +416,8 @@ function SpotOrderDetailContent({
               dataSource={dataSource}
               connectBaseUrl={connectBaseUrl}
               label={contactAction.label}
-              iconOnly
-              className="shrink-0"
+              iconOnly={hasPrimaryAction}
+              className={hasPrimaryAction ? "shrink-0" : "w-full"}
             />
           ) : null}
           {canSubmitPayment ? (
@@ -615,7 +625,13 @@ function OrderTimelinePanel({
                   className="flex gap-3"
                 >
                   <div className="flex flex-col items-center">
-                    <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <span
+                      className={
+                        item.kind === "cancelled"
+                          ? "flex size-7 items-center justify-center rounded-full bg-destructive/10 text-destructive"
+                          : "flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary"
+                      }
+                    >
                       {item.kind === "cancelled" ? (
                         <RiCloseCircleLine className="size-4" />
                       ) : (
@@ -725,16 +741,20 @@ function OrderInfoCard({
       <CardContent className="flex flex-col gap-2 p-3 pt-0">
         {order.store ? (
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-muted-foreground">店铺</span>
-            <span>{order.store.name}</span>
+            <span className="shrink-0 text-muted-foreground">店铺</span>
+            <span className="min-w-0 truncate text-right">
+              {order.store.name}
+            </span>
           </div>
         ) : null}
         {showCounterparty ? (
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-muted-foreground">
+            <span className="shrink-0 text-muted-foreground">
               {view === "seller" ? "买家" : "卖家"}
             </span>
-            <span className="truncate">{counterparty.name}</span>
+            <span className="min-w-0 truncate text-right">
+              {counterparty.name}
+            </span>
           </div>
         ) : null}
         <Separator />
@@ -766,7 +786,7 @@ function OrderInfoCard({
         <Separator />
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-medium">合计</span>
-          <span className="text-base font-semibold text-primary">
+          <span className="text-base font-semibold tabular-nums text-primary">
             {formatPrice(order.totalAmountCents)}
           </span>
         </div>

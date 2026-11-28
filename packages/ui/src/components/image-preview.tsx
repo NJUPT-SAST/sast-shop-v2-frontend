@@ -87,7 +87,7 @@ export function ImagePreview({
       <DialogContent
         showCloseButton={false}
         onClick={(event) => event.stopPropagation()}
-        className="flex h-dvh max-h-dvh max-w-none flex-col gap-3 rounded-none p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:h-[85dvh] sm:max-h-[52rem] sm:max-w-5xl sm:rounded-xl"
+        className="flex h-dvh max-h-dvh max-w-none flex-col gap-3 rounded-none p-4 pt-[max(1rem,var(--mobile-safe-top,env(safe-area-inset-top,0px)))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:h-[85dvh] sm:max-h-[52rem] sm:max-w-5xl sm:rounded-xl"
       >
         <div className="flex shrink-0 items-center gap-3">
           <DialogTitle className="min-w-0 flex-1 truncate">

@@ -89,7 +89,7 @@ export function PocketPhotoPicker({
               type="button"
               size="icon-xs"
               variant="secondary"
-              className="absolute right-1 top-1 size-6"
+              className="absolute right-1 top-1 size-6 after:absolute after:-inset-2"
               disabled={disabled}
               aria-label={`移除第 ${index + 1} 张照片`}
               onClick={() =>
@@ -149,7 +149,7 @@ export function PocketPhotoPicker({
       <Drawer open={sourceOpen} onOpenChange={setSourceOpen}>
         <DrawerContent className="overflow-clip">
           <DrawerHeader className="text-center">
-            <DrawerTitle>添加照片</DrawerTitle>
+            <DrawerTitle className="text-center">添加照片</DrawerTitle>
             <DrawerDescription className="sr-only">
               选择拍照或从相册添加照片
             </DrawerDescription>

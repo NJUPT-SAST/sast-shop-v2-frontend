@@ -158,14 +158,16 @@ function PocketDetailContent({
     pocketId,
     blocked: false,
     saving: false,
+    dirty: false,
   });
   const onDraftState = useCallback(
-    (state: { blocked: boolean; saving: boolean }) =>
+    (state: { blocked: boolean; saving: boolean; dirty: boolean }) =>
       setDraftState({ pocketId, ...state }),
     [pocketId],
   );
   const draftBlocked = draftState.pocketId === pocketId && draftState.blocked;
   const draftSaving = draftState.pocketId === pocketId && draftState.saving;
+  const draftDirty = draftState.pocketId === pocketId && draftState.dirty;
   const { pocket, isOwner, members, jobs, notifications } = detail;
   const draft = pocket.status === "draft";
   const showPayment =
@@ -205,16 +207,16 @@ function PocketDetailContent({
   ).length;
   return (
     <div className="flex min-w-0 flex-col gap-3 py-3">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
-          <h1 className="min-w-0 break-words text-lg font-semibold">
+          <h1 className="min-w-0 break-words text-lg font-semibold leading-snug">
             {pocket.title || "Pocket"}
           </h1>
           {draft && isOwner ? (
             <Button
               variant="ghost"
               size="icon-xs"
-              className="shrink-0 text-muted-foreground"
+              className="relative size-8 shrink-0 text-muted-foreground after:absolute after:-inset-1.5 md:size-8 [&_svg]:size-4"
               aria-label="修改聚餐名称"
               disabled={draftSaving || action.busy || Boolean(result.error)}
               onClick={() => setEditingTitleId(pocket.id)}
@@ -312,37 +314,30 @@ function PocketDetailContent({
         ) : null}
       </section>
       {draft && isOwner ? (
-        <>
-          <MobileFixedFooter>
-            {draftBlocked ? (
-              <Button
-                size="touch"
-                className="flex-1"
-                variant="outline"
-                disabled
-              >
-                拍照 / 补拍
-              </Button>
-            ) : (
-              <Button asChild size="touch" className="flex-1" variant="outline">
-                <Link href={`/pocket/${pocketId}/capture`}>拍照 / 补拍</Link>
-              </Button>
-            )}
-            <Button
-              size="touch"
-              className="flex-1"
-              disabled={draftBlocked}
-              onClick={() => setMembersOpen(true)}
-            >
-              选择分摊人
-            </Button>
-          </MobileFixedFooter>
-          {draftBlocked ? (
-            <p className="text-xs leading-6 text-muted-foreground">
-              请先完成金额修改
+        <MobileFixedFooter>
+          {draftDirty ? (
+            <p className="w-full text-center text-xs leading-4 text-muted-foreground">
+              请先保存金额修改
             </p>
           ) : null}
-        </>
+          {draftBlocked ? (
+            <Button size="touch" className="flex-1" variant="outline" disabled>
+              拍照 / 补拍
+            </Button>
+          ) : (
+            <Button asChild size="touch" className="flex-1" variant="outline">
+              <Link href={`/pocket/${pocketId}/capture`}>拍照 / 补拍</Link>
+            </Button>
+          )}
+          <Button
+            size="touch"
+            className="flex-1"
+            disabled={draftBlocked}
+            onClick={() => setMembersOpen(true)}
+          >
+            选择分摊人
+          </Button>
+        </MobileFixedFooter>
       ) : null}
       {showPayment ? (
         <PocketPaymentSection
@@ -599,7 +594,11 @@ function DraftPocketForm({
   titleOpen: boolean;
   onTitleClose: () => void;
   paused: boolean;
-  onStateChange: (state: { blocked: boolean; saving: boolean }) => void;
+  onStateChange: (state: {
+    blocked: boolean;
+    saving: boolean;
+    dirty: boolean;
+  }) => void;
 }) {
   const options = usePocketOptions();
   const mounted = useRef(true);
@@ -654,6 +653,7 @@ function DraftPocketForm({
     onStateChange({
       blocked: dirty || titleOpen || action.busy || paused,
       saving: action.busy,
+      dirty,
     });
   }, [dirty, titleOpen, action.busy, paused, onStateChange]);
   const save = async (
@@ -727,41 +727,64 @@ function DraftPocketForm({
     <div className="flex flex-col gap-3 border-t border-border/70 py-3">
       <FieldGroup className="gap-3">
         <Field data-invalid={invalidAmount}>
-          <div className="flex min-w-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center justify-between gap-2">
             <FieldLabel
               htmlFor="draft-amount"
-              className="font-normal text-muted-foreground"
+              className="shrink-0 font-normal text-muted-foreground"
             >
               总金额
             </FieldLabel>
-            <InputGroup className="w-36 shrink-0">
-              <InputGroupInput
-                id="draft-amount"
-                aria-label="总金额（元）"
-                className="min-w-0 text-right font-semibold tabular-nums text-primary md:text-base"
-                inputMode="decimal"
-                value={amount}
-                onFocus={() => setFocused(true)}
-                onBlur={() => setFocused(false)}
-                onChange={(event) => {
-                  attempted.current = "";
-                  setAttemptedAmount(false);
-                  action.clearError();
-                  setAmountDraft(event.target.value);
-                }}
-                disabled={action.busy || titleOpen || paused}
-                aria-invalid={invalidAmount}
-                aria-describedby={
-                  invalidAmount ? "draft-amount-error" : undefined
-                }
-              />
-              <InputGroupAddon>
-                <InputGroupText aria-hidden="true">¥</InputGroupText>
-              </InputGroupAddon>
-              <InputGroupAddon align="inline-end">
-                <RiEditLine aria-hidden="true" />
-              </InputGroupAddon>
-            </InputGroup>
+            <div className="flex min-w-0 items-center gap-2">
+              <InputGroup
+                className={cn(
+                  "shrink-0",
+                  dirty && amountCents !== null ? "w-32" : "w-36",
+                )}
+              >
+                <InputGroupInput
+                  id="draft-amount"
+                  aria-label="总金额（元）"
+                  className="min-w-0 text-right font-semibold tabular-nums text-primary md:text-base"
+                  inputMode="decimal"
+                  value={amount}
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
+                  onChange={(event) => {
+                    attempted.current = "";
+                    setAttemptedAmount(false);
+                    action.clearError();
+                    setAmountDraft(event.target.value);
+                  }}
+                  disabled={action.busy || titleOpen || paused}
+                  aria-invalid={invalidAmount}
+                  aria-describedby={
+                    invalidAmount ? "draft-amount-error" : undefined
+                  }
+                />
+                <InputGroupAddon>
+                  <InputGroupText aria-hidden="true">¥</InputGroupText>
+                </InputGroupAddon>
+                {!(dirty && amountCents !== null) ? (
+                  <InputGroupAddon align="inline-end">
+                    <RiEditLine aria-hidden="true" />
+                  </InputGroupAddon>
+                ) : null}
+              </InputGroup>
+              {dirty && amountCents !== null ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="shrink-0 px-3"
+                  disabled={action.busy || titleOpen || paused}
+                  onClick={() => {
+                    attempted.current = `${pocket.revision}:${amountCents}`;
+                    void save("totalCents", amountCents);
+                  }}
+                >
+                  保存
+                </Button>
+              ) : null}
+            </div>
           </div>
           {invalidAmount ? (
             <FieldError id="draft-amount-error">{amountError}</FieldError>
@@ -769,7 +792,7 @@ function DraftPocketForm({
           {action.busy ? (
             <FieldDescription>正在保存或核实修改</FieldDescription>
           ) : dirty && amountCents !== null && !attemptedAmount ? (
-            <FieldDescription>离开金额输入框后自动保存</FieldDescription>
+            <FieldDescription>点击保存或离开输入框后自动保存</FieldDescription>
           ) : null}
         </Field>
       </FieldGroup>
@@ -897,11 +920,11 @@ function ConfirmPocketPayment({
                 aria-label="到账核对信息"
                 className="divide-y divide-border/70 rounded-lg bg-muted/70 px-3"
               >
-                <div className="flex min-h-12 items-center justify-between gap-4 py-2">
+                <div className="flex min-h-10 items-center justify-between gap-4 py-1.5">
                   <dt className="shrink-0 text-sm text-muted-foreground">
                     付款人
                   </dt>
-                  <dd className="flex min-w-0 flex-wrap items-center justify-end gap-2 text-sm">
+                  <dd className="flex min-w-0 items-center justify-end gap-2 text-sm">
                     {bill.payer ? (
                       <>
                         <Avatar className="size-6 shrink-0">
@@ -910,31 +933,36 @@ function ConfirmPocketPayment({
                             {bill.payer.name.slice(0, 1)}
                           </AvatarFallback>
                         </Avatar>
-                        <span className="min-w-0 break-words font-medium">
+                        <span className="min-w-0 break-words text-right font-medium">
                           {bill.payer.name}
                         </span>
                       </>
                     ) : (
                       "待核实"
                     )}
-                    {bill.channel ? (
-                      <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-                        {bill.channel === "wechat" ? (
-                          <RiWechatPayLine
-                            className="size-5 text-[#07c160]"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <RiAlipayLine
-                            className="size-5 text-[#1677ff]"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {bill.channel === "wechat" ? "微信" : "支付宝"}
-                      </span>
-                    ) : null}
                   </dd>
                 </div>
+                {bill.channel ? (
+                  <div className="flex min-h-10 items-center justify-between gap-4 py-1.5">
+                    <dt className="shrink-0 text-sm text-muted-foreground">
+                      支付方式
+                    </dt>
+                    <dd className="flex shrink-0 items-center gap-1.5 text-sm font-medium">
+                      {bill.channel === "wechat" ? (
+                        <RiWechatPayLine
+                          className="size-5 text-[#07c160]"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <RiAlipayLine
+                          className="size-5 text-[#1677ff]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {bill.channel === "wechat" ? "微信" : "支付宝"}
+                    </dd>
+                  </div>
+                ) : null}
                 <div className="flex min-h-10 items-center justify-between gap-4 py-1.5">
                   <dt className="shrink-0 text-sm text-muted-foreground">
                     应收金额

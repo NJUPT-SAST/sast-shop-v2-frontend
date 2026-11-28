@@ -10,7 +10,6 @@ import {
   useState,
   type ChangeEvent,
   type KeyboardEvent,
-  type PointerEvent,
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
@@ -42,7 +41,7 @@ import {
 } from "@sast-shop/domain";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
-import { Card, CardContent } from "@workspace/ui/components/card";
+import { Card } from "@workspace/ui/components/card";
 import { Empty } from "@workspace/ui/components/empty";
 import {
   Field as UiField,
@@ -542,6 +541,7 @@ export function ProfileDialogsProvider({
               ) : (
                 <AddressList
                   addresses={addresses}
+                  pendingAction={pendingAction}
                   onEdit={(address) => openAddressForm("edit", address)}
                   onDelete={openDeleteConfirm}
                   onSetDefault={setDefaultAddress}
@@ -650,8 +650,8 @@ export function ProfileDialogsProvider({
         onOpenChange={(open) => updateDialogOpen(open, "qr-code", setQrOpen)}
       >
         <ResponsiveDialogContent className="max-h-[86dvh] overflow-clip px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md">
-          <div className="mx-auto flex max-h-[calc(86dvh-2rem)] w-full max-w-md flex-col gap-4 overflow-y-auto">
-            <ResponsiveDialogHeader className="px-0 text-left">
+          <div className="mx-auto flex max-h-[calc(86dvh-2rem)] min-h-0 w-full max-w-md flex-col gap-4">
+            <ResponsiveDialogHeader className="shrink-0 px-0 text-left">
               <ResponsiveDialogTitle className="text-lg">
                 收款码
               </ResponsiveDialogTitle>
@@ -661,26 +661,28 @@ export function ProfileDialogsProvider({
             </ResponsiveDialogHeader>
 
             {mutationError ? (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="shrink-0 text-sm text-destructive">
                 {mutationError}
               </p>
             ) : null}
 
-            {qrLoadState === "idle" ? (
-              <ProfileDrawerLoading />
-            ) : qrLoadState === "error" ? (
-              <ProfileLoadError
-                title="收款码加载失败"
-                message={qrError}
-                onRetry={retryQrLoad}
-              />
-            ) : (
-              <QrCodeList
-                pendingAction={pendingAction}
-                qrCodes={qrCodes}
-                onUpsert={upsertQrCode}
-              />
-            )}
+            <div className="app-scrollbar -mx-4 min-h-0 flex-1 overflow-y-auto px-4">
+              {qrLoadState === "idle" ? (
+                <ProfileDrawerLoading />
+              ) : qrLoadState === "error" ? (
+                <ProfileLoadError
+                  title="收款码加载失败"
+                  message={qrError}
+                  onRetry={retryQrLoad}
+                />
+              ) : (
+                <QrCodeList
+                  pendingAction={pendingAction}
+                  qrCodes={qrCodes}
+                  onUpsert={upsertQrCode}
+                />
+              )}
+            </div>
           </div>
         </ResponsiveDialogContent>
       </ResponsiveDialog>
@@ -744,17 +746,17 @@ function ProfileDrawerLoading() {
 
 function AddressList({
   addresses,
+  pendingAction,
   onEdit,
   onDelete,
   onSetDefault,
 }: {
   addresses: Address[];
+  pendingAction: string | null;
   onEdit: (address: Address) => void;
   onDelete: (id: string) => void;
   onSetDefault: (id: string) => void;
 }) {
-  const [openActionId, setOpenActionId] = useState<string | null>(null);
-
   if (addresses.length === 0) {
     return (
       <Empty
@@ -767,84 +769,35 @@ function AddressList({
   return (
     <div className="flex flex-col gap-3">
       {addresses.map((address) => (
-        <SwipeableAddressItem
+        <AddressItem
           key={address.id}
           address={address}
-          open={openActionId === address.id}
-          onOpenChange={(open) => setOpenActionId(open ? address.id : null)}
-          onEdit={() => {
-            setOpenActionId(null);
-            onEdit(address);
-          }}
-          onDelete={() => {
-            setOpenActionId(null);
-            onDelete(address.id);
-          }}
-          onSetDefault={() => {
-            setOpenActionId(null);
-            onSetDefault(address.id);
-          }}
+          pending={pendingAction !== null}
+          onEdit={() => onEdit(address)}
+          onDelete={() => onDelete(address.id)}
+          onSetDefault={() => onSetDefault(address.id)}
         />
       ))}
     </div>
   );
 }
 
-function SwipeableAddressItem({
+function AddressItem({
   address,
-  open,
-  onOpenChange,
+  pending,
   onEdit,
   onDelete,
   onSetDefault,
 }: {
   address: Address;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  pending: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onSetDefault: () => void;
 }) {
-  const touchStartXRef = useRef<number | null>(null);
-  const touchStartYRef = useRef<number | null>(null);
-  const swipedRef = useRef(false);
   const region = [address.province, address.city, address.district]
     .filter(Boolean)
     .join(" ");
-
-  function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
-    swipedRef.current = false;
-    touchStartXRef.current = event.clientX;
-    touchStartYRef.current = event.clientY;
-  }
-
-  function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
-    if (touchStartXRef.current === null || touchStartYRef.current === null) {
-      return;
-    }
-
-    const deltaX = event.clientX - touchStartXRef.current;
-    const deltaY = event.clientY - touchStartYRef.current;
-
-    touchStartXRef.current = null;
-    touchStartYRef.current = null;
-
-    if (Math.abs(deltaX) < 32 || Math.abs(deltaX) < Math.abs(deltaY)) {
-      return;
-    }
-
-    swipedRef.current = true;
-    onOpenChange(deltaX < 0);
-  }
-
-  function activateCard() {
-    if (open) {
-      onOpenChange(false);
-      return;
-    }
-
-    onEdit();
-  }
 
   function handleCardKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== "Enter" && event.key !== " ") {
@@ -852,115 +805,103 @@ function SwipeableAddressItem({
     }
 
     event.preventDefault();
-    activateCard();
+    onEdit();
   }
 
   return (
-    <div
-      className="relative rounded-lg"
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={() => {
-        touchStartXRef.current = null;
-        touchStartYRef.current = null;
-      }}
-    >
+    <Card className="overflow-hidden rounded-lg">
       <div
-        className={cn(
-          "absolute inset-y-0 right-0 z-10 flex translate-x-4 items-center gap-2 rounded-r-lg bg-card/95 px-3 opacity-0 shadow-sm backdrop-blur transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none pointer-events-none",
-          open && "translate-x-0 opacity-100 pointer-events-auto",
-        )}
-        aria-hidden={!open}
-      >
-        <Button
-          type="button"
-          variant="default"
-          size="icon-lg"
-          className="rounded-full"
-          disabled={address.isDefault}
-          tabIndex={open ? 0 : -1}
-          onClick={onSetDefault}
-        >
-          <RiCheckLine />
-          <span className="sr-only">设为默认</span>
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon-lg"
-          className="rounded-full"
-          tabIndex={open ? 0 : -1}
-          onClick={onEdit}
-        >
-          <RiPencilLine />
-          <span className="sr-only">编辑地址</span>
-        </Button>
-        <Button
-          type="button"
-          variant="destructive"
-          size="icon-touch"
-          className="rounded-full"
-          tabIndex={open ? 0 : -1}
-          onClick={onDelete}
-        >
-          <RiDeleteBinLine />
-          <span className="sr-only">删除地址</span>
-        </Button>
-      </div>
-
-      <Card
         role="button"
         tabIndex={0}
         aria-label={`编辑${address.recipientName}的地址`}
-        className={cn(
-          "relative cursor-pointer rounded-lg touch-pan-y outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-        )}
+        className="flex cursor-pointer items-start gap-3 p-3 outline-none transition-colors active:bg-accent/40 focus-visible:bg-accent/40 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 motion-reduce:transition-none"
         onKeyDown={handleCardKeyDown}
-        onClick={() => {
-          if (swipedRef.current) {
-            swipedRef.current = false;
-            return;
-          }
-
-          activateCard();
-        }}
+        onClick={onEdit}
       >
-        {address.isDefault ? (
-          <Badge className="absolute top-3 right-3 bg-primary/10 text-primary">
-            默认
-          </Badge>
-        ) : null}
-        <CardContent className="flex items-start gap-3 p-3 pr-16">
-          <div
+        <div
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-full bg-muted",
+            address.isDefault && "bg-primary/10",
+          )}
+        >
+          <RiMapPinLine
+            aria-hidden="true"
             className={cn(
-              "flex size-10 shrink-0 items-center justify-center rounded-full bg-muted",
-              address.isDefault && "bg-primary/10",
+              "size-4 text-muted-foreground",
+              address.isDefault && "text-primary",
             )}
-          >
-            <RiMapPinLine
-              className={cn(
-                "size-5 text-muted-foreground",
-                address.isDefault && "text-primary",
-              )}
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-medium">{address.recipientName}</span>
-              <span className="text-sm text-muted-foreground">
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-medium text-foreground">
+                {address.recipientName}
+              </span>
+              <span className="text-sm tabular-nums text-muted-foreground">
                 {address.recipientPhone}
               </span>
             </div>
-            <p className="mt-1 truncate text-sm leading-5 text-muted-foreground">
-              {region}
-            </p>
-            <p className="mt-1 truncate text-sm leading-5 text-muted-foreground">
-              {address.detailAddress}
-            </p>
+            {address.isDefault ? (
+              <Badge className="shrink-0 bg-primary/10 text-primary">默认</Badge>
+            ) : null}
           </div>
-        </CardContent>
-      </Card>
-    </div>
+          <p className="mt-1 truncate text-sm leading-5 text-muted-foreground">
+            {region}
+          </p>
+          <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-muted-foreground">
+            {address.detailAddress}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 border-t border-border/70 px-3 py-1">
+        <div>
+          {address.isDefault ? (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+              <RiCheckLine className="size-3.5" aria-hidden="true" />
+              默认地址
+            </span>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
+              disabled={pending}
+              onClick={onSetDefault}
+            >
+              <RiCheckLine className="size-3.5" aria-hidden="true" />
+              设为默认
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
+            disabled={pending}
+            onClick={onEdit}
+          >
+            <RiPencilLine className="size-3.5" aria-hidden="true" />
+            编辑
+          </Button>
+          <Button
+            type="button"
+            variant="destructive-text"
+            size="sm"
+            className="h-9 px-2 text-xs"
+            disabled={pending}
+            onClick={onDelete}
+          >
+            <RiDeleteBinLine className="size-3.5" aria-hidden="true" />
+            删除
+          </Button>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -986,7 +927,7 @@ function AddressFormDialog({
       <ResponsiveDialogContent className="max-h-[86dvh] overflow-clip px-4 pb-0 sm:mx-auto sm:max-w-lg">
         <div className="mx-auto flex max-h-[calc(86dvh-2rem)] min-h-0 w-full max-w-md flex-col">
           <ResponsiveDialogHeader className="shrink-0 px-0 text-left">
-            <ResponsiveDialogTitle className="text-xl">
+            <ResponsiveDialogTitle className="text-lg">
               {mode === "add" ? "添加地址" : "编辑地址"}
             </ResponsiveDialogTitle>
             <ResponsiveDialogDescription className="sr-only">
@@ -1143,49 +1084,53 @@ function AddressForm({
               />
             </Field>
           </div>
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="省" htmlFor="province" error={fieldErrors.province}>
-              <Select value={form.province} onValueChange={updateProvince}>
-                <SelectTrigger
-                  id="province"
-                  aria-invalid={Boolean(fieldErrors.province)}
-                  aria-describedby={
-                    fieldErrors.province ? "province-error" : undefined
-                  }
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <Field label="省" htmlFor="province" error={fieldErrors.province}>
+                <Select value={form.province} onValueChange={updateProvince}>
+                  <SelectTrigger
+                    id="province"
+                    aria-invalid={Boolean(fieldErrors.province)}
+                    aria-describedby={
+                      fieldErrors.province ? "province-error" : undefined
+                    }
+                  >
+                    <SelectValue placeholder="选择省" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {provinceOptions.map((option) => (
+                      <SelectItem key={option.code} value={option.label}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="城市" htmlFor="city" error={fieldErrors.city}>
+                <Select
+                  value={form.city}
+                  onValueChange={updateCity}
+                  disabled={!form.province}
                 >
-                  <SelectValue placeholder="选择省" />
-                </SelectTrigger>
-                <SelectContent>
-                  {provinceOptions.map((option) => (
-                    <SelectItem key={option.code} value={option.label}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field label="城市" htmlFor="city" error={fieldErrors.city}>
-              <Select
-                value={form.city}
-                onValueChange={updateCity}
-                disabled={!form.province}
-              >
-                <SelectTrigger
-                  id="city"
-                  aria-invalid={Boolean(fieldErrors.city)}
-                  aria-describedby={fieldErrors.city ? "city-error" : undefined}
-                >
-                  <SelectValue placeholder="选择市" />
-                </SelectTrigger>
-                <SelectContent>
-                  {cityOptions.map((option) => (
-                    <SelectItem key={option.code} value={option.label}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+                  <SelectTrigger
+                    id="city"
+                    aria-invalid={Boolean(fieldErrors.city)}
+                    aria-describedby={
+                      fieldErrors.city ? "city-error" : undefined
+                    }
+                  >
+                    <SelectValue placeholder="选择市" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {cityOptions.map((option) => (
+                      <SelectItem key={option.code} value={option.label}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
             <Field
               label="区/县"
               htmlFor="district"
@@ -1381,30 +1326,28 @@ function QrCodeItem({
     <>
       <button
         type="button"
-        className="relative w-full rounded-lg border bg-card p-4 text-left transition-colors outline-none hover:bg-accent/60 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70"
+        className="flex w-full items-center gap-3 rounded-lg border bg-card p-4 text-left transition-colors outline-none hover:bg-accent/60 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 motion-reduce:transition-none"
         disabled={pending}
         aria-label={`${uploaded ? "更改" : "上传"}${label}收款码`}
         onClick={() => inputRef.current?.click()}
       >
-        <Badge
-          variant={uploaded ? "success" : "info"}
-          className="absolute top-4 right-4"
+        <div
+          className={cn(
+            "flex size-10 shrink-0 items-center justify-center rounded-full",
+            iconClassName,
+          )}
         >
+          <Icon data-icon="inline-start" aria-hidden="true" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium text-foreground">{label}</div>
+          <div className="mt-0.5 truncate text-xs text-muted-foreground">
+            {uploaded ? "点击更换收款码" : "点击上传收款码"}
+          </div>
+        </div>
+        <Badge variant={uploaded ? "success" : "info"} className="shrink-0">
           {pending ? "保存中" : uploaded ? "已上传" : "未上传"}
         </Badge>
-        <div className="flex items-start gap-3">
-          <div
-            className={cn(
-              "flex size-10 shrink-0 items-center justify-center rounded-full",
-              iconClassName,
-            )}
-          >
-            <Icon data-icon="inline-start" />
-          </div>
-          <span className="min-w-0 flex-1 truncate pr-20 font-medium">
-            {label}
-          </span>
-        </div>
       </button>
 
       <input

@@ -98,8 +98,8 @@ function NavLink({
       aria-current={isActive ? "page" : undefined}
       onClick={(event) => onNavClick(event, isActive)}
       className={cn(
-        "flex min-w-14 flex-col items-center justify-center gap-1 px-3 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        isActive ? "text-primary" : "text-muted-foreground",
+        "flex min-w-14 flex-col items-center justify-center gap-1 rounded-md px-3 py-1.5 text-xs transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        isActive ? "font-medium text-primary" : "text-muted-foreground",
       )}
     >
       <Icon className="size-6" />

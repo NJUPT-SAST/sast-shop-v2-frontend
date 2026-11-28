@@ -145,7 +145,7 @@ export function MobilePublishEntry() {
         }}
       >
         <DrawerHeader>
-          <DrawerTitle>发布</DrawerTitle>
+          <DrawerTitle className="text-center">发布</DrawerTitle>
           <DrawerDescription className="sr-only">
             选择上架现货或发起 Pocket
           </DrawerDescription>

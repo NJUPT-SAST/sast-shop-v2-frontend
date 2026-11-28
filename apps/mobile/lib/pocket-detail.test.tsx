@@ -375,6 +375,32 @@ describe("Pocket draft editing", () => {
     expect(container.textContent).not.toContain("保存金额与名称");
   });
 
+  it("saves a dirty amount immediately from the inline save button and shows the hint inside the footer", async () => {
+    await mountDraft();
+    expect(container.querySelector("footer")?.textContent).not.toContain(
+      "请先保存金额修改",
+    );
+    await inputValue("draft-amount", "88.50");
+    expect(container.querySelector("footer")?.textContent).toContain(
+      "请先保存金额修改",
+    );
+    expect(button("选择分摊人").disabled).toBe(true);
+    await click("保存");
+    expect(rpc.updatePocket).toHaveBeenCalledExactlyOnceWith(
+      {
+        pocketId: "12",
+        expectedRevision: "3",
+        totalCents: 8850,
+        requestId: expect.any(String),
+      },
+      {},
+    );
+    expect(button("选择分摊人").disabled).toBe(false);
+    expect(container.querySelector("footer")?.textContent).not.toContain(
+      "请先保存金额修改",
+    );
+  });
+
   it("keeps empty or invalid amounts and does not write an unchanged amount", async () => {
     await mountDraft();
     let input = await inputValue("draft-amount", "100.00");
@@ -757,6 +783,11 @@ describe("Pocket payment drawers", () => {
 
   it("resets consent when switching to return and preserves the no-refund safeguard", async () => {
     await mount("owner");
+    const terms = Array.from(dialog().querySelectorAll("dl dt")).map((node) =>
+      node.textContent?.trim(),
+    );
+    expect(terms).toContain("付款人");
+    expect(terms).toContain("支付方式");
     expect(dialog().textContent?.match(/¥33\.33/g)).toHaveLength(1);
     expect(button("确认已到账").disabled).toBe(true);
     expect(

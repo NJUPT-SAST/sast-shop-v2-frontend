@@ -311,7 +311,7 @@ export function PocketMembersDrawer({
       dismissible={!action.busy}
     >
       <DrawerContent
-        className={`max-h-[94dvh] overflow-clip sm:mx-auto sm:max-w-lg ${
+        className={`max-h-[min(92dvh,calc(100dvh-var(--mobile-safe-top)-0.5rem))] overflow-clip sm:mx-auto sm:max-w-lg ${
           keyboardOpen
             ? "h-[var(--pocket-drawer-height)]"
             : "h-[var(--pocket-drawer-height)]!"
@@ -379,11 +379,15 @@ export function PocketMembersDrawer({
               />
             </Field>
             {resolving ? (
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span>正在确认第 {resolving.faceIndex + 1} 张人脸</span>
+              <div className="flex items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-0.5 text-xs">
+                <span className="min-w-0 truncate text-muted-foreground">
+                  正在确认第 {resolving.faceIndex + 1} 张人脸
+                </span>
                 <Button
-                  size="touch"
+                  type="button"
+                  size="sm"
                   variant="ghost"
+                  className="relative h-9 shrink-0 px-2 text-xs after:absolute after:-inset-y-1 after:inset-x-0"
                   onClick={() => setResolving(null)}
                 >
                   结束关联
@@ -444,6 +448,15 @@ export function PocketMembersDrawer({
                     }
                   />
                 ))}
+              </div>
+              <div className="border-t border-border/70 pt-1">
+                <PocketConsent
+                  checked={confirmed}
+                  onChange={setConfirmed}
+                  disabled={action.busy}
+                >
+                  已核对名单和金额，发起后不可修改
+                </PocketConsent>
               </div>
             </div>
           ) : (
@@ -582,55 +595,46 @@ export function PocketMembersDrawer({
         </div>
         <DrawerFooter className="flex-col items-stretch gap-3 border-t">
           {preview ? (
-            <>
-              <PocketConsent
-                checked={confirmed}
-                onChange={setConfirmed}
+            <div className="flex items-stretch gap-2">
+              <Button
+                variant="outline"
+                size="touch"
+                className="min-w-0 flex-1"
                 disabled={action.busy}
+                onClick={() => setPreview(null)}
               >
-                已核对名单和金额，发起后不可修改
-              </PocketConsent>
-              <div className="flex items-stretch gap-2">
-                <Button
-                  variant="outline"
-                  size="touch"
-                  className="min-w-0 flex-1"
-                  disabled={action.busy}
-                  onClick={() => setPreview(null)}
-                >
-                  调整名单
-                </Button>
-                <Button
-                  size="touch"
-                  className="min-w-0 flex-1"
-                  disabled={
-                    action.busy || !confirmed || current.status !== "draft"
-                  }
-                  onClick={() =>
-                    void action.run(
-                      `publish:${preview.revision}`,
-                      async (requestId) => {
-                        await publishPocket(
-                          {
-                            pocketId: current.id,
-                            lifecycleRound: current.lifecycleRound,
-                            expectedRevision: preview.revision,
-                            requestId,
-                          },
-                          options,
-                        );
-                        if (!mounted.current) return;
-                        onChanged();
-                        onClose();
-                        router.replace(`/pocket/${current.id}`);
-                      },
-                    )
-                  }
-                >
-                  {action.busy ? <Spinner /> : null}发起收款
-                </Button>
-              </div>
-            </>
+                调整名单
+              </Button>
+              <Button
+                size="touch"
+                className="min-w-0 flex-1"
+                disabled={
+                  action.busy || !confirmed || current.status !== "draft"
+                }
+                onClick={() =>
+                  void action.run(
+                    `publish:${preview.revision}`,
+                    async (requestId) => {
+                      await publishPocket(
+                        {
+                          pocketId: current.id,
+                          lifecycleRound: current.lifecycleRound,
+                          expectedRevision: preview.revision,
+                          requestId,
+                        },
+                        options,
+                      );
+                      if (!mounted.current) return;
+                      onChanged();
+                      onClose();
+                      router.replace(`/pocket/${current.id}`);
+                    },
+                  )
+                }
+              >
+                {action.busy ? <Spinner /> : null}发起收款
+              </Button>
+            </div>
           ) : (
             <>
               <div className="flex items-center justify-between gap-3 text-sm">

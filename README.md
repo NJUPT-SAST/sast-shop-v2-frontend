@@ -11,7 +11,7 @@ apps/
 packages/
   api/           API facade、飞书客户端适配与 Protobuf-ES 生成物（src/gen/）
   domain/        领域模型、金额、订单、支付等纯函数
-  ui/            共享 UI 组件（@workspace/ui）、语义样式与交易协议内容
+  ui/            共享 UI 组件（@workspace/ui）、语义样式、客户端资源缓存与交易协议内容
 proto/           本地协议快照（同步脚本见 scripts/sync-proto.mjs）
 mock/fauxrpc/    FauxRPC 提交版 stub 与说明（生成的 binpb 位于忽略的 .mock/）
 server/          服务端商品图代理、商品图上传及 Pocket 照片上传处理
@@ -103,6 +103,7 @@ NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL=
 - `NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL`：商城频道敬请期待页“加入我们”飞书需求讨论群地址（支持飞书 AppLink 加群链接），仅接受 `feishu.cn` / `larksuite.com` 及其子域下无内嵌凭据的 HTTPS URL；留空或无效时不展示入口。
 - `NEXT_PUBLIC_FORCE_FEISHU_UI=true`：仅用于移动端本地视觉验收以展示飞书移动端专属入口，不模拟 JSAPI 且不跳过 `AUTH_MODE=required` 校验，生产保持关闭。
 - `CONNECT_BASE_URL` / `NEXT_PUBLIC_CONNECT_BASE_URL`：生产浏览器通过同源 `/api/connect` 代理访问后端，服务端读取无内嵌凭据的 HTTPS `CONNECT_BASE_URL`（仅运行时注入，禁止作为 Docker build arg）；`NEXT_PUBLIC_CONNECT_BASE_URL` 仅用于本地 `mock`/`local` 开发。
+- `NEXT_PUBLIC_DEV_USER_ID`：可选，仅用于本地 `AUTH_MODE=off` 联调真实后端 `APP_ENV=development` 环境时透传 `X-Dev-User-ID` 请求头（FauxRPC 会忽略它，生产禁止配置）。
 - `SESSION_COOKIE_SECRET`：至少 32 字符的服务端随机密钥，用于签署 OAuth 返回的用户会话缓存（HttpOnly Cookie），双端分别配置，不得进入 `NEXT_PUBLIC_*`。
 - `CONNECT_HEALTH_URL`：指向后端独立、无鉴权且返回 2xx 的 HTTPS 就绪检查端点，不能指向业务 ConnectRPC 路由。
 
@@ -113,6 +114,7 @@ NEXT_PUBLIC_SHOP_DISCUSSION_GROUP_URL=
 `packages/api` facade 使用 `@connectrpc/connect` 的 `createClient` 与 `@connectrpc/connect-web` 的 `createConnectTransport({ baseUrl })` 调用 Protobuf-ES v2 生成物。
 
 - 正式登录模式下当前用户来自 OAuth `LoginResponse.member`，与后端 session token 一起由 `SESSION_COOKIE_SECRET` 签署保存在 HttpOnly Cookie 中；仅本地关闭鉴权（`AUTH_MODE=off`）时回退到 FauxRPC stub 的 `10001` smoke 用户。
+- 路由缓存分层：纯客户端拉数据的列表与工作台页（如 `/shop`、`/group`、`/orders`、`/profile` 等）保持静态预渲染并结合 `@workspace/ui` 资源缓存（写入失效、会话恢复与主动定向刷新）；涉及实时交易状态与 `updatedAt` 乐观锁的服务端详情页及 `/admin` 保持动态渲染。
 - Next App Router 默认使用 Server Components；proto message 若需跨 Server/Client 边界传递，应显式通过 `@bufbuild/protobuf` 的 `toJson` / `fromJson` 转换。
 
 参考：[Connect Web getting started](https://connectrpc.com/docs/web/getting-started/)、[Connect Web SSR](https://connectrpc.com/docs/web/ssr/)。

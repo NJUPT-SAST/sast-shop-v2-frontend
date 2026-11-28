@@ -17,6 +17,7 @@ import {
   RiBarcodeLine,
   RiCheckboxCircleLine,
   RiErrorWarningLine,
+  RiQrScan2Line,
   RiStoreLine,
 } from "@remixicon/react";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -36,7 +37,6 @@ import {
 import { formatPrice } from "@sast-shop/domain";
 import {
   Alert,
-  AlertAction,
   AlertDescription,
   AlertTitle,
 } from "@workspace/ui/components/alert";
@@ -62,6 +62,7 @@ import {
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
   InputGroupText,
 } from "@workspace/ui/components/input-group";
@@ -152,7 +153,7 @@ export function PublishSpotForm({
   const [submitting, setSubmitting] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [barcodeEditable, setBarcodeEditable] = useState(
-    normalizeBarcodeQuery(initialBarcode).ok,
+    entry === "manual" || normalizeBarcodeQuery(initialBarcode).ok,
   );
   const [scanFeedback, setScanFeedback] = useState<{
     message: string;
@@ -313,7 +314,7 @@ export function PublishSpotForm({
     } catch (reason) {
       if (isLarkScanCancelledError(reason)) {
         setScanFeedback({
-          message: "已取消扫码，可以重试",
+          message: "已取消扫码，可以重试或手动输入条码",
           failed: false,
         });
         return;
@@ -424,17 +425,22 @@ export function PublishSpotForm({
           icon={<RiCheckboxCircleLine className="size-5 text-primary" />}
           title={`已上架${selectedMatch?.productTemplate.title ?? "商品"}`}
           action={
-            <Button
-              type="button"
-              onClick={() => {
-                form.reset({ barcode: "", price: 0.01, stock: 1 });
-                resetLookup();
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-            >
-              <RiAddLine data-icon="inline-start" />
-              继续上架
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Button
+                type="button"
+                onClick={() => {
+                  form.reset({ barcode: "", price: 0.01, stock: 1 });
+                  resetLookup();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                <RiAddLine data-icon="inline-start" />
+                继续上架
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/profile/goods">查看我上架的商品</Link>
+              </Button>
+            </div>
           }
         />
       </div>
@@ -469,19 +475,33 @@ export function PublishSpotForm({
                 {scanFeedback.message}
               </p>
             ) : null}
-            <Button
-              type="button"
-              className="min-h-11 w-full"
-              disabled={scanning}
-              onClick={() => void scanBarcode()}
-            >
-              {scanning ? (
-                <Spinner className="size-4" />
-              ) : (
-                <RiBarcodeLine data-icon="inline-start" aria-hidden="true" />
-              )}
-              {scanning ? "正在扫码" : scanFeedback ? "再次扫码" : "开始扫码"}
-            </Button>
+            <div className="flex flex-col gap-2.5">
+              <Button
+                type="button"
+                className="min-h-11 w-full"
+                disabled={scanning}
+                onClick={() => void scanBarcode()}
+              >
+                {scanning ? (
+                  <Spinner className="size-4" />
+                ) : (
+                  <RiBarcodeLine data-icon="inline-start" aria-hidden="true" />
+                )}
+                {scanning ? "正在扫码" : scanFeedback ? "再次扫码" : "开始扫码"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full"
+                disabled={scanning}
+                onClick={() => {
+                  setScanFeedback(null);
+                  setBarcodeEditable(true);
+                }}
+              >
+                手动输入条码
+              </Button>
+            </div>
           </div>
         ) : null}
         {showEntryForm ? (
@@ -520,6 +540,19 @@ export function PublishSpotForm({
                     }}
                     ref={field.ref}
                   />
+                  {showFeishuEntry ? (
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        size="icon-touch"
+                        aria-label="扫码填写商品条码"
+                        title="扫码"
+                        disabled={scanning}
+                        onClick={() => void scanBarcode()}
+                      >
+                        {scanning ? <Spinner /> : <RiQrScan2Line />}
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  ) : null}
                 </InputGroup>
                 <FieldError
                   id={`publish-${field.name}-error`}
@@ -647,7 +680,7 @@ export function PublishSpotForm({
                         ? `publish-${field.name}-error`
                         : undefined
                     }
-                    className="w-full"
+                    className="h-11 w-full justify-between rounded-md border border-input bg-card shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:h-9"
                     valueClassName="min-w-0 flex-1"
                     label="初始库存"
                     value={Number(field.value)}
@@ -663,19 +696,23 @@ export function PublishSpotForm({
             />
           </FieldGroup>
 
-          <Alert>
-            <RiErrorWarningLine aria-hidden="true" />
-            <AlertTitle>上架前确认收款码</AlertTitle>
-            <AlertAction>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={openQrCodeDialog}
-              >
-                前往设置
-              </Button>
-            </AlertAction>
+          <Alert className="flex items-center justify-between gap-3 py-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <RiErrorWarningLine
+                className="size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <AlertTitle className="min-w-0">上架前确认收款码</AlertTitle>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              onClick={openQrCodeDialog}
+            >
+              前往设置
+            </Button>
           </Alert>
 
           {submissionError ? (

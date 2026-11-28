@@ -191,7 +191,8 @@ export function MobileScrollArea({
       <main
         ref={handleViewportRef}
         className={cn(
-          "app-scrollbar flex min-h-0 w-full flex-1 flex-col overflow-y-auto scroll-py-4 px-4 pb-6 md:px-6",
+          "app-scrollbar flex min-h-0 w-full flex-1 flex-col overflow-y-auto scroll-py-4 px-4 md:px-6",
+          hasBottomNav ? "pb-8" : "pb-6",
           !isPulling &&
             "transition-transform duration-200 motion-reduce:transition-none",
         )}
