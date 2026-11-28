@@ -558,7 +558,9 @@ export function ErrandShop({
                       setSelectedCategoryId(firstChild?.id ?? root.id);
                     }}
                   >
-                    <span className="line-clamp-2 break-words">{root.name}</span>
+                    <span className="line-clamp-2 break-words">
+                      {root.name}
+                    </span>
                   </button>
                 );
               })}
@@ -589,6 +591,7 @@ export function ErrandShop({
         >
           {children.length > 0 ? (
             <div
+              key={selectedRootId}
               className="app-scrollbar flex snap-x gap-1.5 overflow-x-auto pb-0.5 touch-pan-x"
               role="group"
               aria-label="二级商品分类"

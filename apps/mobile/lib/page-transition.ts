@@ -1,4 +1,4 @@
-const primaryRoutes = new Set(["/shop", "/group", "/orders", "/profile"]);
+const primaryRoutes = new Set(["/", "/shop", "/group", "/orders", "/profile"]);
 
 export type PageTransitionDirection = "forward" | "backward";
 
@@ -8,8 +8,8 @@ export function getPageTransitionDirection(
 ): PageTransitionDirection | null {
   if (
     previousPath === nextPath ||
-    previousPath === "/" ||
-    nextPath === "/" ||
+    (previousPath === "/" && nextPath === "/shop") ||
+    (previousPath === "/shop" && nextPath === "/") ||
     previousPath.startsWith("/auth/") ||
     nextPath.startsWith("/auth/")
   ) {

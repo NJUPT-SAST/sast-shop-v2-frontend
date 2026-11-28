@@ -1,17 +1,15 @@
-"use client";
-
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { getFeishuLoginReturnTo } from "../../../../config/feishu-redirect-uri";
+import { HomeTabsWorkspace } from "@/components/home-tabs-workspace";
+import { desktopAppConfig } from "@/lib/app-config";
+import { getServerAuthMode } from "@/lib/auth-mode";
 
 export default function Home() {
-  const router = useRouter();
-  useEffect(() => {
-    router.replace(
-      getFeishuLoginReturnTo(
-        new URLSearchParams(window.location.search).get("returnTo"),
-      ),
-    );
-  }, [router]);
-  return null;
+  return (
+    <HomeTabsWorkspace
+      dataSource={desktopAppConfig.dataSource}
+      connectBaseUrl={desktopAppConfig.connectBaseUrl}
+      discussionGroupUrl={desktopAppConfig.shopDiscussionGroupUrl}
+      feedbackFormUrl={desktopAppConfig.feedbackFormUrl}
+      authRequired={getServerAuthMode() === "required"}
+    />
+  );
 }

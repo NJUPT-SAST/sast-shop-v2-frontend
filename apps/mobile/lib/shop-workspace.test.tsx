@@ -86,7 +86,9 @@ describe("ShopWorkspace channels", () => {
       );
     });
 
-    expect(container.querySelector('[data-testid="market-feed"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="market-feed"]'),
+    ).not.toBeNull();
 
     await clickButton("官方");
     expect(container.textContent).toContain("功能开发中，敬请期待");
@@ -109,7 +111,9 @@ describe("ShopWorkspace channels", () => {
     );
 
     await clickButton("集市");
-    expect(container.querySelector('[data-testid="market-feed"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="market-feed"]'),
+    ).not.toBeNull();
     expect(animateSpy).toHaveBeenLastCalledWith(
       [
         { transform: "translateX(-28px)", opacity: 0.45 },
@@ -134,5 +138,73 @@ describe("ShopWorkspace channels", () => {
     await clickButton("Token");
     expect(container.textContent).toContain("功能开发中，敬请期待");
     expect(container.textContent).not.toContain("加入我们");
+  });
+
+  it("switches channels via horizontal swipe on empty space and respects boundaries and vertical scroll", async () => {
+    await act(async () => {
+      root.render(
+        <ShopWorkspace
+          dataSource="local"
+          connectBaseUrl="http://127.0.0.1:1323"
+          discussionGroupUrl={null}
+          refreshKey="r3"
+        />,
+      );
+    });
+
+    const workspace = container.firstElementChild as HTMLDivElement;
+    const swipe = async (
+      target: Element,
+      start: { x: number; y: number },
+      end: { x: number; y: number },
+    ) => {
+      await act(async () => {
+        target.dispatchEvent(
+          new TouchEvent("touchstart", {
+            bubbles: true,
+            touches: [{ clientX: start.x, clientY: start.y } as Touch],
+          }),
+        );
+        target.dispatchEvent(
+          new TouchEvent("touchend", {
+            bubbles: true,
+            changedTouches: [{ clientX: end.x, clientY: end.y } as Touch],
+          }),
+        );
+      });
+    };
+
+    const selectedTabLabel = () =>
+      container
+        .querySelector('[role="tab"][aria-selected="true"]')
+        ?.textContent?.trim();
+
+    expect(selectedTabLabel()).toBe("集市");
+
+    // Swiping right at the first channel stays on 集市
+    await swipe(workspace, { x: 80, y: 300 }, { x: 200, y: 304 });
+    expect(selectedTabLabel()).toBe("集市");
+
+    // Vertical scroll does not switch channels
+    await swipe(workspace, { x: 200, y: 120 }, { x: 140, y: 280 });
+    expect(selectedTabLabel()).toBe("集市");
+
+    // Swipe left advances through 官方 -> 闲置 -> Token
+    await swipe(workspace, { x: 240, y: 300 }, { x: 120, y: 305 });
+    expect(selectedTabLabel()).toBe("官方");
+
+    await swipe(workspace, { x: 240, y: 300 }, { x: 120, y: 305 });
+    expect(selectedTabLabel()).toBe("闲置");
+
+    await swipe(workspace, { x: 240, y: 300 }, { x: 120, y: 305 });
+    expect(selectedTabLabel()).toBe("Token");
+
+    // Swiping left at the last channel stays on Token
+    await swipe(workspace, { x: 240, y: 300 }, { x: 120, y: 305 });
+    expect(selectedTabLabel()).toBe("Token");
+
+    // Swipe right goes back to 闲置
+    await swipe(workspace, { x: 120, y: 300 }, { x: 240, y: 305 });
+    expect(selectedTabLabel()).toBe("闲置");
   });
 });

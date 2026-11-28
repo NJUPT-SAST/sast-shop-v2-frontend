@@ -553,7 +553,9 @@ export function OrdersView({
       nextFilters.status,
       nextFilters.query,
     ]);
-    window.history.replaceState(window.history.state, "", nextHref);
+    if (pathname !== "/") {
+      window.history.replaceState(window.history.state, "", nextHref);
+    }
   }
 
   function flushSearchRoute() {
@@ -576,7 +578,9 @@ export function OrdersView({
         parsedFilters.status,
         parsedFilters.query,
       ]);
-      window.history.replaceState(window.history.state, "", nextHref);
+      if (pathname !== "/") {
+        window.history.replaceState(window.history.state, "", nextHref);
+      }
     }
   }
 

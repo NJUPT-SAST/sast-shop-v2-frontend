@@ -5,7 +5,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthRequiredError } from "@sast-shop/api";
 import { AuthBootstrap } from "../components/auth-bootstrap";
-import Home from "../app/(storefront)/page";
+import { HomeTabsWorkspace } from "../components/home-tabs-workspace";
+
+vi.mock("../components/shop-workspace", () => ({
+  ShopWorkspace: () => <div data-testid="home-shop">商城首页</div>,
+}));
 
 const {
   refresh,
@@ -321,7 +325,17 @@ describe("desktop auth bootstrap client gate", () => {
       .mockResolvedValueOnce({ ok: true, status: 200 })
       .mockResolvedValue(currentSession);
 
-    await renderBootstrap(true, <Home />);
+    window.history.replaceState(null, "", "/?returnTo=%2Forders%2Fspot%2F5001");
+    await renderBootstrap(
+      true,
+      <HomeTabsWorkspace
+        dataSource="local"
+        connectBaseUrl="/api/connect"
+        discussionGroupUrl={null}
+        feedbackFormUrl={null}
+        authRequired
+      />,
+    );
     expect(requestLarkAuthorizationCode).toHaveBeenCalledOnce();
     expect(replace).not.toHaveBeenCalled();
     expect(
@@ -329,7 +343,8 @@ describe("desktop auth bootstrap client gate", () => {
     ).toBe(false);
 
     await act(async () => authorize("auth-code"));
-    expect(replace).toHaveBeenCalledWith("/shop");
+    expect(replace).toHaveBeenCalledWith("/orders/spot/5001");
+    window.history.replaceState(null, "", "/");
   });
 
   it("does not leave the home URL when authorization fails", async () => {
@@ -343,7 +358,16 @@ describe("desktop auth bootstrap client gate", () => {
       new Error("invalid redirect uri"),
     );
 
-    await renderBootstrap(true, <Home />);
+    await renderBootstrap(
+      true,
+      <HomeTabsWorkspace
+        dataSource="local"
+        connectBaseUrl="/api/connect"
+        discussionGroupUrl={null}
+        feedbackFormUrl={null}
+        authRequired
+      />,
+    );
     expect(container.textContent).toContain("invalid redirect uri");
     expect(replace).not.toHaveBeenCalled();
   });

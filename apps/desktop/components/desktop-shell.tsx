@@ -1,14 +1,26 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { SastShopMark } from "@workspace/ui/components/sast-shop-mark";
 import { DesktopNav } from "./desktop-nav";
+import { routeToMainTab, useMainTab } from "./main-tab-context";
 
 export function DesktopShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const mainTab = useMainTab();
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const activeTab = mainTab?.activeTab ?? "shop";
   const isStoreProductRoute = /^\/group\/shop\/[^/]+\/?$/.test(pathname);
+
+  useEffect(() => {
+    if (pathname === "/" && scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [pathname, activeTab]);
+
   return (
     <div className="h-dvh overflow-hidden bg-background text-foreground">
       <a
@@ -28,8 +40,19 @@ export function DesktopShell({ children }: { children: ReactNode }) {
           <aside className="flex min-h-0 flex-col border-r border-border bg-card">
             <div className="flex min-h-16 shrink-0 items-center justify-center border-b border-border lg:justify-start lg:px-5">
               <Link
-                href="/shop"
+                href="/"
                 aria-label="SAST 商城"
+                onClick={(event) => {
+                  if (!mainTab) return;
+                  event.preventDefault();
+                  mainTab.setActiveTab("shop");
+                  if (pathname === "/") return;
+                  if (routeToMainTab(pathname) !== null) {
+                    router.replace("/");
+                    return;
+                  }
+                  router.push("/");
+                }}
                 className="-mx-2 flex min-h-11 min-w-0 items-center gap-2.5 rounded-md px-2 text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               >
                 <SastShopMark className="size-7 text-primary" />
@@ -43,7 +66,10 @@ export function DesktopShell({ children }: { children: ReactNode }) {
           </aside>
         ) : null}
 
-        <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+        <div
+          ref={scrollContainerRef}
+          className="min-h-0 min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
+        >
           <main
             id="desktop-main-content"
             className="mx-auto w-full max-w-7xl px-5 pt-6 pb-10 xl:px-8"

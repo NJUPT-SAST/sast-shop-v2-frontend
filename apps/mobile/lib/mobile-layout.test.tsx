@@ -172,7 +172,7 @@ describe("mobile layout", () => {
         .querySelector<HTMLButtonElement>('[aria-label="返回首页"]')!
         .click(),
     );
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/shop");
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/");
     expect(back).not.toHaveBeenCalled();
     expect(cancel).not.toHaveBeenCalled();
 
@@ -213,7 +213,7 @@ describe("mobile layout", () => {
     },
   );
 
-  it.each(["/shop", "/group", "/orders", "/profile"])(
+  it.each(["/", "/shop", "/group", "/orders", "/profile"])(
     "keeps the secondary header hidden on %s",
     async (pathname) => {
       navigation.pathname = pathname;

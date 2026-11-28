@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "@/components/mobile-link";
-import { useMobilePathname as usePathname } from "./mobile-navigation-feedback";
+import {
+  useMobilePathname as usePathname,
+  useMobileRouter as useRouter,
+} from "./mobile-navigation-feedback";
 import { useRef, type MouseEvent } from "react";
 import { SastShopMark } from "@workspace/ui/components/sast-shop-mark";
 import {
@@ -10,25 +13,29 @@ import {
   SastProfileMark,
 } from "@workspace/ui/components/sast-module-marks";
 import { cn } from "@workspace/ui/lib/utils";
+import { routeToMainTab, useMainTab, type MainTab } from "./main-tab-context";
 import { useMobileScroll } from "./mobile-scroll-context";
 import { MobilePublishEntry } from "./mobile-publish-entry";
 
 const navItems = [
-  { label: "商城", href: "/shop", icon: SastShopMark },
-  { label: "团购", href: "/group", icon: SastGroupMark },
-  { label: "订单", href: "/orders", icon: SastOrdersMark },
-  { label: "我的", href: "/profile", icon: SastProfileMark },
+  { id: "shop", label: "商城", href: "/shop", icon: SastShopMark },
+  { id: "group", label: "团购", href: "/group", icon: SastGroupMark },
+  { id: "orders", label: "订单", href: "/orders", icon: SastOrdersMark },
+  { id: "profile", label: "我的", href: "/profile", icon: SastProfileMark },
 ] as const;
 
 const NAV_CLICK_DEBOUNCE_MS = 350;
 
 export function MobileBottomNav({ hidden = false }: { hidden?: boolean }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const mainTab = useMainTab();
   const lastCurrentRoutePressAtRef = useRef(0);
   const { handleCurrentRoutePress, scrollToTop } = useMobileScroll();
 
   function handleNavClick(
     event: MouseEvent<HTMLAnchorElement>,
+    tabId: MainTab,
     isActive: boolean,
   ) {
     if (isActive) {
@@ -45,6 +52,13 @@ export function MobileBottomNav({ hidden = false }: { hidden?: boolean }) {
     }
 
     scrollToTop();
+    if (mainTab && (pathname === "/" || routeToMainTab(pathname) !== null)) {
+      event.preventDefault();
+      mainTab.setActiveTab(tabId);
+      if (pathname !== "/") {
+        router.replace("/");
+      }
+    }
   }
 
   return (
@@ -59,6 +73,7 @@ export function MobileBottomNav({ hidden = false }: { hidden?: boolean }) {
             key={item.href}
             item={item}
             pathname={pathname}
+            activeTab={mainTab?.activeTab ?? "shop"}
             onNavClick={handleNavClick}
           />
         ))}
@@ -70,6 +85,7 @@ export function MobileBottomNav({ hidden = false }: { hidden?: boolean }) {
             key={item.href}
             item={item}
             pathname={pathname}
+            activeTab={mainTab?.activeTab ?? "shop"}
             onNavClick={handleNavClick}
           />
         ))}
@@ -81,13 +97,20 @@ export function MobileBottomNav({ hidden = false }: { hidden?: boolean }) {
 function NavLink({
   item,
   pathname,
+  activeTab,
   onNavClick,
 }: {
   item: (typeof navItems)[number];
   pathname: string;
-  onNavClick: (event: MouseEvent<HTMLAnchorElement>, isActive: boolean) => void;
+  activeTab: MainTab;
+  onNavClick: (
+    event: MouseEvent<HTMLAnchorElement>,
+    tabId: MainTab,
+    isActive: boolean,
+  ) => void;
 }) {
-  const isActive = pathname.startsWith(item.href);
+  const isActive =
+    pathname === "/" ? activeTab === item.id : pathname.startsWith(item.href);
   const Icon = item.icon;
 
   return (
@@ -96,7 +119,7 @@ function NavLink({
       prefetch
       replace
       aria-current={isActive ? "page" : undefined}
-      onClick={(event) => onNavClick(event, isActive)}
+      onClick={(event) => onNavClick(event, item.id, isActive)}
       className={cn(
         "flex min-w-14 flex-col items-center justify-center gap-1 rounded-md px-3 py-1.5 text-xs transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isActive ? "font-medium text-primary" : "text-muted-foreground",

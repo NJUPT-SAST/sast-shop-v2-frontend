@@ -628,7 +628,9 @@ export function OrdersView({
         nextPocketTab,
         pocketPerspective,
       ]);
-      window.history.replaceState(window.history.state, "", nextHref);
+      if (pathname !== "/") {
+        window.history.replaceState(window.history.state, "", nextHref);
+      }
     }
   }
 
@@ -654,7 +656,9 @@ export function OrdersView({
         parsed.get("tab") === "pocket",
         parsed.get("pocketView") === "member" ? "member" : "owner",
       ]);
-      window.history.replaceState(window.history.state, "", pendingHref);
+      if (pathname !== "/") {
+        window.history.replaceState(window.history.state, "", pendingHref);
+      }
     }
   }
 
@@ -679,11 +683,13 @@ export function OrdersView({
       true,
       params.get("pocketView") === "member" ? "member" : "owner",
     ]);
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${pathname}?${params}`,
-    );
+    if (pathname !== "/") {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${pathname}?${params}`,
+      );
+    }
     setPocketTab(true);
   }
 
@@ -701,11 +707,13 @@ export function OrdersView({
       params.get("tab") === "pocket",
       next,
     ]);
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${pathname}?${params}`,
-    );
+    if (pathname !== "/") {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${pathname}?${params}`,
+      );
+    }
     setPocketPerspective(next);
   }
 

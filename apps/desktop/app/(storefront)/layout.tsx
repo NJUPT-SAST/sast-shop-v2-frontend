@@ -2,6 +2,7 @@ import { TransactionForegroundRefresh } from "@/components/transaction-foregroun
 import type { ReactNode } from "react";
 import { AuthBootstrap } from "@/components/auth-bootstrap";
 import { DesktopShell } from "@/components/desktop-shell";
+import { MainTabProvider } from "@/components/main-tab-context";
 import { TransactionAgreementProvider } from "@/components/transaction-agreement-provider";
 import { desktopAppConfig } from "@/lib/app-config";
 import { getServerAuthMode } from "@/lib/auth-mode";
@@ -29,12 +30,14 @@ export default function StorefrontLayout({
       dataSource={desktopAppConfig.dataSource}
       connectBaseUrl={desktopAppConfig.connectBaseUrl}
     >
-      <DesktopShell>
-        <TransactionAgreementProvider requireUserIdentity={authRequired}>
-          <TransactionForegroundRefresh />
-          {children}
-        </TransactionAgreementProvider>
-      </DesktopShell>
+      <MainTabProvider>
+        <DesktopShell>
+          <TransactionAgreementProvider requireUserIdentity={authRequired}>
+            <TransactionForegroundRefresh />
+            {children}
+          </TransactionAgreementProvider>
+        </DesktopShell>
+      </MainTabProvider>
     </AuthBootstrap>
   );
 }

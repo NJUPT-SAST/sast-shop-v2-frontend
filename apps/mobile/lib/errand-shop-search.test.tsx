@@ -409,8 +409,33 @@ describe("mobile shop title full text search", () => {
     );
     expect(trigger?.textContent).toBe("原始商品");
     await act(async () => trigger!.click());
-    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
-      "原始商品",
+    expect(
+      document.body.querySelector('[role="dialog"]')?.textContent,
+    ).toContain("原始商品");
+  });
+
+  it("resets the subcategory horizontal scroll position when switching top-level categories", async () => {
+    listProductTemplatesPage.mockResolvedValue(page("2", "零食商品"));
+    await render();
+
+    const firstBar = container.querySelector<HTMLDivElement>(
+      '[aria-label="二级商品分类"]',
     );
+    expect(firstBar).not.toBeNull();
+    firstBar!.scrollLeft = 180;
+    expect(firstBar!.scrollLeft).toBe(180);
+
+    const nextRootButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((button) => button.textContent?.trim() === "零食");
+    expect(nextRootButton).not.toBeNull();
+    await act(async () => nextRootButton!.click());
+
+    const nextBar = container.querySelector<HTMLDivElement>(
+      '[aria-label="二级商品分类"]',
+    );
+    expect(nextBar).not.toBeNull();
+    expect(nextBar!.scrollLeft).toBe(0);
+    expect(nextBar!.textContent).toContain("饼干");
   });
 });

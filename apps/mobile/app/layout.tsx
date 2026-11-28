@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Script from "next/script";
 import { Toaster } from "@workspace/ui/components/sonner";
 import { AuthBootstrap } from "@/components/auth-bootstrap";
+import { MainTabProvider } from "@/components/main-tab-context";
 import { MobileShell } from "@/components/mobile-shell";
 import { ProfileDialogsProvider } from "@/components/profile-dialogs-provider";
 import { TransactionAgreementProvider } from "@/components/transaction-agreement-provider";
@@ -75,12 +76,16 @@ export default function RootLayout({
             overview={null}
             error={null}
           >
-            <MobileShell>
-              <TransactionAgreementProvider requireUserIdentity={authRequired}>
-                <TransactionForegroundRefresh />
-                {children}
-              </TransactionAgreementProvider>
-            </MobileShell>
+            <MainTabProvider>
+              <MobileShell>
+                <TransactionAgreementProvider
+                  requireUserIdentity={authRequired}
+                >
+                  <TransactionForegroundRefresh />
+                  {children}
+                </TransactionAgreementProvider>
+              </MobileShell>
+            </MainTabProvider>
           </ProfileDialogsProvider>
         </AuthBootstrap>
         <Toaster

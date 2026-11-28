@@ -5,12 +5,13 @@ import {
   useMobileNavigation,
 } from "./mobile-navigation-feedback";
 import { useMobileRouter as useRouter } from "@/components/mobile-navigation-feedback";
+import { useMainTab } from "./main-tab-context";
 import { RiArrowLeftLine, RiHomeLine } from "@remixicon/react";
 import { Button } from "@workspace/ui/components/button";
 import { useSecondaryScrollTitle } from "@/hooks/use-secondary-scroll-title";
 import { MobileHeaderActionSlot } from "./mobile-header-actions";
 
-const mainRoutes = ["/shop", "/group", "/orders", "/profile"] as const;
+const mainRoutes = ["/", "/shop", "/group", "/orders", "/profile"] as const;
 
 function getDeepLinkBackFallback(pathname: string): string {
   if (pathname.startsWith("/orders/")) return "/orders";
@@ -23,6 +24,7 @@ function getDeepLinkBackFallback(pathname: string): string {
 export function MobileHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const mainTab = useMainTab();
   const { titleText, showTitle, headerRef } = useSecondaryScrollTitle();
   const pendingPath = useMobileNavigation()?.pendingPath;
   const isMainRoute = mainRoutes.some((route) => route === pathname);
@@ -61,7 +63,10 @@ export function MobileHeader() {
             size="icon-touch"
             className="border-0 bg-transparent shadow-none"
             aria-label="返回首页"
-            onClick={() => router.replace("/shop")}
+            onClick={() => {
+              mainTab?.setActiveTab("shop");
+              router.replace("/");
+            }}
           >
             <RiHomeLine />
           </Button>

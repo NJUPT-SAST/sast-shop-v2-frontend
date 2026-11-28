@@ -4,6 +4,7 @@ import { Activity, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useMobileKeyboard } from "@/hooks/use-mobile-keyboard";
 import { MobileBottomNav } from "./mobile-bottom-nav";
+import { useMainTab } from "./main-tab-context";
 import { MobileHeader } from "./mobile-header";
 import { MobileHeaderActionsProvider } from "./mobile-header-actions";
 import { MobilePageTransition } from "./mobile-page-transition";
@@ -19,7 +20,7 @@ import {
 import { MobileScrollProvider } from "./mobile-scroll-context";
 import { MobileScrollArea } from "./mobile-scroll-area";
 
-const mainRoutes = ["/shop", "/group", "/orders", "/profile"] as const;
+const mainRoutes = ["/", "/shop", "/group", "/orders", "/profile"] as const;
 
 export function MobileShell({ children }: { children: ReactNode }) {
   return (
@@ -33,8 +34,11 @@ function MobileShellContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const displayPath = useMobilePathname();
   const pendingPath = useMobileNavigation()?.pendingPath;
+  const mainTab = useMainTab();
   const isMainRoute = mainRoutes.some((route) => route === displayPath);
   const isKeyboardOpen = useMobileKeyboard();
+  const scrollAreaKey =
+    pathname === "/" && mainTab ? `/${mainTab.activeTab}` : pathname;
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background pt-[var(--mobile-safe-top)] text-foreground">
@@ -44,7 +48,7 @@ function MobileShellContent({ children }: { children: ReactNode }) {
 
           <MobilePageTransition>
             <MobileScrollArea
-              key={pathname}
+              key={scrollAreaKey}
               hasBottomNav={isMainRoute && !isKeyboardOpen}
               pendingPath={pendingPath}
             >
