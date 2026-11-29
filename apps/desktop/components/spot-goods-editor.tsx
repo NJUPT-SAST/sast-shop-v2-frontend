@@ -372,6 +372,7 @@ export function SpotGoodsEditor({
               type="text"
               inputMode="decimal"
               enterKeyHint="next"
+              className="tabular-nums"
               value={price}
               disabled={locked}
               maxLength={16}
@@ -394,7 +395,9 @@ export function SpotGoodsEditor({
               type="text"
               inputMode="numeric"
               enterKeyHint="done"
+              className="tabular-nums"
               value={stock === "-1" ? "" : stock}
+              placeholder={latest.stock === -1 ? "填写库存重新上架" : undefined}
               disabled={locked}
               maxLength={10}
               aria-invalid={Boolean(stockError)}
@@ -463,7 +466,7 @@ export function SpotGoodsEditor({
           if (!busyRef.current) setDelistOpen(open);
         }}
       >
-        <DialogContent>
+        <DialogContent showCloseButton={!busy}>
           <DialogHeader>
             <DialogTitle>下架商品</DialogTitle>
             <DialogDescription>

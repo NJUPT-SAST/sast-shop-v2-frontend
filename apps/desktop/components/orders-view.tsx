@@ -51,6 +51,7 @@ import {
   ItemTitle,
 } from "@workspace/ui/components/item";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Spinner } from "@workspace/ui/components/spinner";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import { useInfinitePage } from "@workspace/ui/hooks/use-infinite-page";
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
@@ -848,9 +849,9 @@ export function OrdersView({
           loading={activeFeed.loadingMore}
           error={activeFeed.loadMoreError}
           hasItems={displayedOrders.length > 0}
+          showEndMessage={activeFeed.currentPage > 1}
           onLoadMore={() => void activeFeed.loadMore()}
           loadingFallback={<OrderLoadingSkeletons />}
-          endMessage={`已经到底，共 ${displayedOrders.length} 笔订单`}
         />
       ) : null}
 
@@ -860,7 +861,7 @@ export function OrdersView({
           !cancellingRef.current && !open && setCancelDemandId(null)
         }
       >
-        <DialogContent>
+        <DialogContent showCloseButton={!cancelling}>
           <DialogHeader>
             <DialogTitle>撤回跑腿需求？</DialogTitle>
             <DialogDescription>
@@ -882,6 +883,7 @@ export function OrdersView({
               disabled={cancelling}
               onClick={() => void confirmCancelDemand()}
             >
+              {cancelling ? <Spinner data-icon="inline-start" /> : null}
               {cancelling ? "正在撤回…" : "撤回需求"}
             </Button>
           </DialogFooter>

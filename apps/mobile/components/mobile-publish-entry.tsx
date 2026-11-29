@@ -11,6 +11,7 @@ import {
   scanLarkBarcode,
 } from "@sast-shop/api";
 import { Button } from "@workspace/ui/components/button";
+import { Spinner } from "@workspace/ui/components/spinner";
 import {
   Drawer,
   DrawerContent,
@@ -20,6 +21,7 @@ import {
   DrawerTrigger,
 } from "@workspace/ui/components/drawer";
 import { waitForDrawerHistoryCleanup } from "@workspace/ui/lib/drawer-history";
+import { cn } from "@workspace/ui/lib/utils";
 import { useFeishuUiEnvironment } from "@/hooks/use-feishu-ui-environment";
 import { isJsapiAuthConfig } from "@/lib/jsapi-config";
 import { BrandIllustration } from "./brand-illustration";
@@ -138,19 +140,22 @@ export function MobilePublishEntry() {
         </Button>
       </DrawerTrigger>
       <DrawerContent
-        className="overflow-clip"
+        className="overflow-clip sm:mx-auto sm:max-w-lg"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           if (!open) triggerRef.current?.focus({ preventScroll: true });
         }}
       >
         <DrawerHeader>
-          <DrawerTitle className="text-center">发布</DrawerTitle>
+          <DrawerTitle>发布</DrawerTitle>
           <DrawerDescription className="sr-only">
             选择上架现货或发起 Pocket
           </DrawerDescription>
         </DrawerHeader>
-        <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <div
+          data-vaul-no-drag
+          className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+        >
           <div
             className={`grid gap-3 ${showFeishuEntry ? "grid-cols-2" : "grid-cols-1"}`}
           >
@@ -158,15 +163,19 @@ export function MobilePublishEntry() {
               <Button
                 type="button"
                 variant="outline"
-                aria-label="上架现货"
+                aria-label={scanning ? "正在扫码" : "上架现货"}
+                aria-busy={scanning}
                 aria-describedby="publish-scan-description"
-                className="h-auto min-h-36 flex-col gap-2 rounded-xl bg-card px-3 py-4 shadow-sm"
+                className="h-auto min-h-36 flex-col gap-2 rounded-xl bg-secondary/40 px-3 py-4"
                 disabled={scanning}
                 onClick={() => void handleScan()}
               >
                 <BrandIllustration name="scan" size={48} />
                 <span className="min-w-0 text-center">
-                  <span className="block font-semibold">
+                  <span className="flex items-center justify-center gap-1.5 font-semibold">
+                    {scanning ? (
+                      <Spinner className="size-4" aria-hidden="true" />
+                    ) : null}
                     {scanning ? "正在扫码" : "上架现货"}
                   </span>
                   <span
@@ -183,12 +192,22 @@ export function MobilePublishEntry() {
               variant="outline"
               aria-label="发起 Pocket"
               aria-describedby="publish-pocket-description"
-              className="h-auto min-h-36 flex-col gap-2 rounded-xl bg-card px-3 py-4 shadow-sm"
+              className={cn(
+                "h-auto rounded-xl bg-secondary/40 py-4",
+                showFeishuEntry
+                  ? "min-h-36 flex-col gap-2 px-3"
+                  : "min-h-20 flex-row justify-start gap-3 px-4 text-left",
+              )}
               disabled={scanning}
               onClick={() => void openPocket()}
             >
               <BrandIllustration name="pocket" size={48} />
-              <span className="min-w-0 text-center">
+              <span
+                className={cn(
+                  "min-w-0",
+                  showFeishuEntry ? "text-center" : "text-left",
+                )}
+              >
                 <span className="block font-semibold">发起 Pocket</span>
                 <span
                   id="publish-pocket-description"

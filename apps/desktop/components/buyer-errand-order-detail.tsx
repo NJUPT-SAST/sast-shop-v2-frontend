@@ -4,16 +4,21 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  RiAlipayFill,
   RiAlipayLine,
   RiArrowLeftLine,
   RiCheckboxCircleLine,
   RiCloseCircleLine,
+  RiEditLine,
   RiErrorWarningLine,
   RiInformationLine,
+  RiWechatPayFill,
   RiWechatPayLine,
 } from "@remixicon/react";
 import {
+  cancelErrandDemand,
   getBill,
+  getBuyerErrandOrderDetail,
   listPaymentQrCodes,
   payBill,
   supplementBillSerialNumber,
@@ -69,6 +74,7 @@ import {
 } from "@/lib/buyer-errand-order";
 import { readDefaultPaymentPlatform } from "@/lib/payment-preferences";
 import { getStatusBadgeVariant, getStatusLabel } from "@/lib/order-filters";
+import { parsePositiveInt64RouteId } from "@/lib/route-id";
 import { ManagedImage } from "./managed-image";
 import { LarkContactButton } from "./lark-contact-button";
 import { useTransactionAgreement } from "./transaction-agreement-provider";
@@ -83,9 +89,14 @@ function BuyerErrandOrderDetailViewContent({
   connectBaseUrl?: string;
 }) {
   const router = useRouter();
+  const { ensureAgreement } = useTransactionAgreement();
   const [currentOrder, setCurrentOrder] = useState(order);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [supplementOpen, setSupplementOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelUnverified, setCancelUnverified] = useState(false);
+  const cancellingRef = useRef(false);
   const [unverifiedPaymentVersion, setUnverifiedPaymentVersion] = useState<
     string | null
   >(null);
@@ -107,6 +118,60 @@ function BuyerErrandOrderDetailViewContent({
   const canSupplement = Boolean(
     paymentState === "submitted" && bill?.updatedAt && !bill.serialNumber,
   );
+  const canManageOpenDemand =
+    resolvedOrder.status === "open" && !cancelUnverified;
+  const modifyDemandHref =
+    canManageOpenDemand &&
+    resolvedOrder.store?.id &&
+    parsePositiveInt64RouteId(resolvedOrder.store.id) !== null
+      ? `/group/shop/${resolvedOrder.store.id}?editDemandId=${resolvedOrder.id}`
+      : null;
+
+  async function confirmCancelDemand() {
+    if (cancellingRef.current || cancelUnverified) return;
+    if (!(await ensureAgreement(() => setCancelOpen(false)))) return;
+    if (cancellingRef.current) return;
+    cancellingRef.current = true;
+    setCancelling(true);
+    try {
+      await cancelErrandDemand(resolvedOrder.id, {
+        dataSource,
+        connectBaseUrl,
+        updatedAt: resolvedOrder.updatedAt ?? undefined,
+        lifecycleRound: resolvedOrder.lifecycleRound ?? "1",
+      });
+      setCancelOpen(false);
+      setCurrentOrder((value) => ({ ...value, status: "cancelled" }));
+      toast.success("跑腿需求已撤回");
+      router.refresh();
+    } catch (caught) {
+      try {
+        const latest = await getBuyerErrandOrderDetail(resolvedOrder.id, {
+          dataSource,
+          connectBaseUrl,
+        });
+        setCurrentOrder(latest);
+        setCancelOpen(false);
+        if (latest.status === "cancelled") {
+          toast.info("已读取最新撤回状态");
+        } else {
+          toast.error(
+            caught instanceof Error
+              ? `${caught.message}，需求状态已刷新`
+              : "撤回未完成，请核对后重试",
+          );
+        }
+      } catch {
+        setCancelUnverified(true);
+        setCancelOpen(false);
+        toast.error("无法确认撤回结果，请重新进入订单核对状态");
+      }
+      router.refresh();
+    } finally {
+      cancellingRef.current = false;
+      setCancelling(false);
+    }
+  }
 
   function updateBill(updatedBill: PaymentBill) {
     setCurrentOrder((value) =>
@@ -124,7 +189,7 @@ function BuyerErrandOrderDetailViewContent({
         <div className="min-w-0">
           <Button asChild variant="ghost" className="-ml-3 mb-2">
             <Link href="/orders?type=errand&view=participant">
-              <RiArrowLeftLine data-icon="inline-start" />
+              <RiArrowLeftLine data-icon="inline-start" aria-hidden="true" />
               返回跑腿订单
             </Link>
           </Button>
@@ -152,14 +217,34 @@ function BuyerErrandOrderDetailViewContent({
             <CopyButton value={String(resolvedOrder.id)} label="订单号" />
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <LarkContactButton
-            target="errand-captain"
-            orderId={String(resolvedOrder.id)}
-            dataSource={dataSource}
-            connectBaseUrl={connectBaseUrl}
-            label="联系团长"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          {modifyDemandHref ? (
+            <Button asChild variant="outline">
+              <Link href={modifyDemandHref}>
+                <RiEditLine data-icon="inline-start" aria-hidden="true" />
+                修改需求
+              </Link>
+            </Button>
+          ) : null}
+          {canManageOpenDemand ? (
+            <Button
+              type="button"
+              variant="destructive-text"
+              disabled={cancelling}
+              onClick={() => setCancelOpen(true)}
+            >
+              撤回需求
+            </Button>
+          ) : null}
+          {resolvedOrder.captain ? (
+            <LarkContactButton
+              target="errand-captain"
+              orderId={String(resolvedOrder.id)}
+              dataSource={dataSource}
+              connectBaseUrl={connectBaseUrl}
+              label="联系团长"
+            />
+          ) : null}
           {paymentState === "payable" && bill ? (
             <Button
               onClick={() => setPaymentOpen(true)}
@@ -172,9 +257,11 @@ function BuyerErrandOrderDetailViewContent({
       </section>
 
       <StatusNotice order={resolvedOrder} paymentState={paymentState} />
-      {paymentUnverified || supplementUnverified ? (
+      {paymentUnverified || supplementUnverified || cancelUnverified ? (
         <p className="text-sm text-muted-foreground">
-          账单结果待核实，订单更新后可继续操作。
+          {cancelUnverified
+            ? "撤回结果待确认，订单更新后可继续操作。"
+            : "账单结果待核实，订单更新后可继续操作。"}
         </p>
       ) : null}
       <ProgressSteps order={resolvedOrder} />
@@ -188,13 +275,13 @@ function BuyerErrandOrderDetailViewContent({
                 <CardTitle>采购团长</CardTitle>
               </CardHeader>
               <CardContent className="flex min-w-0 items-center gap-3">
-                <Avatar className="size-11">
+                <Avatar className="size-11" aria-hidden="true">
                   <AvatarImage
                     src={resolvedOrder.captain.avatarUrl}
                     alt={resolvedOrder.captain.name}
                   />
                   <AvatarFallback>
-                    {resolvedOrder.captain.name.trim().slice(0, 1) || "团"}
+                    {Array.from(resolvedOrder.captain.name.trim())[0] || "团"}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
@@ -218,6 +305,41 @@ function BuyerErrandOrderDetailViewContent({
           ) : null}
         </div>
       </div>
+
+      <Dialog
+        open={cancelOpen}
+        onOpenChange={(next) => {
+          if (!cancellingRef.current) setCancelOpen(next);
+        }}
+      >
+        <DialogContent showCloseButton={!cancelling}>
+          <DialogHeader>
+            <DialogTitle>撤回跑腿需求？</DialogTitle>
+            <DialogDescription>
+              撤回后该需求将从跑腿大厅移除，团长将无法接单，此操作不可撤销。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={cancelling}
+              onClick={() => !cancellingRef.current && setCancelOpen(false)}
+            >
+              保留需求
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelling}
+              onClick={() => void confirmCancelDemand()}
+            >
+              {cancelling ? <Spinner data-icon="inline-start" /> : null}
+              {cancelling ? "正在撤回" : "撤回需求"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {paymentState === "payable" && bill ? (
         <PaymentDialog
@@ -279,7 +401,7 @@ function StatusNotice({
   if (order.status === "open") {
     return (
       <Alert>
-        <RiInformationLine />
+        <RiInformationLine aria-hidden="true" />
         <AlertTitle>等待团长接单</AlertTitle>
         <AlertDescription>
           尚未接单的商品会继续保留在跑腿大厅。
@@ -290,7 +412,7 @@ function StatusNotice({
   if (paymentState === "self_purchase") {
     return (
       <Alert>
-        <RiInformationLine />
+        <RiInformationLine aria-hidden="true" />
         <AlertTitle>无需支付</AlertTitle>
         <AlertDescription>团长自购，当前订单无需支付。</AlertDescription>
       </Alert>
@@ -299,7 +421,7 @@ function StatusNotice({
   if (paymentState === "unavailable") {
     return (
       <Alert variant="destructive">
-        <RiErrorWarningLine />
+        <RiErrorWarningLine aria-hidden="true" />
         <AlertTitle>支付信息暂不可用</AlertTitle>
         <AlertDescription>
           账单缺少收款人或版本信息，为避免付错款，当前不能支付。
@@ -312,51 +434,59 @@ function StatusNotice({
 
 function ProgressSteps({ order }: { order: BuyerErrandOrderDetail }) {
   const steps = buildBuyerErrandOrderTimeline(order);
+  if (steps.length === 0) return null;
 
   return (
     <Card>
-      <CardContent
-        className="grid gap-0 p-5"
-        style={{
-          gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))`,
-        }}
-      >
-        {steps.map((step, index) => {
-          return (
-            <div
-              key={step.label}
-              className="relative flex min-w-0 flex-col items-center gap-2 px-2 text-center"
-            >
-              <span
-                className={cn(
-                  "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground",
-                  step.cancelled &&
-                    "border-destructive bg-destructive text-destructive-foreground",
-                )}
+      <CardContent className="overflow-x-auto p-5">
+        <div
+          className="grid gap-0"
+          style={{
+            gridTemplateColumns: `repeat(${steps.length}, minmax(8rem, 1fr))`,
+          }}
+        >
+          {steps.map((step, index) => {
+            return (
+              <div
+                key={step.label}
+                className="relative flex min-w-0 flex-col items-center gap-2 px-2 text-center"
               >
-                {step.cancelled ? (
-                  <RiCloseCircleLine className="size-4" />
-                ) : (
-                  <RiCheckboxCircleLine className="size-4" />
-                )}
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-medium">{step.label}</p>
-                <p className="whitespace-nowrap text-xs text-muted-foreground">
-                  {formatTimelineDateTime(step.timestamp)}
-                </p>
-              </div>
-              {index < steps.length - 1 ? (
                 <span
                   className={cn(
-                    "absolute left-1/2 right-[-50%] top-4 h-px bg-border",
-                    step.cancelled ? "bg-destructive" : "bg-primary",
+                    "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground",
+                    step.cancelled &&
+                      "border-destructive bg-destructive text-destructive-foreground",
                   )}
-                />
-              ) : null}
-            </div>
-          );
-        })}
+                >
+                  {step.cancelled ? (
+                    <RiCloseCircleLine className="size-4" aria-hidden="true" />
+                  ) : (
+                    <RiCheckboxCircleLine
+                      className="size-4"
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{step.label}</p>
+                  <p className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                    {formatTimelineDateTime(step.timestamp)}
+                  </p>
+                </div>
+                {index < steps.length - 1 ? (
+                  <span
+                    className={cn(
+                      "absolute left-1/2 right-[-50%] top-4 h-px",
+                      steps[index + 1]?.cancelled
+                        ? "bg-destructive"
+                        : "bg-primary",
+                    )}
+                  />
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
       </CardContent>
     </Card>
   );
@@ -440,7 +570,7 @@ function QuantityMetric({
   return (
     <div>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-medium">
+      <dd className="mt-1 font-medium tabular-nums">
         {value === null ? "待处理" : `${value} 件`}
       </dd>
     </div>
@@ -476,8 +606,9 @@ function AmountSummaryCard({ order }: { order: BuyerErrandOrderDetail }) {
               </dd>
             </>
           ) : null}
-          <dt className="border-t pt-3 font-medium">合计</dt>
-          <dd className="border-t pt-3 text-right text-lg font-semibold tabular-nums text-primary">
+          <Separator className="col-span-2 my-1" />
+          <dt className="font-medium">合计</dt>
+          <dd className="text-right text-lg font-semibold tabular-nums text-primary">
             {formatPrice(amount.totalAmountCents)}
           </dd>
         </dl>
@@ -507,11 +638,12 @@ function BillCard({
           </div>
         </div>
         <Badge
+          className="shrink-0"
           variant={
             bill.status === "completed"
               ? "success"
               : bill.status === "submitted"
-                ? "attention"
+                ? "review"
                 : bill.status === "unpaid"
                   ? "payment"
                   : "neutral"
@@ -551,7 +683,7 @@ function BillCard({
             </>
           ) : null}
           <dt className="text-muted-foreground">账单金额</dt>
-          <dd className="text-right font-semibold">
+          <dd className="text-right font-semibold tabular-nums">
             {formatPrice(bill.amountCents)}
           </dd>
           {bill.channel ? (
@@ -576,7 +708,7 @@ function BillCard({
           {bill.serialNumber ? (
             <>
               <dt className="text-muted-foreground">流水号</dt>
-              <dd className="break-all text-right font-mono">
+              <dd className="break-all text-right font-mono tabular-nums">
                 {bill.serialNumber}
               </dd>
             </>
@@ -591,7 +723,6 @@ function BillCard({
           <Button
             type="button"
             variant="plain"
-            size="touch"
             className="mt-2 h-auto min-h-0 px-0 py-0 text-sm leading-5"
             onClick={onSupplement}
           >
@@ -738,7 +869,10 @@ function PaymentDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="flex max-h-[min(90dvh,48rem)] flex-col sm:max-w-2xl">
+      <DialogContent
+        className="flex max-h-[min(90dvh,48rem)] flex-col sm:max-w-2xl"
+        showCloseButton={!paying}
+      >
         <DialogHeader className="shrink-0">
           <DialogTitle>扫码支付</DialogTitle>
           <DialogDescription className="sr-only">
@@ -788,7 +922,7 @@ function PaymentDialog({
                     aria-hidden="true"
                     className="size-4 text-[#07c160]"
                   />
-                  微信
+                  微信支付
                 </TabsTrigger>
                 <TabsTrigger value="alipay" disabled={!currentCodes.alipay}>
                   <RiAlipayLine
@@ -799,16 +933,36 @@ function PaymentDialog({
                 </TabsTrigger>
               </TabsList>
             </Tabs>
-            <div
-              className={cn(
-                "flex min-h-52 items-center justify-center rounded-xl p-3",
-                content ? "bg-white" : "bg-muted",
-              )}
-            >
+            <div className="flex min-h-56 items-center justify-center rounded-xl bg-muted p-4">
               {loading ? (
                 <Spinner className="text-primary" />
               ) : content ? (
-                <QRCodeCanvas value={content} size={192} level="M" />
+                <div className="relative inline-flex items-center justify-center overflow-hidden rounded-lg bg-white p-2 shadow-sm ring-1 ring-border">
+                  <QRCodeCanvas
+                    value={content}
+                    size={192}
+                    level="H"
+                    marginSize={2}
+                    title={
+                      channel === "wechat" ? "微信支付收款码" : "支付宝收款码"
+                    }
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute left-1/2 top-1/2 flex size-[38px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md bg-white shadow-sm ring-1",
+                      channel === "wechat"
+                        ? "text-[#07c160] ring-[#07c160]/15"
+                        : "text-[#1677ff] ring-[#1677ff]/15",
+                    )}
+                  >
+                    {channel === "wechat" ? (
+                      <RiWechatPayFill className="size-6" />
+                    ) : (
+                      <RiAlipayFill className="size-6" />
+                    )}
+                  </span>
+                </div>
               ) : qrError ? (
                 <Button
                   variant="outline"
@@ -834,7 +988,7 @@ function PaymentDialog({
             onClick={submit}
             disabled={paying || !content || !bill.updatedAt || unverified}
           >
-            {paying ? <Spinner /> : null}我已支付
+            {paying ? <Spinner data-icon="inline-start" /> : null}我已支付
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -885,6 +1039,7 @@ function SupplementDialog({
         },
         { dataSource, connectBaseUrl },
       );
+      setValue("");
       onUpdated(updated);
       onOpenChange(false);
       toast.success("支付流水号已补充");
@@ -896,6 +1051,7 @@ function SupplementDialog({
         });
         onOpenChange(false);
         if (latestBill.serialNumber === submittedSerialNumber) {
+          setValue("");
           onUpdated(latestBill);
           toast.info("已读取最新支付流水号");
         } else {
@@ -919,33 +1075,53 @@ function SupplementDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => !pendingRef.current && onOpenChange(next)}
+      onOpenChange={(next) => {
+        if (pendingRef.current) return;
+        if (!next) setValue("");
+        onOpenChange(next);
+      }}
     >
-      <DialogContent>
+      <DialogContent showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>补充支付流水号</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             忘记备注付款标识码时，可补充交易单号协助核款
           </DialogDescription>
         </DialogHeader>
-        <Input
-          aria-label="支付流水号"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="请输入交易单号或流水号"
-        />
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => !pendingRef.current && onOpenChange(false)}
-            disabled={pending}
-          >
-            取消
-          </Button>
-          <Button onClick={submit} disabled={pending || !value.trim()}>
-            {pending ? <Spinner /> : null}提交
-          </Button>
-        </DialogFooter>
+        <form
+          className="space-y-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <Input
+            aria-label="支付流水号"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder="请输入交易单号或流水号"
+            className="font-mono tabular-nums"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (pendingRef.current) return;
+                setValue("");
+                onOpenChange(false);
+              }}
+              disabled={pending}
+            >
+              取消
+            </Button>
+            <Button type="submit" disabled={pending || !value.trim()}>
+              {pending ? <Spinner data-icon="inline-start" /> : null}提交
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

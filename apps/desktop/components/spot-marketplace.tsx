@@ -156,6 +156,7 @@ export function SpotMarketplace({
   const {
     items: loadedGoods,
     setItems: setLoadedGoods,
+    currentPage,
     loadingMore,
     loadMoreError,
     hasMore,
@@ -463,19 +464,15 @@ export function SpotMarketplace({
           loading={searching || loadingMore}
           error={loadMoreError}
           hasItems={totalCount > 0}
+          showEndMessage={currentPage > 1}
           onLoadMore={() => void loadMore()}
           loadingFallback={<SpotGoodsLoadingSkeletons />}
-          endMessage={
-            query.trim()
-              ? `搜索完成，共找到 ${totalCount} 件商品`
-              : `已经到底，共 ${loadedGoods.length} 件商品`
-          }
         />
       ) : null}
 
       <Dialog open={Boolean(selectedBrief)} onOpenChange={setDialogOpen}>
         <DialogContent
-          className={editingOwnGoods ? "sm:max-w-lg" : "sm:max-w-2xl"}
+          className={`flex max-h-[85dvh] flex-col overflow-hidden ${editingOwnGoods ? "sm:max-w-lg" : "sm:max-w-2xl"}`}
           showCloseButton={!submitting && !editorBusy}
         >
           {selectedBrief ? (
@@ -502,12 +499,12 @@ export function SpotMarketplace({
                   onRetry={() => void openDetail(selectedBrief)}
                 />
               ) : editingOwnGoods && rawDetail ? (
-                <div className="flex flex-col gap-3">
+                <>
                   <Button
                     type="button"
                     variant="ghost"
                     size="touch"
-                    className="h-auto w-full min-w-0 justify-start gap-3 rounded-xl border bg-secondary/40 px-3 py-2.5 text-left hover:bg-secondary/70"
+                    className="h-auto w-full shrink-0 min-w-0 justify-start gap-3 rounded-xl border bg-secondary/40 px-3 py-2.5 text-left hover:bg-secondary/70"
                     aria-label="编辑商品模板"
                     title="前往商品模板编辑名称、图片与规格"
                     disabled={editorBusy}
@@ -547,124 +544,128 @@ export function SpotMarketplace({
                     onBusyChange={setEditorBusy}
                     onUpdated={handleOwnGoodsUpdated}
                   />
-                </div>
+                </>
               ) : (
                 <>
-                  <div className="grid grid-cols-[15rem_minmax(0,1fr)] gap-6">
-                    <ManagedImage
-                      soldOut={selected.stock === 0}
-                      src={selected.imageUrl}
-                      sizes="(max-width: 640px) calc(100vw - 48px), 320px"
-                      alt={selected.title}
-                      fit="contain"
-                      preview
-                      className="aspect-square w-full rounded-xl"
-                    />
-                    <div className="min-w-0 space-y-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-baseline gap-2">
-                          <span className="inline-flex items-baseline font-bold tabular-nums text-primary">
-                            <span className="text-sm font-semibold">¥</span>
-                            <span className="text-3xl leading-none tracking-tight">
-                              {formatPrice(selected.salePriceCents).replace(
-                                /^¥/,
-                                "",
-                              )}
+                  <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-[15rem_minmax(0,1fr)]">
+                      <ManagedImage
+                        soldOut={selected.stock === 0}
+                        src={selected.imageUrl}
+                        sizes="(max-width: 640px) calc(100vw - 48px), 320px"
+                        alt={selected.title}
+                        fit="contain"
+                        preview
+                        className="aspect-square w-full rounded-xl"
+                      />
+                      <div className="min-w-0 space-y-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-baseline gap-2">
+                            <span className="inline-flex items-baseline font-bold tabular-nums text-primary">
+                              <span className="text-sm font-semibold">¥</span>
+                              <span className="text-3xl leading-none tracking-tight">
+                                {formatPrice(selected.salePriceCents).replace(
+                                  /^¥/,
+                                  "",
+                                )}
+                              </span>
                             </span>
-                          </span>
-                          {selected.originalPriceCents >
-                          selected.salePriceCents ? (
-                            <span className="text-sm tabular-nums text-muted-foreground line-through">
-                              {formatPrice(selected.originalPriceCents)}
-                            </span>
-                          ) : null}
-                        </div>
-                        <Badge
-                          variant={
-                            selected.stock <= 0
-                              ? "neutral"
-                              : selected.stock <= 5
-                                ? "attention"
-                                : "secondary"
-                          }
-                        >
-                          {selected.stock === -1
-                            ? "已下架"
-                            : selected.stock === 0
-                              ? "已售罄"
-                              : `库存 ${selected.stock}`}
-                        </Badge>
-                      </div>
-                      <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 rounded-xl bg-secondary/45 p-3.5 text-sm">
-                        {selected.description ? (
-                          <>
-                            <dt className="text-muted-foreground">规格</dt>
-                            <dd className="whitespace-pre-wrap break-words">
-                              {selected.description}
-                            </dd>
-                          </>
-                        ) : null}
-                        <dt className="text-muted-foreground">店铺</dt>
-                        <dd className="truncate font-medium">
-                          {selected.storeName}
-                        </dd>
-                        {selected.storeAddress ? (
-                          <>
-                            <dt className="text-muted-foreground">地址</dt>
-                            <dd className="truncate">
-                              {selected.storeAddress}
-                            </dd>
-                          </>
-                        ) : null}
-                        <dt className="text-muted-foreground">售卖人</dt>
-                        <dd className="flex min-w-0 items-center gap-2">
-                          <Avatar className="size-6">
-                            {selected.sellerAvatarUrl ? (
-                              <AvatarImage
-                                src={selected.sellerAvatarUrl}
-                                alt=""
-                              />
+                            {selected.originalPriceCents >
+                            selected.salePriceCents ? (
+                              <span className="text-sm tabular-nums text-muted-foreground line-through">
+                                {formatPrice(selected.originalPriceCents)}
+                              </span>
                             ) : null}
-                            <AvatarFallback className="text-xs">
-                              {selected.sellerName.trim().slice(0, 1) || "人"}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="truncate">
-                            {selected.sellerName}
-                          </span>
-                          {isOwnGoods ? (
-                            <Badge variant="secondary" className="shrink-0">
-                              我上架的
-                            </Badge>
-                          ) : null}
-                        </dd>
-                      </dl>
-                      {selected.stock > 0 ? (
-                        <div className="flex items-center justify-between rounded-xl border px-3.5 py-2.5">
-                          <span className="text-sm text-muted-foreground">
-                            购买数量
-                          </span>
-                          <QuantityStepper
-                            label="购买数量"
-                            value={quantity}
-                            max={selected.stock}
-                            onValueChange={(value) =>
-                              setQuantity(
-                                clampPurchaseQuantity(value, selected.stock),
-                              )
+                          </div>
+                          <Badge
+                            className="tabular-nums"
+                            variant={
+                              selected.stock <= 0
+                                ? "neutral"
+                                : selected.stock <= 5
+                                  ? "attention"
+                                  : "secondary"
                             }
-                          />
+                          >
+                            {selected.stock === -1
+                              ? "已下架"
+                              : selected.stock === 0
+                                ? "已售罄"
+                                : `库存 ${selected.stock}`}
+                          </Badge>
                         </div>
-                      ) : null}
+                        <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 rounded-xl bg-secondary/45 p-3.5 text-sm">
+                          {selected.description ? (
+                            <>
+                              <dt className="text-muted-foreground">规格</dt>
+                              <dd className="whitespace-pre-wrap break-words">
+                                {selected.description}
+                              </dd>
+                            </>
+                          ) : null}
+                          <dt className="text-muted-foreground">店铺</dt>
+                          <dd className="truncate font-medium">
+                            {selected.storeName}
+                          </dd>
+                          {selected.storeAddress ? (
+                            <>
+                              <dt className="text-muted-foreground">地址</dt>
+                              <dd className="truncate">
+                                {selected.storeAddress}
+                              </dd>
+                            </>
+                          ) : null}
+                          <dt className="text-muted-foreground">售卖人</dt>
+                          <dd className="flex min-w-0 items-center gap-2">
+                            <Avatar className="size-6" aria-hidden="true">
+                              {selected.sellerAvatarUrl ? (
+                                <AvatarImage
+                                  src={selected.sellerAvatarUrl}
+                                  alt=""
+                                />
+                              ) : null}
+                              <AvatarFallback className="text-xs">
+                                {Array.from(selected.sellerName.trim())[0] ||
+                                  "人"}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="truncate">
+                              {selected.sellerName}
+                            </span>
+                            {isOwnGoods ? (
+                              <Badge variant="secondary" className="shrink-0">
+                                我上架的
+                              </Badge>
+                            ) : null}
+                          </dd>
+                        </dl>
+                        {selected.stock > 0 ? (
+                          <div className="flex items-center justify-between rounded-xl border px-3.5 py-2.5">
+                            <span className="text-sm text-muted-foreground">
+                              购买数量
+                            </span>
+                            <QuantityStepper
+                              label="购买数量"
+                              value={quantity}
+                              max={selected.stock}
+                              onValueChange={(value) =>
+                                setQuantity(
+                                  clampPurchaseQuantity(value, selected.stock),
+                                )
+                              }
+                            />
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
+                    {unverifiedOrderVersion ===
+                    `${selected.id}:${selected.updatedAt}` ? (
+                      <p className="mt-4 text-sm text-muted-foreground">
+                        创建结果待核实。请先到订单查看，避免重复下单。
+                      </p>
+                    ) : null}
                   </div>
-                  {unverifiedOrderVersion ===
-                  `${selected.id}:${selected.updatedAt}` ? (
-                    <p className="text-sm text-muted-foreground">
-                      创建结果待核实。请先到订单查看，避免重复下单。
-                    </p>
-                  ) : null}
-                  <DialogFooter>
+                  <DialogFooter className="shrink-0">
                     {isOwnGoods && rawDetail ? (
                       <Button
                         type="button"
@@ -688,6 +689,7 @@ export function SpotMarketplace({
                       </Button>
                     ) : null}
                     <Button
+                      className="tabular-nums"
                       onClick={createOrder}
                       disabled={
                         submitting ||
@@ -696,7 +698,7 @@ export function SpotMarketplace({
                           `${selected.id}:${selected.updatedAt}`
                       }
                     >
-                      {submitting ? <Spinner /> : null}
+                      {submitting ? <Spinner data-icon="inline-start" /> : null}
                       {selected.stock <= 0
                         ? selected.stock === -1
                           ? "已下架"
@@ -733,9 +735,11 @@ export function SpotMarketplace({
             </Button>
             <Button
               onClick={() => {
-                if (!selfPurchaseOrderId) return;
+                const orderId = selfPurchaseOrderId;
+                if (!orderId) return;
+                setSelfPurchaseOrderId(null);
                 router.push(
-                  `/orders/spot/${selfPurchaseOrderId}?view=buyer&returnTo=${encodeURIComponent("/shop")}`,
+                  `/orders/spot/${orderId}?view=buyer&returnTo=${encodeURIComponent("/shop")}`,
                 );
               }}
             >

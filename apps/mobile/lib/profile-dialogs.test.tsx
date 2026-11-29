@@ -114,6 +114,14 @@ function jsonResponse(body: unknown, status = 200) {
 beforeEach(() => {
   vi.stubGlobal("React", React);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   window.history.replaceState(null, "", "/profile");
   addressFormClose.current = undefined;
   requests = [];
@@ -202,7 +210,7 @@ describe("address form failures", () => {
       true,
     );
     expect(container.textContent).toContain(
-      "删除后，这个收货地址不会再出现在地址簿中。",
+      "删除后，这个收货地址不会再出现在地址簿中",
     );
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "unavailable",
@@ -259,7 +267,7 @@ describe("address form failures", () => {
 
     await click("删除");
     expect(container.textContent).toContain(
-      "删除后，这个收货地址不会再出现在地址簿中。",
+      "删除后，这个收货地址不会再出现在地址簿中",
     );
   });
 });

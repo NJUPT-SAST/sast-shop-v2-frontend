@@ -422,8 +422,13 @@ export function PublishSpotForm({
         <h1 className="text-xl font-semibold md:text-2xl">上架现货</h1>
         <Empty
           className="flex-1"
-          icon={<RiCheckboxCircleLine className="size-5 text-primary" />}
-          title={`已上架${selectedMatch?.productTemplate.title ?? "商品"}`}
+          icon={
+            <RiCheckboxCircleLine
+              className="size-5 text-primary"
+              aria-hidden="true"
+            />
+          }
+          title={`已上架「${selectedMatch?.productTemplate.title ?? "商品"}」`}
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Button
@@ -434,7 +439,7 @@ export function PublishSpotForm({
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
               >
-                <RiAddLine data-icon="inline-start" />
+                <RiAddLine data-icon="inline-start" aria-hidden="true" />
                 继续上架
               </Button>
               <Button asChild variant="outline">
@@ -519,6 +524,7 @@ export function PublishSpotForm({
                     id={field.name}
                     name={field.name}
                     value={field.value}
+                    className="font-mono tabular-nums"
                     inputMode="numeric"
                     autoComplete="off"
                     autoCorrect="off"
@@ -549,7 +555,11 @@ export function PublishSpotForm({
                         disabled={scanning}
                         onClick={() => void scanBarcode()}
                       >
-                        {scanning ? <Spinner /> : <RiQrScan2Line />}
+                        {scanning ? (
+                          <Spinner />
+                        ) : (
+                          <RiQrScan2Line aria-hidden="true" />
+                        )}
                       </InputGroupButton>
                     </InputGroupAddon>
                   ) : null}
@@ -648,6 +658,7 @@ export function PublishSpotForm({
                       type="text"
                       inputMode="decimal"
                       enterKeyHint="done"
+                      className="tabular-nums"
                       aria-invalid={fieldState.invalid}
                       aria-describedby={
                         fieldState.invalid
@@ -680,7 +691,7 @@ export function PublishSpotForm({
                         ? `publish-${field.name}-error`
                         : undefined
                     }
-                    className="h-11 w-full justify-between rounded-md border border-input bg-card shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:h-9"
+                    className="h-11 w-full justify-between rounded-md border border-input bg-card shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20"
                     valueClassName="min-w-0 flex-1"
                     label="初始库存"
                     value={Number(field.value)}
@@ -717,7 +728,7 @@ export function PublishSpotForm({
 
           {submissionError ? (
             <Alert variant="destructive">
-              <RiErrorWarningLine />
+              <RiErrorWarningLine aria-hidden="true" />
               <AlertTitle>上架失败</AlertTitle>
               <AlertDescription>{submissionError}</AlertDescription>
             </Alert>
@@ -729,7 +740,14 @@ export function PublishSpotForm({
             disabled={submitting || !canPublishProductTemplate(selectedMatch)}
             onClick={() => void form.handleSubmit(submitSpotGoods)()}
           >
-            <RiCheckboxCircleLine />
+            {submitting ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RiCheckboxCircleLine
+                data-icon="inline-start"
+                aria-hidden="true"
+              />
+            )}
             {submitting ? "提交中" : "上架商品"}
           </Button>
         </>
@@ -815,13 +833,13 @@ function SelectedTemplateItem({
       className="min-w-0 items-start border-primary/40 bg-primary/5"
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <RiStoreLine />
+        <RiStoreLine aria-hidden="true" />
       </span>
       <ItemContent className="min-w-0">
         <ItemTitle className="min-w-0 truncate leading-5">
           {template.title}
         </ItemTitle>
-        <ItemDescription className="truncate">
+        <ItemDescription className="truncate tabular-nums">
           {match.store
             ? `${match.store.name} · 参考价 ${formatPrice(template.priceCents)}`
             : "未找到店铺信息"}
@@ -863,16 +881,17 @@ function StoreChoiceDrawer({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent>
-        <DrawerHeader className="text-left">
+        <DrawerHeader>
           <DrawerTitle>选择匹配商品</DrawerTitle>
           <DrawerDescription className="sr-only">
             选择本次上架的商品
           </DrawerDescription>
         </DrawerHeader>
         <RadioGroup
+          data-vaul-no-drag
           value={value}
           onValueChange={onValueChange}
-          className="app-scrollbar min-h-0 overflow-y-auto px-4"
+          className="app-scrollbar min-h-0 overflow-y-auto px-4 pb-3"
         >
           {matches.map((match) =>
             match.store ? (
@@ -888,7 +907,7 @@ function StoreChoiceDrawer({
                   <span className="block truncate text-sm font-medium">
                     {match.productTemplate.title}
                   </span>
-                  <span className="mt-1 block truncate text-sm text-muted-foreground">
+                  <span className="mt-1 block truncate text-sm text-muted-foreground tabular-nums">
                     {match.store.name} ·{" "}
                     {formatPrice(match.productTemplate.priceCents)}
                   </span>
@@ -919,7 +938,7 @@ function StoreChoiceDrawer({
             ),
           )}
         </RadioGroup>
-        <DrawerFooter>
+        <DrawerFooter className="border-t">
           <Button type="button" size="lg" disabled={!value} onClick={onConfirm}>
             确认商品
           </Button>

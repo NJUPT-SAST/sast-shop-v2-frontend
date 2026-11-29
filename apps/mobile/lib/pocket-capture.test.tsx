@@ -30,6 +30,11 @@ vi.mock("../components/mobile-header-actions", () => ({
     <aside>{children}</aside>
   ),
 }));
+vi.mock("../components/mobile-fixed-footer", () => ({
+  MobileFixedFooter: ({ children }: { children: ReactNode }) => (
+    <footer>{children}</footer>
+  ),
+}));
 vi.mock("../components/transaction-agreement-provider", () => ({
   useTransactionAgreement: () => ({ ensureAgreement: vi.fn() }),
 }));

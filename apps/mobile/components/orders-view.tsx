@@ -901,9 +901,9 @@ export function OrdersView({
               loading={activeFeed.loadingMore}
               error={activeFeed.loadMoreError}
               hasItems={displayedOrders.length > 0}
+              showEndMessage={activeFeed.currentPage > 1}
               onLoadMore={() => void activeFeed.loadMore()}
               loadingFallback={<OrderLoadingSkeletons />}
-              endMessage={`已经到底，共 ${displayedOrders.length} 笔订单`}
               endMessageClassName="pt-6"
             />
           ) : null}

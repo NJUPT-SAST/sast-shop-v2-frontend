@@ -10,9 +10,9 @@ import {
 import { useMobileRouter as useRouter } from "@/components/mobile-navigation-feedback";
 import { createPocket, getPocketCapabilities } from "@sast-shop/api";
 import { Button } from "@workspace/ui/components/button";
+import { Card, CardContent } from "@workspace/ui/components/card";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -29,6 +29,7 @@ import { parsePocketAmount } from "@/lib/pocket";
 import {
   PocketError,
   PocketHeading,
+  PocketInlineError,
   usePocketAction,
   usePocketOptions,
   usePocketResource,
@@ -94,59 +95,62 @@ export function PocketCreate() {
     });
   }
   return (
-    <div className="flex min-w-0 flex-col gap-4 py-3">
+    <div className="flex min-w-0 flex-col gap-4 pt-4 pb-0">
       <PocketHeading title="发起 Pocket" />
       <PocketError message={capabilities.error} retry={capabilities.refresh} />
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <FieldGroup className="gap-4">
-          <Field data-invalid={Boolean(validationError)}>
-            <FieldLabel htmlFor="pocket-total">总金额（元）</FieldLabel>
-            <InputGroup>
-              <InputGroupAddon>
-                <InputGroupText aria-hidden="true">¥</InputGroupText>
-              </InputGroupAddon>
-              <InputGroupInput
-                ref={amountInputRef}
-                id="pocket-total"
-                inputMode="decimal"
-                placeholder="0.00"
-                required
-                value={amount}
-                onChange={(event) => {
-                  setAmount(event.target.value);
-                  setValidationError("");
-                }}
-                disabled={busy || created}
-                aria-invalid={Boolean(validationError)}
-                aria-describedby={
-                  validationError
-                    ? "pocket-amount-help pocket-amount-error"
-                    : "pocket-amount-help"
-                }
-              />
-            </InputGroup>
-            {validationError ? (
-              <FieldError id="pocket-amount-error">
-                {validationError}
-              </FieldError>
-            ) : null}
-            <FieldDescription id="pocket-amount-help">
-              发起收款前可修改金额
-            </FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="pocket-title">聚餐名称（选填）</FieldLabel>
-            <Input
-              id="pocket-title"
-              placeholder="例如：周五晚饭"
-              value={title}
-              maxLength={100}
-              onChange={(event) => setTitle(event.target.value)}
-              disabled={busy || created}
-            />
-          </Field>
-        </FieldGroup>
-        <PocketError message={error} retry={pending ? recover : undefined} />
+        <Card>
+          <CardContent className="p-4">
+            <FieldGroup className="gap-4">
+              <Field data-invalid={Boolean(validationError)}>
+                <FieldLabel htmlFor="pocket-total">总金额（元）</FieldLabel>
+                <InputGroup>
+                  <InputGroupAddon>
+                    <InputGroupText aria-hidden="true">¥</InputGroupText>
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    ref={amountInputRef}
+                    id="pocket-total"
+                    className="tabular-nums"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    required
+                    value={amount}
+                    onChange={(event) => {
+                      setAmount(event.target.value);
+                      setValidationError("");
+                    }}
+                    disabled={busy || created || Boolean(capabilities.error)}
+                    aria-invalid={Boolean(validationError)}
+                    aria-describedby={
+                      validationError ? "pocket-amount-error" : undefined
+                    }
+                  />
+                </InputGroup>
+                {validationError ? (
+                  <FieldError id="pocket-amount-error">
+                    {validationError}
+                  </FieldError>
+                ) : null}
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="pocket-title">聚餐名称（选填）</FieldLabel>
+                <Input
+                  id="pocket-title"
+                  placeholder="例如：周五晚饭"
+                  value={title}
+                  maxLength={100}
+                  onChange={(event) => setTitle(event.target.value)}
+                  disabled={busy || created || Boolean(capabilities.error)}
+                />
+              </Field>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+        <PocketInlineError
+          message={error}
+          retry={pending ? recover : undefined}
+        />
         <Button
           type="submit"
           size="touch"

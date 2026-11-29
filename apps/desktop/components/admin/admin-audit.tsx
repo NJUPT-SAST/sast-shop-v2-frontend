@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RiArrowDownSLine } from "@remixicon/react";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import {
   adminDomains,
@@ -10,12 +11,22 @@ import {
   type AdminCorrection,
   type AdminDomain,
 } from "@sast-shop/api";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@workspace/ui/components/collapsible";
+import { Empty } from "@workspace/ui/components/empty";
 import { Input } from "@workspace/ui/components/input";
+import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import {
   actionLabels,
   adminDate,
   adminStatus,
+  adminStatusVariant,
   domainLabels,
   resourceLabels,
 } from "@/lib/admin-fields";
@@ -28,18 +39,37 @@ import {
 import { AdminCorrectionRecovery } from "./admin-correction-recovery";
 import { useAdminSession } from "./admin-session";
 
+interface AuditDraftFilters {
+  resourceId: string;
+  actorId: string;
+  status: string;
+  createdFrom: string;
+  createdTo: string;
+}
+
+const emptyDraftFilters: AuditDraftFilters = {
+  resourceId: "",
+  actorId: "",
+  status: "all",
+  createdFrom: "",
+  createdTo: "",
+};
+
+const emptyAppliedFilters = {
+  page: 1,
+  resourceId: "",
+  actorId: "",
+  status: "",
+  createdFrom: "",
+  createdTo: "",
+};
+
 export function AdminAuditView() {
   const { options, identity } = useAdminSession();
   const [domain, setDomain] = useState<AdminDomain>("user");
   const [tab, setTab] = useState<"audit" | "corrections">("audit");
-  const [filters, setFilters] = useState({
-    page: 1,
-    resourceId: "",
-    actorId: "",
-    status: "",
-    createdFrom: "",
-    createdTo: "",
-  });
+  const [filters, setFilters] = useState(emptyAppliedFilters);
+  const [draft, setDraft] = useState<AuditDraftFilters>(emptyDraftFilters);
   const [expanded, setExpanded] = useState<string | null>(null);
   const result = useCachedResource<{
     audits: AdminAudit[];
@@ -74,60 +104,71 @@ export function AdminAuditView() {
       : "记录加载失败"
     : "";
   const load = result.refresh;
+  const itemCount = tab === "audit" ? audits.length : corrections.length;
   function switchTab(value: typeof tab) {
     setTab(value);
     setExpanded(null);
-    setFilters((current) => ({
-      page: 1,
+    setDraft((current) => ({
+      ...emptyDraftFilters,
       resourceId: current.resourceId,
-      actorId: "",
-      status: "",
-      createdFrom: "",
-      createdTo: "",
+    }));
+    setFilters((current) => ({
+      ...emptyAppliedFilters,
+      resourceId: current.resourceId,
     }));
   }
+  function resetFilters() {
+    setDraft(emptyDraftFilters);
+    setFilters(emptyAppliedFilters);
+    setExpanded(null);
+  }
+  const hasFilters = Boolean(
+    draft.resourceId ||
+    draft.actorId ||
+    draft.status !== "all" ||
+    draft.createdFrom ||
+    draft.createdTo ||
+    filters.resourceId ||
+    filters.actorId ||
+    filters.status ||
+    filters.createdFrom ||
+    filters.createdTo,
+  );
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">操作记录</h1>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">操作记录</h1>
         <Button variant="outline" disabled={busy} onClick={() => void load()}>
           刷新
         </Button>
       </header>
-      <div className="flex flex-wrap gap-2" aria-label="记录类型">
-        <Button
-          variant={tab === "audit" ? "default" : "outline"}
-          onClick={() => switchTab("audit")}
-        >
-          操作审计
-        </Button>
-        <Button
-          variant={tab === "corrections" ? "default" : "outline"}
-          onClick={() => switchTab("corrections")}
-        >
-          交易处理进度
-        </Button>
-      </div>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => switchTab(value as "audit" | "corrections")}
+      >
+        <TabsList aria-label="记录类型">
+          <TabsTrigger value="audit">操作审计</TabsTrigger>
+          <TabsTrigger value="corrections">交易处理进度</TabsTrigger>
+        </TabsList>
+      </Tabs>
       <form
         className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4"
         onSubmit={(event) => {
           event.preventDefault();
-          const values = new FormData(event.currentTarget);
           setFilters({
             page: 1,
-            resourceId: String(values.get("resourceId") ?? ""),
-            actorId: String(values.get("actorId") ?? ""),
-            status:
-              values.get("status") === "all"
-                ? ""
-                : String(values.get("status") ?? ""),
-            createdFrom: String(values.get("from") ?? ""),
-            createdTo: String(values.get("to") ?? ""),
+            resourceId: draft.resourceId.trim(),
+            actorId: draft.actorId.trim(),
+            status: draft.status === "all" ? "" : draft.status,
+            createdFrom: draft.createdFrom,
+            createdTo: draft.createdTo,
           });
         }}
       >
-        <label className="space-y-1 text-xs">
-          业务
+        <label className="flex w-36 flex-col gap-1.5">
+          <span className="block text-xs font-medium text-muted-foreground">
+            业务
+          </span>
           <AdminSelect
             label="业务"
             value={domain}
@@ -142,32 +183,86 @@ export function AdminAuditView() {
             }))}
           />
         </label>
-        <label className="w-44 space-y-1 text-xs">
-          业务记录 ID
-          <Input name="resourceId" placeholder="订单、用户或活动 ID" />
+        <label className="flex w-44 flex-col gap-1.5">
+          <span className="block text-xs font-medium text-muted-foreground">
+            业务记录 ID
+          </span>
+          <Input
+            name="resourceId"
+            className="font-mono tabular-nums"
+            value={draft.resourceId}
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                resourceId: event.target.value,
+              }))
+            }
+            placeholder="订单、用户或活动 ID"
+          />
         </label>
         {tab === "audit" ? (
           <>
-            <label className="w-36 space-y-1 text-xs">
-              操作人 ID
-              <Input name="actorId" />
+            <label className="flex w-36 flex-col gap-1.5">
+              <span className="block text-xs font-medium text-muted-foreground">
+                操作人 ID
+              </span>
+              <Input
+                name="actorId"
+                className="font-mono tabular-nums"
+                value={draft.actorId}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    actorId: event.target.value,
+                  }))
+                }
+              />
             </label>
-            <label className="w-44 space-y-1 text-xs">
-              起始时间
-              <Input name="from" type="datetime-local" />
+            <label className="flex w-52 flex-col gap-1.5">
+              <span className="block text-xs font-medium text-muted-foreground">
+                起始时间
+              </span>
+              <Input
+                name="from"
+                type="datetime-local"
+                value={draft.createdFrom}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    createdFrom: event.target.value,
+                  }))
+                }
+              />
             </label>
-            <label className="w-44 space-y-1 text-xs">
-              结束时间
-              <Input name="to" type="datetime-local" />
+            <label className="flex w-52 flex-col gap-1.5">
+              <span className="block text-xs font-medium text-muted-foreground">
+                结束时间
+              </span>
+              <Input
+                name="to"
+                type="datetime-local"
+                value={draft.createdTo}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    createdTo: event.target.value,
+                  }))
+                }
+              />
             </label>
           </>
         ) : (
-          <label className="w-40 space-y-1 text-xs">
-            执行状态
+          <label className="flex w-40 flex-col gap-1.5">
+            <span className="block text-xs font-medium text-muted-foreground">
+              执行状态
+            </span>
             <AdminSelect
               name="status"
               label="执行状态"
-              defaultValue="all"
+              value={draft.status}
+              onChange={(status) =>
+                setDraft((current) => ({ ...current, status }))
+              }
               choices={[
                 { value: "all", label: "全部状态" },
                 { value: "preview", label: "待执行" },
@@ -180,124 +275,189 @@ export function AdminAuditView() {
             />
           </label>
         )}
-        <Button type="submit" disabled={busy}>
-          查询
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button type="submit" disabled={busy}>
+            查询
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || !hasFilters}
+            onClick={resetFilters}
+          >
+            重置
+          </Button>
+        </div>
       </form>
       {error ? <AdminError message={error} retry={() => void load()} /> : null}
       <section className="rounded-lg border bg-card p-4" aria-busy={busy}>
-        <div className="space-y-3">
-          {tab === "audit"
-            ? audits.map((entry) => (
-                <article key={entry.id} className="rounded-lg border">
-                  <button
-                    type="button"
-                    className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left text-sm hover:bg-muted/40"
-                    aria-expanded={expanded === entry.id}
-                    onClick={() =>
-                      setExpanded((current) =>
-                        current === entry.id ? null : entry.id,
-                      )
-                    }
+        {busy && !itemCount ? (
+          <div role="status" className="space-y-3">
+            <span className="sr-only">正在加载记录…</span>
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div
+                key={index}
+                aria-hidden="true"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+              >
+                <Skeleton className="h-4 w-56" />
+                <Skeleton className="h-4 w-36" />
+              </div>
+            ))}
+          </div>
+        ) : itemCount > 0 ? (
+          <div className="space-y-3">
+            {tab === "audit"
+              ? audits.map((entry) => (
+                  <Collapsible
+                    key={entry.id}
+                    open={expanded === entry.id}
+                    onOpenChange={(open) => setExpanded(open ? entry.id : null)}
+                    asChild
                   >
-                    <span className="font-medium">
-                      {actionLabels[entry.action] ?? entry.action} ·{" "}
-                      {resourceLabels[entry.resource]} {entry.resourceId}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      操作人 {entry.actorId} · {adminDate(entry.createdAt)}
-                    </span>
-                  </button>
-                  {expanded === entry.id ? (
-                    <div className="space-y-4 border-t p-4">
-                      <AdminFields
-                        fields={[
-                          {
-                            key: "reason",
-                            label: "处理原因",
-                            value: entry.reason,
-                          },
-                          {
-                            key: "evidence",
-                            label: "核查依据",
-                            value: entry.evidence,
-                          },
-                          {
-                            key: "request",
-                            label: "请求编号",
-                            value: entry.requestId,
-                          },
-                        ]}
-                      />
-                      <div className="grid gap-4 lg:grid-cols-2">
-                        <section className="space-y-3 rounded bg-muted/40 p-3">
-                          <h2 className="text-sm font-medium">操作前</h2>
-                          <AdminFields fields={entry.before} />
-                        </section>
-                        <section className="space-y-3 rounded bg-muted/40 p-3">
-                          <h2 className="text-sm font-medium">操作后</h2>
-                          <AdminFields fields={entry.after} />
-                        </section>
-                      </div>
-                    </div>
-                  ) : null}
-                </article>
-              ))
-            : corrections.map((entry) => (
-                <article key={entry.id} className="rounded-lg border">
-                  <button
-                    type="button"
-                    className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left text-sm hover:bg-muted/40"
-                    aria-expanded={expanded === entry.id}
-                    onClick={() =>
-                      setExpanded((current) =>
-                        current === entry.id ? null : entry.id,
-                      )
-                    }
+                    <article className="overflow-hidden rounded-lg border">
+                      <CollapsibleTrigger asChild>
+                        <button
+                          type="button"
+                          className="group/trigger flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left text-sm transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        >
+                          <span className="min-w-0 font-medium">
+                            {actionLabels[entry.action] ?? entry.action} ·{" "}
+                            {resourceLabels[entry.resource]}{" "}
+                            <span className="font-mono tabular-nums">
+                              {entry.resourceId}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                            <span>
+                              操作人{" "}
+                              <span className="font-mono tabular-nums">
+                                {entry.actorId}
+                              </span>{" "}
+                              ·{" "}
+                              <span className="font-mono tabular-nums">
+                                {adminDate(entry.createdAt)}
+                              </span>
+                            </span>
+                            <RiArrowDownSLine
+                              aria-hidden="true"
+                              className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none group-data-[state=open]/trigger:rotate-180"
+                            />
+                          </span>
+                        </button>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <div className="space-y-4 border-t p-4">
+                          <AdminFields
+                            fields={[
+                              {
+                                key: "reason",
+                                label: "处理原因",
+                                value: entry.reason,
+                              },
+                              {
+                                key: "evidence",
+                                label: "核查依据",
+                                value: entry.evidence,
+                              },
+                              {
+                                key: "request",
+                                label: "请求编号",
+                                value: entry.requestId,
+                              },
+                            ]}
+                          />
+                          <div className="grid gap-4 lg:grid-cols-2">
+                            <section className="space-y-3 rounded-md border bg-secondary/40 p-3">
+                              <h2 className="text-sm font-medium">操作前</h2>
+                              <AdminFields fields={entry.before} />
+                            </section>
+                            <section className="space-y-3 rounded-md border bg-secondary/40 p-3">
+                              <h2 className="text-sm font-medium">操作后</h2>
+                              <AdminFields fields={entry.after} />
+                            </section>
+                          </div>
+                        </div>
+                      </CollapsibleContent>
+                    </article>
+                  </Collapsible>
+                ))
+              : corrections.map((entry) => (
+                  <Collapsible
+                    key={entry.id}
+                    open={expanded === entry.id}
+                    onOpenChange={(open) => setExpanded(open ? entry.id : null)}
+                    asChild
                   >
-                    <span className="font-medium">
-                      {actionLabels[entry.action] ?? entry.action} ·{" "}
-                      {entry.resourceId}
-                    </span>
-                    <span>
-                      {adminStatus(entry.status)} · {adminDate(entry.updatedAt)}
-                    </span>
-                  </button>
-                  {expanded === entry.id ? (
-                    <div className="space-y-4 border-t p-4">
-                      <AdminFields
-                        fields={[
-                          {
-                            key: "reason",
-                            label: "处理原因",
-                            value: entry.reason,
-                          },
-                          {
-                            key: "evidence",
-                            label: "核查依据",
-                            value: entry.evidence,
-                          },
-                        ]}
-                      />
-                      <AdminCorrectionRecovery
-                        key={`${entry.id}:${entry.updatedAt}`}
-                        domain={domain}
-                        correction={entry}
-                        onChanged={() => void load()}
-                      />
-                    </div>
-                  ) : null}
-                </article>
-              ))}
-        </div>
-        {!(tab === "audit" ? audits.length : corrections.length) ? (
-          <p
-            role="status"
-            className="py-12 text-center text-sm text-muted-foreground"
-          >
-            {busy ? "正在加载记录…" : "暂无符合条件的记录"}
-          </p>
-        ) : null}
+                    <article className="overflow-hidden rounded-lg border">
+                      <CollapsibleTrigger asChild>
+                        <button
+                          type="button"
+                          className="group/trigger flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left text-sm transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        >
+                          <span className="min-w-0 font-medium">
+                            {actionLabels[entry.action] ?? entry.action} ·{" "}
+                            <span className="font-mono tabular-nums">
+                              {entry.resourceId}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                            <Badge variant={adminStatusVariant(entry.status)}>
+                              {adminStatus(entry.status)}
+                            </Badge>
+                            <span className="font-mono tabular-nums">
+                              {adminDate(entry.updatedAt)}
+                            </span>
+                            <RiArrowDownSLine
+                              aria-hidden="true"
+                              className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none group-data-[state=open]/trigger:rotate-180"
+                            />
+                          </span>
+                        </button>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <div className="space-y-4 border-t p-4">
+                          <AdminFields
+                            fields={[
+                              {
+                                key: "reason",
+                                label: "处理原因",
+                                value: entry.reason,
+                              },
+                              {
+                                key: "evidence",
+                                label: "核查依据",
+                                value: entry.evidence,
+                              },
+                            ]}
+                          />
+                          <AdminCorrectionRecovery
+                            key={`${entry.id}:${entry.updatedAt}`}
+                            domain={domain}
+                            correction={entry}
+                            onChanged={() => void load()}
+                          />
+                        </div>
+                      </CollapsibleContent>
+                    </article>
+                  </Collapsible>
+                ))}
+          </div>
+        ) : (
+          <Empty
+            title="暂无符合条件的记录"
+            description={
+              hasFilters ? "尝试调整筛选条件或重置后重试" : undefined
+            }
+            action={
+              hasFilters ? (
+                <Button variant="outline" size="sm" onClick={resetFilters}>
+                  重置筛选
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
         <AdminPagination
           page={filters.page}
           total={total}

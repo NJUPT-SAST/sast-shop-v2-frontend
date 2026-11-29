@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   RiAlipayLine,
+  RiArrowDownSLine,
   RiArrowLeftLine,
   RiCheckboxCircleLine,
   RiWechatPayLine,
@@ -53,9 +54,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog";
+import { Empty } from "@workspace/ui/components/empty";
 import { Spinner } from "@workspace/ui/components/spinner";
+import { useChecklistTransition } from "@workspace/ui/hooks/use-checklist-transition";
+import { cn } from "@workspace/ui/lib/utils";
 import { toast } from "sonner";
 
+import { BrandIllustration } from "@/components/brand-illustration";
 import { useTransactionAgreement } from "../transaction-agreement-provider";
 
 function CollectingPaymentViewContent({
@@ -64,6 +69,7 @@ function CollectingPaymentViewContent({
   detail,
   taskId,
   taskUpdatedAt,
+  storeName,
   billingNotice = false,
 }: {
   dataSource: DataSource;
@@ -71,9 +77,15 @@ function CollectingPaymentViewContent({
   detail: CollectingPaymentDetail;
   taskId: string;
   taskUpdatedAt: string | null;
+  storeName?: string;
   billingNotice?: boolean;
 }) {
   const router = useRouter();
+  const resolvedStoreName =
+    storeName?.trim() ||
+    ("storeName" in detail && typeof detail.storeName === "string"
+      ? detail.storeName.trim()
+      : "");
   const { ensureAgreement } = useTransactionAgreement();
   const confirmingRef = useRef(false);
   const completingRef = useRef(false);
@@ -119,6 +131,12 @@ function CollectingPaymentViewContent({
   const [completeOpen, setCompleteOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [expandedBillKey, setExpandedBillKey] = useState<string | null>(null);
+  const {
+    containerRef: checklistContainerRef,
+    announcement: checklistAnnouncement,
+    getItemProps,
+    runTransition,
+  } = useChecklistTransition();
   const confirmedCount = bills.filter(
     (bill) => bill.paymentStatus === "confirmed",
   ).length;
@@ -194,21 +212,31 @@ function CollectingPaymentViewContent({
         },
         serviceOptions,
       );
-      setBills((current) =>
-        current.map((candidate) =>
-          collectingBillKey(candidate) === collectingBillKey(bill)
-            ? {
-                ...candidate,
-                paymentStatus: "confirmed",
-                billUpdatedAt: latestUpdatedAt(
-                  candidate.billUpdatedAt,
-                  updatedBill.updatedAt,
-                ),
-              }
-            : candidate,
-        ),
+      runTransition(
+        () => {
+          setConfirmingId(null);
+          setBills((current) =>
+            current.map((candidate) =>
+              collectingBillKey(candidate) === collectingBillKey(bill)
+                ? {
+                    ...candidate,
+                    paymentStatus: "confirmed",
+                    billUpdatedAt: latestUpdatedAt(
+                      candidate.billUpdatedAt,
+                      updatedBill.updatedAt,
+                    ),
+                  }
+                : candidate,
+            ),
+          );
+          setBillToConfirm(null);
+        },
+        {
+          activeItemId: collectingBillKey(bill),
+          itemCount: bills.length,
+          announcement: `已将${bill.requesterName}的账单移至已收款`,
+        },
       );
-      setBillToConfirm(null);
       toast.success("已确认到账");
     } catch (error) {
       toast.error(
@@ -291,129 +319,181 @@ function CollectingPaymentViewContent({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Button asChild variant="ghost" className="-ml-3 mb-2">
+      <section className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+        <div className="min-w-0">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5 mb-1.5 text-muted-foreground"
+          >
             <Link href="/orders?type=errand&view=captain">
               <RiArrowLeftLine data-icon="inline-start" />
               返回任务列表
             </Link>
           </Button>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-semibold tracking-tight">支付核对</h1>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight">支付核对</h1>
+            {resolvedStoreName ? (
+              <span className="truncate text-sm text-muted-foreground">
+                {resolvedStoreName}
+              </span>
+            ) : null}
+            {bills.length > 0 ? (
+              <p className="text-sm text-muted-foreground tabular-nums">
+                {totalCount} 笔 · 合计{" "}
+                <span className="font-semibold text-primary">
+                  {formatPrice(totalAmount)}
+                </span>{" "}
+                · {confirmedCount}/{totalCount} 人已收款
+              </p>
+            ) : null}
           </div>
         </div>
+        {bills.length > 0 ? (
+          <Button
+            disabled={
+              !allConfirmed || taskNeedsVerification || confirmingId !== null
+            }
+            onClick={() => setCompleteOpen(true)}
+          >
+            <RiCheckboxCircleLine data-icon="inline-start" aria-hidden="true" />
+            订单完成
+          </Button>
+        ) : null}
       </section>
 
       {billingNotice ? (
         <Alert>
           <AlertTitle>账单生成异常</AlertTitle>
-          <AlertDescription>请刷新或联系处理。</AlertDescription>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>请刷新账单并核对；若仍未生成，请联系处理。</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => router.refresh()}
+            >
+              刷新账单
+            </Button>
+          </AlertDescription>
         </Alert>
       ) : null}
 
       {taskNeedsVerification || bills.some(billNeedsVerification) ? (
         <Alert>
           <AlertTitle>收款状态待核实</AlertTitle>
-          <AlertDescription>
-            请重新进入任务，核对最新账单状态后再操作。
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>请刷新账单并核对最新状态后再操作。</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => router.refresh()}
+            >
+              刷新账单
+            </Button>
           </AlertDescription>
         </Alert>
       ) : null}
 
-      <Card>
-        <CardContent className="grid grid-cols-2 gap-6 p-5">
-          <Metric label="账单笔数" value={`${totalCount} 笔`} />
-          <Metric
-            label="账单总额"
-            value={formatPrice(totalAmount)}
-            emphasized
-          />
-        </CardContent>
-      </Card>
-
-      {billGroups
-        .filter((group) => group.bills.length > 0)
-        .map((group) => (
-          <section key={group.key} className="space-y-3">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-lg font-semibold">{group.title}</h2>
-              <Badge variant="neutral" className="tabular-nums">
-                {group.bills.length} 笔
-              </Badge>
-            </div>
-            <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-              {group.bills.map((bill) => {
-                const billKey = collectingBillKey(bill);
-                return (
-                  <BillCard
-                    key={billKey}
-                    bill={bill}
-                    expanded={expandedBillKey === billKey}
-                    confirming={confirmingId === bill.requesterId}
-                    confirmDisabled={
-                      taskNeedsVerification ||
-                      billNeedsVerification(bill) ||
-                      completing ||
-                      confirmingId !== null
-                    }
-                    onToggle={() =>
-                      setExpandedBillKey((current) =>
-                        current === billKey ? null : billKey,
-                      )
-                    }
-                    onConfirm={() => setBillToConfirm(bill)}
-                  />
-                );
-              })}
-            </div>
-          </section>
-        ))}
+      <div ref={checklistContainerRef} className="space-y-6">
+        <p role="status" className="sr-only">
+          {checklistAnnouncement}
+        </p>
+        {billGroups
+          .filter((group) => group.bills.length > 0)
+          .map((group) => (
+            <section key={group.key} className="space-y-3">
+              <div className="flex items-baseline gap-2">
+                <h2 className="text-sm font-semibold">{group.title}</h2>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {group.bills.length} 笔
+                </span>
+              </div>
+              <div className="grid min-w-0 gap-3 xl:grid-cols-2">
+                {group.bills.map((bill) => {
+                  const billKey = collectingBillKey(bill);
+                  return (
+                    <BillCard
+                      key={billKey}
+                      bill={bill}
+                      expanded={expandedBillKey === billKey}
+                      confirming={confirmingId === bill.requesterId}
+                      confirmDisabled={
+                        taskNeedsVerification ||
+                        billNeedsVerification(bill) ||
+                        completing ||
+                        confirmingId !== null
+                      }
+                      transitionProps={getItemProps(billKey)}
+                      onToggle={() =>
+                        setExpandedBillKey((current) =>
+                          current === billKey ? null : billKey,
+                        )
+                      }
+                      onConfirm={() => setBillToConfirm(bill)}
+                      onRefresh={() => router.refresh()}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+      </div>
 
       {abnormalBills.length ? (
         <Alert>
           <AlertTitle>异常账单</AlertTitle>
-          <AlertDescription>
-            {abnormalBills
-              .map(
-                (bill) => bill.requesterName || bill.billNo || bill.requesterId,
-              )
-              .join("、")}
-            的账单状态不计入订单完成进度，请刷新后核对。
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {abnormalBills
+                .map(
+                  (bill) =>
+                    bill.requesterName || bill.billNo || bill.requesterId,
+                )
+                .join("、")}
+              的账单状态不计入订单完成进度，请刷新后核对。
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => router.refresh()}
+            >
+              刷新账单
+            </Button>
           </AlertDescription>
         </Alert>
       ) : null}
 
-      {bills.length ? (
-        <Card className="sticky bottom-4 z-10 border-primary/20 shadow-lg">
-          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-            <div>
-              <p className="text-sm text-muted-foreground">账单处理进度</p>
-              <p className="mt-1 font-semibold tabular-nums">
-                {confirmedCount}/{totalCount} 人已收款
-              </p>
-            </div>
-            <Button
-              disabled={
-                !allConfirmed || taskNeedsVerification || confirmingId !== null
-              }
-              onClick={() => setCompleteOpen(true)}
-            >
-              <RiCheckboxCircleLine data-icon="inline-start" />
-              订单完成
-            </Button>
-          </CardContent>
-        </Card>
+      {bills.length === 0 ? (
+        <Empty
+          illustration={<BrandIllustration name="orders" size={112} />}
+          title="暂无账单"
+          description="账单尚未生成，可以刷新后重试。"
+          action={
+            !billingNotice ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => router.refresh()}
+              >
+                刷新账单
+              </Button>
+            ) : undefined
+          }
+        />
       ) : null}
 
       <Dialog
         open={completeOpen}
         onOpenChange={(open) => !completing && setCompleteOpen(open)}
       >
-        <DialogContent>
+        <DialogContent showCloseButton={!completing}>
           <DialogHeader>
             <DialogTitle>订单完成</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="tabular-nums">
               {confirmedCount}/{totalCount} 人已确认到账。完成后不可继续修改。
             </DialogDescription>
           </DialogHeader>
@@ -440,7 +520,7 @@ function CollectingPaymentViewContent({
           !open && !confirmingRef.current && setBillToConfirm(null)
         }
       >
-        <DialogContent>
+        <DialogContent showCloseButton={confirmingId === null}>
           <DialogHeader>
             <DialogTitle>确认这笔款项已到账？</DialogTitle>
             <DialogDescription>
@@ -454,13 +534,13 @@ function CollectingPaymentViewContent({
                 {currentBillToConfirm.requesterName}
               </dd>
               <dt className="text-muted-foreground">金额</dt>
-              <dd className="text-right font-semibold text-primary">
+              <dd className="text-right font-semibold tabular-nums text-primary">
                 {formatPrice(currentBillToConfirm.totalAmountCents)}
               </dd>
               {currentBillToConfirm.billNo ? (
                 <>
                   <dt className="text-muted-foreground">账单号</dt>
-                  <dd className="truncate text-right font-mono text-xs">
+                  <dd className="truncate text-right font-mono text-xs tabular-nums">
                     {currentBillToConfirm.billNo}
                   </dd>
                 </>
@@ -474,18 +554,18 @@ function CollectingPaymentViewContent({
               {currentBillToConfirm.serialNumber ? (
                 <>
                   <dt className="text-muted-foreground">支付流水号</dt>
-                  <dd className="break-all text-right">
+                  <dd className="break-all text-right font-mono text-xs tabular-nums">
                     {currentBillToConfirm.serialNumber}
                   </dd>
                 </>
               ) : null}
               {currentBillToConfirm.verifyCode ? (
                 <>
-                  <dt className="flex items-center gap-1 text-muted-foreground">
+                  <dt className="flex items-center gap-1 whitespace-nowrap text-muted-foreground">
                     付款标识码
                     <PaymentCodeHelp />
                   </dt>
-                  <dd className="text-right font-mono font-semibold tracking-widest">
+                  <dd className="text-right font-mono font-semibold tabular-nums tracking-widest">
                     {currentBillToConfirm.verifyCode}
                   </dd>
                 </>
@@ -604,19 +684,30 @@ function BillCard({
   expanded,
   confirming,
   confirmDisabled,
+  transitionProps,
   onToggle,
   onConfirm,
+  onRefresh,
 }: {
   bill: CollectingPaymentBill;
   expanded: boolean;
   confirming: boolean;
   confirmDisabled: boolean;
+  transitionProps: {
+    "data-checklist-item": string;
+    style: CSSProperties;
+  };
   onToggle: () => void;
   onConfirm: () => void;
+  onRefresh: () => void;
 }) {
   const detailsId = `collecting-bill-${bill.billId || bill.requesterId}`;
   return (
-    <Collapsible open={expanded} onOpenChange={() => onToggle()}>
+    <Collapsible
+      open={expanded}
+      onOpenChange={() => onToggle()}
+      {...transitionProps}
+    >
       <Card className="min-w-0 overflow-hidden">
         <CardHeader className="flex-row items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -634,7 +725,7 @@ function BillCard({
                 {bill.requesterName || bill.billNo || "待核对账单"}
               </CardTitle>
               {bill.billNo || bill.billId ? (
-                <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+                <p className="mt-1 truncate font-mono text-xs tabular-nums text-muted-foreground">
                   {bill.billNo || bill.billId}
                 </p>
               ) : null}
@@ -661,6 +752,14 @@ function BillCard({
                 aria-expanded={expanded}
               >
                 {expanded ? "收起明细" : "查看明细"}
+                <RiArrowDownSLine
+                  data-icon="inline-end"
+                  aria-hidden="true"
+                  className={cn(
+                    "transition-transform duration-200 motion-reduce:transition-none",
+                    expanded && "rotate-180",
+                  )}
+                />
               </Button>
             </CollapsibleTrigger>
           </div>
@@ -676,10 +775,14 @@ function BillCard({
               ))}
             </div>
             <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-t pt-3 text-sm tabular-nums">
-              <dt className="text-muted-foreground">支付平台</dt>
-              <dd className="text-right">
-                <PaymentChannelDisplay channel={bill.paymentChannel} />
-              </dd>
+              {bill.paymentStatus !== "pending" || bill.paymentChannel ? (
+                <>
+                  <dt className="text-muted-foreground">支付平台</dt>
+                  <dd className="text-right">
+                    <PaymentChannelDisplay channel={bill.paymentChannel} />
+                  </dd>
+                </>
+              ) : null}
               <dt className="text-muted-foreground">商品费</dt>
               <dd className="text-right">
                 {formatPrice(bill.productAmountCents)}
@@ -700,7 +803,7 @@ function BillCard({
           </CardContent>
         </CollapsibleContent>
         {bill.paymentStatus === "pending_confirmation" ? (
-          <CardContent className="border-t pt-3">
+          <CardContent className="flex flex-col gap-2 border-t pt-3">
             <Button
               type="button"
               className="w-full"
@@ -714,6 +817,16 @@ function BillCard({
             >
               {confirming ? <Spinner /> : null}确认收款
             </Button>
+            {!bill.billId || !bill.billUpdatedAt ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={onRefresh}
+              >
+                刷新账单
+              </Button>
+            ) : null}
           </CardContent>
         ) : null}
       </Card>
@@ -732,31 +845,6 @@ function PaymentStatusBadge({
   if (status === "confirmed") return <Badge variant="success">已收款</Badge>;
   if (status === "closed") return <Badge variant="neutral">已关闭</Badge>;
   return <Badge variant="neutral">状态异常</Badge>;
-}
-
-function Metric({
-  label,
-  value,
-  emphasized = false,
-}: {
-  label: string;
-  value: string;
-  emphasized?: boolean;
-}) {
-  return (
-    <div>
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p
-        className={
-          emphasized
-            ? "mt-1 text-xl font-semibold text-primary"
-            : "mt-1 text-xl font-semibold"
-        }
-      >
-        {value}
-      </p>
-    </div>
-  );
 }
 
 export function CollectingPaymentView(

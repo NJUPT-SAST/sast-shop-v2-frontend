@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   RiArrowLeftLine,
   RiLogoutBoxRLine,
   RiShieldCheckLine,
 } from "@remixicon/react";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { adminSections } from "@/lib/admin-navigation";
 import { useAdminSession } from "./admin-session";
@@ -15,6 +16,14 @@ import { useAdminSession } from "./admin-session";
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { identity, logout } = useAdminSession();
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [pathname]);
+
   return (
     <div className="grid h-dvh grid-cols-[11rem_minmax(0,1fr)] overflow-hidden bg-background lg:grid-cols-[14rem_minmax(0,1fr)]">
       <a
@@ -26,10 +35,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <aside className="flex min-h-0 flex-col border-r bg-card">
         <Link
           href="/admin"
-          className="flex min-h-16 items-center gap-2 border-b px-4 font-semibold"
+          className="flex min-h-16 items-center gap-2 border-b px-4 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
-          <RiShieldCheckLine className="size-5 text-primary" />
-          SAST 管理后台
+          <RiShieldCheckLine
+            className="size-5 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          <span className="truncate">SAST 管理后台</span>
         </Link>
         <nav
           aria-label="管理导航"
@@ -43,46 +55,56 @@ export function AdminShell({ children }: { children: ReactNode }) {
             return (
               <Button
                 key={section.key}
-                variant={selected ? "default" : "ghost"}
+                variant="ghost"
                 asChild
-                className="justify-start"
+                className={
+                  selected
+                    ? "justify-start bg-primary/10 font-semibold text-primary hover:bg-primary/15 hover:text-primary"
+                    : "justify-start text-muted-foreground hover:text-foreground"
+                }
               >
                 <Link
                   href={section.href}
                   aria-current={selected ? "page" : undefined}
                 >
-                  {section.title}
+                  <span className="truncate">{section.title}</span>
                 </Link>
               </Button>
             );
           })}
         </nav>
         <div className="space-y-2 border-t p-3">
-          <p className="truncate px-2 text-sm font-medium">{identity.name}</p>
-          <p className="px-2 text-xs text-muted-foreground">
-            {identity.role === "superadmin" ? "超级管理员" : "管理员"}
-          </p>
+          <div className="space-y-1.5 px-2 pb-1">
+            <p className="truncate text-sm font-medium">{identity.name}</p>
+            <Badge variant="neutral">
+              {identity.role === "superadmin" ? "超级管理员" : "管理员"}
+            </Badge>
+          </div>
           <Button variant="ghost" asChild className="w-full justify-start">
             <Link href="/shop">
-              <RiArrowLeftLine />
+              <RiArrowLeftLine aria-hidden="true" data-icon="inline-start" />
               返回商城
             </Link>
           </Button>
-          <Button
-            variant="ghost"
-            className="w-full justify-start"
-            onClick={() => void logout()}
-          >
-            <RiLogoutBoxRLine />
-            退出登录
-          </Button>
+          <div className="border-t pt-2">
+            <Button
+              variant="ghost"
+              className="w-full justify-start text-destructive hover:text-destructive"
+              onClick={() => void logout()}
+            >
+              <RiLogoutBoxRLine aria-hidden="true" data-icon="inline-start" />
+              退出登录
+            </Button>
+          </div>
         </div>
       </aside>
       <main
+        ref={mainRef}
         id="admin-main-content"
-        className="min-w-0 overflow-y-auto overscroll-contain p-5 [scrollbar-gutter:stable] lg:p-7"
+        tabIndex={-1}
+        className="min-w-0 overflow-y-auto overscroll-contain p-5 outline-none [scrollbar-gutter:stable] lg:p-7"
       >
-        {children}
+        <div className="mx-auto w-full max-w-7xl">{children}</div>
       </main>
     </div>
   );

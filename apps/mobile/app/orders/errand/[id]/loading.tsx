@@ -5,28 +5,40 @@ import { MobileFixedFooter } from "@/components/mobile-fixed-footer";
 export default function BuyerErrandOrderLoading() {
   return (
     <div
-      className="flex flex-1 flex-col gap-2 py-3"
+      className="flex flex-1 flex-col gap-2 pt-3 pb-0"
       role="status"
       aria-label="跑腿订单加载中"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div
+        className="flex items-center justify-between gap-3"
+        aria-hidden="true"
+      >
         <div className="flex flex-col gap-2">
           <Skeleton className="h-6 w-36" />
           <Skeleton className="h-4 w-24" />
         </div>
         <Skeleton className="h-6 w-16 rounded-md" />
       </div>
-      <div className="space-y-2 rounded-lg border bg-card p-3">
+      <div
+        className="space-y-2 rounded-lg border bg-card p-3"
+        aria-hidden="true"
+      >
         <Skeleton className="h-5 w-24" />
       </div>
-      <div className="space-y-3 rounded-lg border bg-card p-3">
+      <div
+        className="space-y-3 rounded-lg border bg-card p-3"
+        aria-hidden="true"
+      >
         <Skeleton className="h-5 w-24" />
         <div className="flex items-center gap-3">
           <Skeleton className="size-11 rounded-full" />
           <Skeleton className="h-5 w-28" />
         </div>
       </div>
-      <div className="space-y-3 rounded-lg border bg-card p-3">
+      <div
+        className="space-y-3 rounded-lg border bg-card p-3"
+        aria-hidden="true"
+      >
         <Skeleton className="h-5 w-24" />
         {Array.from({ length: 2 }, (_, index) => (
           <div key={index} className="space-y-2">
@@ -56,7 +68,10 @@ export default function BuyerErrandOrderLoading() {
           </div>
         ))}
       </div>
-      <div className="space-y-3 rounded-lg border bg-card p-3">
+      <div
+        className="space-y-3 rounded-lg border bg-card p-3"
+        aria-hidden="true"
+      >
         <Skeleton className="h-5 w-24" />
         {Array.from({ length: 3 }, (_, index) => (
           <div key={index} className="flex justify-between gap-3">
@@ -69,10 +84,13 @@ export default function BuyerErrandOrderLoading() {
           <Skeleton className="h-5 w-20" />
         </div>
       </div>
-      <div className="space-y-3 rounded-lg border bg-card p-3">
+      <div
+        className="space-y-3 rounded-lg border bg-card p-3"
+        aria-hidden="true"
+      >
         <div className="flex items-center justify-between gap-3">
           <Skeleton className="h-5 w-24" />
-          <Skeleton className="h-5 w-16 rounded-full" />
+          <Skeleton className="h-5 w-16 rounded-md" />
         </div>
         <Skeleton className="h-4 w-40" />
         {Array.from({ length: 3 }, (_, index) => (
@@ -83,7 +101,7 @@ export default function BuyerErrandOrderLoading() {
         ))}
       </div>
       <MobileFixedFooter>
-        <Skeleton className="h-12 w-full rounded-md" />
+        <Skeleton className="h-11 w-full rounded-md" aria-hidden="true" />
       </MobileFixedFooter>
     </div>
   );

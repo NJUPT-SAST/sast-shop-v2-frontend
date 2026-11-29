@@ -12,6 +12,7 @@ import {
   type PocketJob,
   type PocketDetail,
 } from "@sast-shop/api";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
   Card,
@@ -19,6 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card";
+import { Empty } from "@workspace/ui/components/empty";
 import {
   FieldDescription,
   FieldGroup,
@@ -26,14 +28,18 @@ import {
   FieldSet,
 } from "@workspace/ui/components/field";
 import { Spinner } from "@workspace/ui/components/spinner";
+import { TextHighlight } from "@workspace/ui/components/text-highlight";
 import {
+  pocketJobError,
   pocketJobFinished,
   pocketMoney,
   pocketStatusLabel,
 } from "@/lib/pocket";
 import { uploadPocketPhoto, type PocketUpload } from "@/lib/pocket-upload";
+import { BrandIllustration } from "../brand-illustration";
 import { PocketPhotoDeleteDialog } from "./photo-delete-dialog";
 import { ManagedImage } from "../managed-image";
+import { MobileFixedFooter } from "../mobile-fixed-footer";
 import { MobileHeaderActions } from "../mobile-header-actions";
 import { PocketMembersDrawer } from "./members-drawer";
 import { PocketPhotoPicker, type SelectedPocketPhoto } from "./photo-picker";
@@ -41,6 +47,7 @@ import {
   PocketConsent,
   PocketError,
   PocketHeading,
+  PocketInlineError,
   PocketJobProgress,
   PocketLoading,
   PocketNotice,
@@ -59,7 +66,7 @@ export function PocketCapture({ pocketId }: { pocketId: string }) {
   const current = detail.data?.pocket.id === pocketId ? detail.data : null;
   if (!current)
     return (
-      <div className="flex flex-col gap-4 py-4">
+      <div className="flex flex-col gap-4 pt-4 pb-0">
         <PocketHeading title="选择分摊人" />
         <PocketError message={detail.error} retry={detail.refresh} />
         {!detail.error ? <PocketLoading /> : null}
@@ -105,16 +112,27 @@ function PocketCaptureContent({
   }, [refreshDetail]);
   if (!current.isOwner || current.pocket.status !== "draft")
     return (
-      <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-0">
         <PocketHeading title="选择分摊人" />
-        <p className="text-sm leading-6 text-muted-foreground">
-          {current.isOwner
-            ? `活动${pocketStatusLabel(current.pocket.status)}，无法修改名单`
-            : "仅发起人可修改名单和上传合照"}
-        </p>
-        <Button asChild variant="outline" size="touch">
-          <Link href={`/pocket/${pocketId}`}>查看活动</Link>
-        </Button>
+        <Empty
+          className="flex-1"
+          illustration={<BrandIllustration name="pocket" size={112} />}
+          title={
+            current.isOwner
+              ? `活动${pocketStatusLabel(current.pocket.status)}`
+              : "仅发起人可操作"
+          }
+          description={
+            current.isOwner
+              ? "当前状态无法修改分摊名单"
+              : "仅发起人可修改名单和上传合照"
+          }
+          action={
+            <Button asChild variant="outline" size="touch">
+              <Link href={`/pocket/${pocketId}`}>查看活动</Link>
+            </Button>
+          }
+        />
       </div>
     );
   const activeJob =
@@ -133,61 +151,64 @@ function PocketCaptureContent({
     await action.run(
       `upload:${photos.map((photo) => photo.id).join(",")}:${current.pocket.revision}:${album}`,
       async (requestId) => {
-        const uploadIds: string[] = [];
-        for (let index = 0; index < photos.length; index++) {
-          const selected = photos[index]!;
-          setProgress(`正在上传 ${index + 1} / ${photos.length} 张`);
-          let uploaded = uploads.current.get(selected.id);
-          if (!uploaded || Date.parse(uploaded.expiresAt) <= Date.now()) {
-            uploaded = await uploadPocketPhoto(selected.file, {
-              purpose: "group_photo",
-              pocketId,
-              consentVersion: caps.photoConsentVersion,
-              requestId: uploaded ? crypto.randomUUID() : selected.id,
-            });
-            uploads.current.set(selected.id, uploaded);
+        try {
+          const uploadIds: string[] = [];
+          for (let index = 0; index < photos.length; index++) {
+            const selected = photos[index]!;
+            setProgress(`正在上传 ${index + 1} / ${photos.length} 张`);
+            let uploaded = uploads.current.get(selected.id);
+            if (!uploaded || Date.parse(uploaded.expiresAt) <= Date.now()) {
+              uploaded = await uploadPocketPhoto(selected.file, {
+                purpose: "group_photo",
+                pocketId,
+                consentVersion: caps.photoConsentVersion,
+                requestId: uploaded ? crypto.randomUUID() : selected.id,
+              });
+              uploads.current.set(selected.id, uploaded);
+            }
+            uploadIds.push(uploaded.uploadId);
           }
-          uploadIds.push(uploaded.uploadId);
-        }
-        const result = await addPocketPhotos(
-          {
-            pocketId,
-            uploadIds,
-            retentionMode: album ? "keepsake" : "temporary",
-            captureAuthorizationVersion: caps.photoConsentVersion,
-            expectedRevision: current.pocket.revision,
-            lifecycleRound: current.pocket.lifecycleRound,
-            requestId,
-          },
-          options,
-        );
-        setPhotos([]);
-        setProgress("");
-        detail.setData(await getPocket(pocketId, options));
-        if (caps.faceRecognitionAvailable) {
-          const recognition = await startPocketRecognition(
+          const result = await addPocketPhotos(
             {
               pocketId,
+              uploadIds,
+              retentionMode: album ? "keepsake" : "temporary",
+              captureAuthorizationVersion: caps.photoConsentVersion,
+              expectedRevision: current.pocket.revision,
               lifecycleRound: current.pocket.lifecycleRound,
-              photoIds: result.photos
-                .filter(
-                  (photo) =>
-                    !current.photos.some(
-                      (existing) => existing.id === photo.id,
-                    ),
-                )
-                .map((photo) => photo.id),
               requestId,
             },
             options,
           );
-          setJob(recognition);
-        } else setMembersOpen(true);
+          setPhotos([]);
+          detail.setData(await getPocket(pocketId, options));
+          if (caps.faceRecognitionAvailable) {
+            const recognition = await startPocketRecognition(
+              {
+                pocketId,
+                lifecycleRound: current.pocket.lifecycleRound,
+                photoIds: result.photos
+                  .filter(
+                    (photo) =>
+                      !current.photos.some(
+                        (existing) => existing.id === photo.id,
+                      ),
+                  )
+                  .map((photo) => photo.id),
+                requestId,
+              },
+              options,
+            );
+            setJob(recognition);
+          } else setMembersOpen(true);
+        } finally {
+          setProgress("");
+        }
       },
     );
   }
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-0">
       <MobileHeaderActions>
         <Button asChild variant="text" size="touch" className="px-2">
           <Link href={`/pocket/${pocketId}`}>活动详情</Link>
@@ -201,32 +222,23 @@ function PocketCaptureContent({
         </PocketNotice>
       ) : null}
       <Card aria-label="聚餐信息">
-        <CardHeader className="gap-1 px-3 py-3">
+        <CardHeader className="gap-1 p-4 pb-2">
           <CardTitle className="break-words text-base leading-6">
             {current.pocket.title || "Pocket"}
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex items-center justify-between gap-3 px-3 pb-3 text-sm">
+        <CardContent className="flex items-center justify-between gap-3 px-4 pb-4 text-sm">
           <span className="text-muted-foreground">总金额</span>
           <span className="shrink-0 font-semibold tabular-nums text-primary">
             {pocketMoney(current.pocket.totalCents)}
           </span>
         </CardContent>
       </Card>
-      <PocketError
-        message={detail.error || action.error}
-        retry={action.pending ? action.recover : detail.refresh}
+      <PocketError message={detail.error} retry={detail.refresh} />
+      <PocketInlineError
+        message={action.error}
+        retry={action.pending ? action.recover : undefined}
       />
-      <Button
-        variant={canUpload ? "outline" : "default"}
-        size="touch"
-        className="w-full"
-        disabled={action.busy || Boolean(detail.error)}
-        onClick={() => setMembersOpen(true)}
-      >
-        <RiSearchLine data-icon="inline-start" />
-        搜索姓名选人
-      </Button>
       {canUpload ? (
         <>
           <FieldSet className="gap-3 border-t pt-4">
@@ -234,27 +246,37 @@ function PocketCaptureContent({
               合照选人
             </FieldLegend>
             <FieldDescription className="leading-6">
-              合照私密保存，腾讯云仅匹配已授权人脸，结果需核对。请先征得入镜者同意，并裁剪或遮挡旁人
+              合照私密保存，腾讯云仅匹配已授权人脸，结果需核对。请先
+              <TextHighlight>征得入镜者同意</TextHighlight>，并
+              <TextHighlight>裁剪或遮挡旁人</TextHighlight>
             </FieldDescription>
-            <FieldGroup className="gap-0">
+            <FieldGroup className="gap-1">
               <PocketConsent
                 checked={consented}
                 onChange={setConsented}
                 disabled={action.busy}
               >
-                入镜者均已知情同意用合照识别选人
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <Badge variant="attention">必选</Badge>
+                  <span>入镜者均已知情同意用合照识别选人</span>
+                </span>
               </PocketConsent>
-              <PocketConsent
-                checked={album}
-                onChange={setAlbum}
-                disabled={action.busy}
-              >
-                保留为聚餐合照，仅同意访问的成员可查看
-              </PocketConsent>
+              <div className="flex flex-col gap-0.5">
+                <PocketConsent
+                  checked={album}
+                  onChange={setAlbum}
+                  disabled={action.busy}
+                >
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <Badge variant="neutral">选填</Badge>
+                    <span>保留为聚餐合照，仅同意访问的成员可查看</span>
+                  </span>
+                </PocketConsent>
+                <p className="pl-7 text-xs leading-5 text-muted-foreground">
+                  勾选后保留 30 天，不勾选 24 小时后自动删除
+                </p>
+              </div>
             </FieldGroup>
-            <p className="text-xs text-muted-foreground">
-              临时合照 24 小时后删除，留念合照 30 天后删除
-            </p>
           </FieldSet>
           <PocketPhotoPicker
             photos={photos}
@@ -270,23 +292,10 @@ function PocketCaptureContent({
               请先勾选上方知情同意后再上传合照
             </p>
           ) : null}
-          <Button
-            size="touch"
-            className="w-full"
-            disabled={action.busy || !consented || !photos.length}
-            onClick={() => void upload()}
-          >
-            {action.busy ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <RiUploadLine data-icon="inline-start" />
-            )}
-            {caps?.faceRecognitionAvailable ? "上传并识别" : "上传合照"}
-          </Button>
           {progress ? (
             <p
               role="status"
-              className="text-center text-sm text-muted-foreground"
+              className="text-center text-sm tabular-nums text-muted-foreground"
             >
               {progress}
             </p>
@@ -302,15 +311,17 @@ function PocketCaptureContent({
       ) : null}
       {current.photos.length ? (
         <section className="flex min-w-0 flex-col gap-3">
-          <h2 className="text-sm font-semibold">
+          <h2 className="text-sm font-semibold tabular-nums">
             已上传 {current.photos.length} 张
           </h2>
           <div className="grid grid-cols-2 gap-3">
             {current.photos.map((photo, index) => (
-              <div key={photo.id} className="flex min-w-0 flex-col gap-2">
+              <div key={photo.id} className="flex min-w-0 flex-col gap-1.5">
                 <div className="relative">
                   <ManagedImage
                     src={photo.previewUrl}
+                    preview
+                    sizes="(max-width: 640px) calc((100vw - 44px) / 2), 356px"
                     alt={`聚餐合照 ${index + 1}`}
                     className="aspect-[4/3] rounded-lg"
                   />
@@ -318,7 +329,7 @@ function PocketCaptureContent({
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    className="absolute right-2 top-2 size-7 rounded-full bg-black/65 text-white backdrop-blur-[2px] hover:bg-black/80 hover:text-white active:bg-black/80 after:absolute after:-inset-1.5 md:size-7 [&_svg]:size-3.5"
+                    className="absolute right-2 top-2 size-7 rounded-full bg-black/65 text-white backdrop-blur-[2px] hover:bg-black/80 hover:text-white active:bg-black/80 after:absolute after:-inset-2 md:size-7 [&_svg]:size-3.5"
                     aria-label={`删除合照 ${index + 1}`}
                     disabled={action.busy}
                     onClick={() => setDeletingPhoto(photo.id)}
@@ -326,12 +337,16 @@ function PocketCaptureContent({
                     <RiDeleteBinLine />
                   </Button>
                 </div>
-                <p className="text-xs leading-5 text-muted-foreground">
+                <p className="text-xs leading-5 tabular-nums text-muted-foreground">
                   {photo.detectedFaceCount > 0
                     ? `检测到 ${photo.detectedFaceCount} 张人脸`
                     : "等待识别"}
-                  {photo.errorCode ? " · 请补拍或手选" : ""}
                 </p>
+                {photo.errorCode ? (
+                  <p className="text-xs leading-5 text-destructive">
+                    {pocketJobError(photo.errorCode)}
+                  </p>
+                ) : null}
               </div>
             ))}
           </div>
@@ -368,6 +383,33 @@ function PocketCaptureContent({
           ) : null}
         </section>
       ) : null}
+      <MobileFixedFooter>
+        <Button
+          variant={canUpload ? "outline" : "default"}
+          size="touch"
+          className="min-w-0 flex-1"
+          disabled={action.busy || Boolean(detail.error)}
+          onClick={() => setMembersOpen(true)}
+        >
+          <RiSearchLine data-icon="inline-start" />
+          {current.members.length > 0 ? "查看名单" : "手动选人"}
+        </Button>
+        {canUpload ? (
+          <Button
+            size="touch"
+            className="min-w-0 flex-1"
+            disabled={action.busy || !consented || !photos.length}
+            onClick={() => void upload()}
+          >
+            {action.busy ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RiUploadLine data-icon="inline-start" />
+            )}
+            {caps?.faceRecognitionAvailable ? "上传并识别" : "上传合照"}
+          </Button>
+        ) : null}
+      </MobileFixedFooter>
       {deletingPhoto ? (
         <PocketPhotoDeleteDialog
           lifecycleRound={current.pocket.lifecycleRound}

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RiAddLine, RiDeleteBinLine } from "@remixicon/react";
 import { Button } from "@workspace/ui/components/button";
+import { FieldError } from "@workspace/ui/components/field";
 import {
   Drawer,
   DrawerContent,
@@ -12,7 +13,6 @@ import {
 import { ManagedImage } from "../managed-image";
 import { BrandIllustration } from "../brand-illustration";
 import { pocketError, validatePocketImage } from "@/lib/pocket";
-import { PocketError } from "./shared";
 
 export interface SelectedPocketPhoto {
   id: string;
@@ -81,15 +81,15 @@ export function PocketPhotoPicker({
           <div key={photo.id} className="relative size-24 shrink-0">
             <ManagedImage
               src={photo.previewUrl}
+              fit={face ? "contain" : "cover"}
               alt={`待上传照片 ${index + 1}`}
               className="aspect-square rounded-lg"
-              imageClassName={face ? "object-contain" : undefined}
             />
             <Button
               type="button"
               size="icon-xs"
-              variant="secondary"
-              className="absolute right-1 top-1 size-6 after:absolute after:-inset-2"
+              variant="ghost"
+              className="absolute right-1.5 top-1.5 size-7 rounded-full bg-black/65 text-white backdrop-blur-[2px] hover:bg-black/80 hover:text-white active:bg-black/80 after:absolute after:-inset-2 md:size-7 [&_svg]:size-3.5"
               disabled={disabled}
               aria-label={`移除第 ${index + 1} 张照片`}
               onClick={() =>
@@ -104,15 +104,19 @@ export function PocketPhotoPicker({
           <Button
             type="button"
             variant="outline"
-            size="icon"
-            className="size-24 shrink-0 border-dashed bg-muted/30 md:size-24"
+            className="size-24 shrink-0 flex-col gap-1 border-dashed bg-muted/30 p-2 text-xs text-muted-foreground"
             disabled={disabled}
             aria-label="添加照片"
             aria-haspopup="dialog"
             onClick={() => setSourceOpen(true)}
           >
-            <RiAddLine className="size-6" />
+            <RiAddLine className="size-5" aria-hidden="true" />
+            <span>添加照片</span>
           </Button>
+        ) : maxPhotos === 0 ? (
+          <div className="flex size-24 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed bg-muted/30 p-2 text-xs text-muted-foreground">
+            <span>已达上限</span>
+          </div>
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground">
@@ -145,22 +149,25 @@ export function PocketPhotoPicker({
           event.target.value = "";
         }}
       />
-      <PocketError message={error} />
+      <FieldError>{error}</FieldError>
       <Drawer open={sourceOpen} onOpenChange={setSourceOpen}>
-        <DrawerContent className="overflow-clip">
-          <DrawerHeader className="text-center">
-            <DrawerTitle className="text-center">添加照片</DrawerTitle>
+        <DrawerContent className="overflow-clip sm:mx-auto sm:max-w-lg">
+          <DrawerHeader>
+            <DrawerTitle>添加照片</DrawerTitle>
             <DrawerDescription className="sr-only">
               选择拍照或从相册添加照片
             </DrawerDescription>
           </DrawerHeader>
-          <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+          <div
+            data-vaul-no-drag
+            className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+          >
             <div className="grid grid-cols-2 gap-3">
               <Button
                 type="button"
                 variant="outline"
                 size="touch"
-                className="h-auto min-h-36 min-w-0 flex-col gap-2 whitespace-normal rounded-xl bg-card px-3 py-4 shadow-sm"
+                className="h-auto min-h-36 min-w-0 flex-col gap-2 whitespace-normal rounded-xl bg-secondary/40 px-3 py-4"
                 disabled={disabled || photos.length >= maxPhotos}
                 onClick={() => {
                   setSourceOpen(false);
@@ -174,7 +181,7 @@ export function PocketPhotoPicker({
                 type="button"
                 variant="outline"
                 size="touch"
-                className="h-auto min-h-36 min-w-0 flex-col gap-2 whitespace-normal rounded-xl bg-card px-3 py-4 shadow-sm"
+                className="h-auto min-h-36 min-w-0 flex-col gap-2 whitespace-normal rounded-xl bg-secondary/40 px-3 py-4"
                 disabled={disabled || photos.length >= maxPhotos}
                 onClick={() => {
                   setSourceOpen(false);

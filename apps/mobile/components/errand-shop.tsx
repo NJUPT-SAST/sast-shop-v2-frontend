@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMobileRouter as useRouter } from "@/components/mobile-navigation-feedback";
 import {
   RiAddLine,
+  RiBarcodeLine,
   RiEditLine,
   RiMapPinLine,
   RiShoppingCartLine,
@@ -21,7 +22,13 @@ import {
   type ServiceOptions,
   type Store,
 } from "@sast-shop/api";
-import { formatPrice, parseYuanToCents } from "@sast-shop/domain";
+import {
+  buildProductCategorySections,
+  formatPrice,
+  parseYuanToCents,
+  sortProductCategories,
+  UNCATEGORIZED_PRODUCT_CATEGORY_KEY,
+} from "@sast-shop/domain";
 import { Button } from "@workspace/ui/components/button";
 import { Card } from "@workspace/ui/components/card";
 import { Empty } from "@workspace/ui/components/empty";
@@ -46,7 +53,12 @@ import {
   ResponsiveDialogTitle,
 } from "@workspace/ui/components/responsive-dialog";
 import { toast } from "sonner";
-import { useInfinitePage } from "@workspace/ui/hooks/use-infinite-page";
+import { useCategoryProductFeed } from "@workspace/ui/hooks/use-category-product-feed";
+import {
+  scrollItemIntoVerticalRail,
+  scrollTabIntoHorizontalView,
+  useCategoryScrollSpy,
+} from "@workspace/ui/hooks/use-category-scroll-spy";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 
 import { BrandIllustration } from "@/components/brand-illustration";
@@ -102,30 +114,57 @@ export function ErrandShop({
   editInitialItems = null,
   editDeadline = null,
 }: ErrandShopProps) {
-  const initialFilter = initialCategoryId ?? "uncategorized";
-  const [requestedCategoryId, setSelectedCategoryId] = useState<string | null>(
+  const orderedCategories = useMemo(
+    () => sortProductCategories(categories),
+    [categories],
+  );
+  const categorySections = useMemo(
+    () =>
+      buildProductCategorySections(orderedCategories, hasUncategorizedProducts),
+    [hasUncategorizedProducts, orderedCategories],
+  );
+  const sectionDescriptorByKey = useMemo(
+    () => new Map(categorySections.map((section) => [section.key, section])),
+    [categorySections],
+  );
+  const orderedCategoryKeys = useMemo(
+    () => categorySections.map((section) => section.key),
+    [categorySections],
+  );
+  const roots = useMemo(
+    () => orderedCategories.filter((category) => category.parentId === null),
+    [orderedCategories],
+  );
+  const hasSubcategoriesInStore = useMemo(
+    () => orderedCategories.some((category) => category.parentId !== null),
+    [orderedCategories],
+  );
+  const initialFilter =
+    initialCategoryId ??
+    categorySections[0]?.key ??
+    UNCATEGORIZED_PRODUCT_CATEGORY_KEY;
+  const [requestedCategoryId, setRequestedCategoryId] = useState<string | null>(
     null,
   );
-  const selectedCategoryId =
+  const anchorCategoryKey =
     requestedCategoryId &&
-    (categories.some((category) => category.id === requestedCategoryId) ||
-      (requestedCategoryId === "uncategorized" && hasUncategorizedProducts))
+    (orderedCategories.some(
+      (category) => category.id === requestedCategoryId,
+    ) ||
+      (requestedCategoryId === UNCATEGORIZED_PRODUCT_CATEGORY_KEY &&
+        hasUncategorizedProducts))
       ? requestedCategoryId
       : initialFilter;
-  const selectedCategory = categories.find(
-    (category) => category.id === selectedCategoryId,
-  );
-  const selectedRootId = selectedCategory?.parentId ?? selectedCategory?.id;
-  const roots = categories.filter((category) => category.parentId === null);
-  const children = categories.filter(
-    (category) => category.parentId === selectedRootId,
-  );
   const [query, setQuery] = useState("");
   const [keyword, setKeyword] = useState("");
   const [composing, setComposing] = useState(false);
   const normalizedQuery = query.trim();
   const activeKeyword = normalizedQuery ? keyword : "";
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchBarRef = useRef<HTMLElement>(null);
+  const stickySubBarRef = useRef<HTMLDivElement>(null);
+  const subTabListRef = useRef<HTMLDivElement>(null);
+  const rootRailRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const { ensureAgreement } = useTransactionAgreement();
   useEffect(() => {
@@ -133,8 +172,8 @@ export function ErrandShop({
     const timeout = window.setTimeout(() => setKeyword(normalizedQuery), 250);
     return () => window.clearTimeout(timeout);
   }, [composing, normalizedQuery]);
-  const loadPage = useCallback(
-    (page: number) =>
+  const loadCategoryPage = useCallback(
+    (categoryKey: string, page: number) =>
       listProductTemplatesPage({
         dataSource,
         connectBaseUrl,
@@ -144,19 +183,14 @@ export function ErrandShop({
         keyword: activeKeyword,
         searchMode: "titleFullText",
         categoryFilterMode:
-          selectedCategoryId === "uncategorized" ? "uncategorized" : "category",
-        ...(selectedCategoryId === "uncategorized"
+          categoryKey === UNCATEGORIZED_PRODUCT_CATEGORY_KEY
+            ? "uncategorized"
+            : "category",
+        ...(categoryKey === UNCATEGORIZED_PRODUCT_CATEGORY_KEY
           ? {}
-          : { categoryId: selectedCategoryId }),
+          : { categoryId: categoryKey }),
       }),
-    [
-      activeKeyword,
-      connectBaseUrl,
-      dataSource,
-      initialPage.pageSize,
-      selectedCategoryId,
-      store.id,
-    ],
+    [activeKeyword, connectBaseUrl, dataSource, initialPage.pageSize, store.id],
   );
   const queryIdentity = JSON.stringify([
     "mobile:shop-product-search",
@@ -166,18 +200,18 @@ export function ErrandShop({
     initialPage.pageSize,
     "titleFullText",
     activeKeyword,
-    selectedCategoryId,
+    anchorCategoryKey,
   ]);
   const hasCustomFilter = Boolean(
-    normalizedQuery || selectedCategoryId !== initialFilter,
+    normalizedQuery || anchorCategoryKey !== initialFilter,
   );
   const search = useCachedResource({
     cacheKey: queryIdentity,
     staleTime: 30_000,
     refreshKey: initialPage,
     load: () =>
-      activeKeyword || selectedCategoryId !== initialFilter
-        ? loadPage(1)
+      activeKeyword || anchorCategoryKey !== initialFilter
+        ? loadCategoryPage(anchorCategoryKey, 1)
         : Promise.resolve(initialPage),
   });
   const searchPending =
@@ -199,19 +233,118 @@ export function ErrandShop({
           },
     [initialPage.pageSize, resultPage, searching, searchError],
   );
+  const canAutoAdvanceCategories =
+    !normalizedQuery &&
+    !searching &&
+    !searchError &&
+    orderedCategoryKeys.length > 1;
   const {
-    items: templates,
+    sections,
+    loadedPages,
     loadingMore,
     loadMoreError,
     hasMore,
-    totalCount: availableTotalCount,
+    totalLoadedCount,
     loadMore,
-  } = useInfinitePage({
+  } = useCategoryProductFeed({
+    anchorCategoryKey,
+    orderedCategoryKeys,
     initialPage: firstPage,
-    loadPage,
+    loadCategoryPage,
     getKey: getTemplateKey,
-    identity: JSON.stringify([queryIdentity, normalizedQuery, composing]),
+    identity: JSON.stringify([
+      queryIdentity,
+      normalizedQuery,
+      composing,
+      canAutoAdvanceCategories,
+    ]),
+    enableAutoAdvance: canAutoAdvanceCategories,
   });
+  const loadedSectionKeys = useMemo(
+    () => sections.map((section) => section.categoryKey),
+    [sections],
+  );
+  const getStickyOffset = useCallback(
+    () =>
+      (searchBarRef.current?.getBoundingClientRect().height || 56) +
+      (stickySubBarRef.current?.getBoundingClientRect().height ?? 0),
+    [],
+  );
+  const {
+    activeCategoryKey,
+    listContainerRef,
+    registerSection,
+    scrollToLoadedSection,
+    scrollToListTop,
+  } = useCategoryScrollSpy({
+    anchorCategoryKey,
+    sectionKeys: loadedSectionKeys,
+    enabled: canAutoAdvanceCategories,
+    hasMore,
+    getStickyOffset,
+  });
+  const activeSectionDescriptor = sectionDescriptorByKey.get(activeCategoryKey);
+  const activeCategory = orderedCategories.find(
+    (category) => category.id === activeCategoryKey,
+  );
+  const activeRootId =
+    activeSectionDescriptor?.rootId ??
+    activeCategory?.parentId ??
+    activeCategory?.id ??
+    null;
+  const activeChildren = useMemo(
+    () =>
+      activeRootId
+        ? orderedCategories.filter(
+            (category) => category.parentId === activeRootId,
+          )
+        : [],
+    [activeRootId, orderedCategories],
+  );
+
+  useEffect(() => {
+    const tabList = subTabListRef.current;
+    if (!tabList || activeChildren.length === 0) return;
+    const activeButton = tabList.querySelector<HTMLElement>(
+      `[data-category-tab="${activeCategoryKey}"]`,
+    );
+    scrollTabIntoHorizontalView(tabList, activeButton);
+  }, [activeCategoryKey, activeChildren.length, activeRootId]);
+
+  useEffect(() => {
+    const rail = rootRailRef.current;
+    if (!rail) return;
+    const activeKey = activeRootId ?? UNCATEGORIZED_PRODUCT_CATEGORY_KEY;
+    const activeButton = rail.querySelector<HTMLElement>(
+      `[data-root-tab="${activeKey}"]`,
+    );
+    scrollItemIntoVerticalRail(rail, activeButton);
+  }, [activeRootId]);
+
+  const selectCategory = useCallback(
+    (nextCategoryKey: string) => {
+      if (canAutoAdvanceCategories && scrollToLoadedSection(nextCategoryKey)) {
+        return;
+      }
+      setRequestedCategoryId(nextCategoryKey);
+      scrollToListTop();
+    },
+    [canAutoAdvanceCategories, scrollToListTop, scrollToLoadedSection],
+  );
+
+  const handleQueryChange = useCallback(
+    (nextQuery: string) => {
+      if (
+        !query.trim() &&
+        nextQuery.trim() &&
+        activeCategoryKey !== anchorCategoryKey
+      ) {
+        setRequestedCategoryId(activeCategoryKey);
+      }
+      setQuery(nextQuery);
+    },
+    [activeCategoryKey, anchorCategoryKey, query],
+  );
   const submittingRef = useRef(false);
   const [items, setItems] = useState<ErrandCartItem[]>(
     () => editInitialItems ?? [],
@@ -455,6 +588,15 @@ export function ErrandShop({
   };
 
   const hasCategoryRail = roots.length > 0 || hasUncategorizedProducts;
+  const showStickySubBar =
+    activeChildren.length > 0 ||
+    (hasSubcategoriesInStore && !normalizedQuery && sections.length > 1);
+  const showWholeListEmpty =
+    !searching &&
+    !searchError &&
+    totalLoadedCount === 0 &&
+    !loadingMore &&
+    !hasMore;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -467,7 +609,7 @@ export function ErrandShop({
           progressive={false}
         />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-bold leading-6 tracking-tight">
+          <h1 className="truncate text-lg font-semibold leading-6 tracking-tight">
             {displayedStore.name}
           </h1>
           {displayedStore.address ? (
@@ -500,17 +642,21 @@ export function ErrandShop({
         onSaved={setSavedStore}
       />
 
-      <StickySearchBar bordered={hasCategoryRail}>
+      <StickySearchBar
+        ref={searchBarRef}
+        bordered={hasCategoryRail}
+        className="z-30"
+      >
         <SearchInput
           ref={searchInputRef}
           aria-label="搜索店铺商品"
           placeholder="搜索本店商品"
           maxLength={200}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => handleQueryChange(event.target.value)}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={(event) => {
-            setQuery(event.currentTarget.value);
+            handleQueryChange(event.currentTarget.value);
             setComposing(false);
           }}
           onClear={() => {
@@ -536,26 +682,30 @@ export function ErrandShop({
             role="group"
             aria-label="一级商品分类"
           >
-            <div className="sticky top-14 flex flex-col md:top-13">
+            <div
+              ref={rootRailRef}
+              className="app-scrollbar sticky top-14 flex max-h-[calc(100dvh-var(--mobile-safe-top)-9.5rem)] flex-col overflow-y-auto md:top-13"
+            >
               {roots.map((root) => {
-                const active = selectedRootId === root.id;
+                const active = activeRootId === root.id;
                 return (
                   <button
                     key={root.id}
                     type="button"
+                    data-root-tab={root.id}
                     aria-pressed={active}
                     className={cn(
-                      "relative flex min-h-12 w-full cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "relative flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       active
                         ? "bg-background font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-r before:bg-primary"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                     onClick={() => {
-                      if (selectedRootId === root.id) return;
-                      const firstChild = categories.find(
+                      if (activeRootId === root.id) return;
+                      const firstChild = orderedCategories.find(
                         (category) => category.parentId === root.id,
                       );
-                      setSelectedCategoryId(firstChild?.id ?? root.id);
+                      selectCategory(firstChild?.id ?? root.id);
                     }}
                   >
                     <span className="line-clamp-2 break-words">
@@ -567,14 +717,19 @@ export function ErrandShop({
               {hasUncategorizedProducts ? (
                 <button
                   type="button"
-                  aria-pressed={selectedCategoryId === "uncategorized"}
+                  data-root-tab={UNCATEGORIZED_PRODUCT_CATEGORY_KEY}
+                  aria-pressed={
+                    activeCategoryKey === UNCATEGORIZED_PRODUCT_CATEGORY_KEY
+                  }
                   className={cn(
-                    "relative flex min-h-12 w-full cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selectedCategoryId === "uncategorized"
+                    "relative flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activeCategoryKey === UNCATEGORIZED_PRODUCT_CATEGORY_KEY
                       ? "bg-background font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-r before:bg-primary"
                       : "text-muted-foreground hover:text-foreground",
                   )}
-                  onClick={() => setSelectedCategoryId("uncategorized")}
+                  onClick={() =>
+                    selectCategory(UNCATEGORIZED_PRODUCT_CATEGORY_KEY)
+                  }
                 >
                   <span className="line-clamp-2">未分类</span>
                 </button>
@@ -585,182 +740,260 @@ export function ErrandShop({
 
         <div
           className={cn(
-            "flex min-w-0 flex-1 flex-col gap-2.5",
+            "flex min-w-0 flex-1 flex-col gap-2.5 [overflow-anchor:none]",
             hasCategoryRail ? "px-3 pt-3 pb-6" : "",
           )}
         >
-          {children.length > 0 ? (
+          {showStickySubBar ? (
             <div
-              key={selectedRootId}
-              className="app-scrollbar flex snap-x gap-1.5 overflow-x-auto pb-0.5 touch-pan-x"
-              role="group"
-              aria-label="二级商品分类"
+              ref={stickySubBarRef}
+              className="sticky-subcategory-bar sticky top-14 z-20 -mx-3 -mt-3 md:top-13"
             >
-              {children.map((child) => (
-                <Button
-                  key={child.id}
-                  type="button"
-                  size="sm"
-                  className="h-7 shrink-0 snap-start px-2.5 text-xs"
-                  aria-pressed={selectedCategoryId === child.id}
-                  variant={
-                    selectedCategoryId === child.id ? "secondary" : "ghost"
-                  }
-                  onClick={() => setSelectedCategoryId(child.id)}
-                >
-                  {child.name}
-                </Button>
-              ))}
-            </div>
-          ) : null}
-
-          {searchError ? (
-            <LoadFailure
-              title={normalizedQuery ? "商品搜索失败" : "分类商品加载失败"}
-              description="请稍后重试"
-              onRetry={() => void search.refresh()}
-            />
-          ) : searching ? (
-            <TemplateLoadingSkeletons />
-          ) : templates.length === 0 && !loadingMore && !hasMore ? (
-            <Empty
-              className="flex-1"
-              illustration={
-                <BrandIllustration
-                  name={normalizedQuery ? "search-empty" : "template"}
-                  size={84}
-                />
-              }
-              title={
-                normalizedQuery
-                  ? "没有匹配的商品"
-                  : hasCategoryRail
-                    ? "该分类暂无商品"
-                    : "该店铺暂无商品"
-              }
-              action={
-                normalizedQuery ? (
-                  <Button
-                    size="touch"
-                    variant="outline"
-                    onClick={() => {
-                      setQuery("");
-                      setKeyword("");
-                    }}
+              <div className="sticky-subcategory-bar-inner border-b border-border/60 bg-background/95 px-3 py-2 backdrop-blur-md transition-[border-color,box-shadow]">
+                {activeChildren.length > 0 ? (
+                  <div
+                    key={activeRootId ?? "none"}
+                    ref={subTabListRef}
+                    className="app-scrollbar flex snap-x snap-proximity flex-nowrap gap-1.5 overflow-x-auto touch-pan-x"
+                    role="group"
+                    aria-label="二级商品分类"
                   >
-                    清空搜索
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : templates.length > 0 ? (
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {templates.map((template) => {
-                const cartItem = cartByTemplateId.get(template.id);
-
-                return (
-                  <Card
-                    key={template.id}
-                    className="relative flex gap-2.5 p-2.5 transition-colors hover:border-primary/40 active:bg-accent/30 has-[[data-card-trigger]:focus-visible]:ring-3 has-[[data-card-trigger]:focus-visible]:ring-ring/50"
-                  >
-                    <ManagedImage
-                      fit="contain"
-                      src={template.mainImageUrl}
-                      alt={template.title}
-                      className="size-16 shrink-0 rounded-md"
-                      sizes="64px"
-                      progressive={false}
-                    />
-
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <div className="min-w-0">
-                        <h3 className="line-clamp-2 text-sm font-semibold leading-5">
-                          <button
-                            type="button"
-                            data-card-trigger=""
-                            disabled={submitting}
-                            className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-                            onClick={() => {
-                              setSelectedTemplate(template);
-                              setTemplateDetailOpen(true);
-                            }}
-                          >
-                            {template.title}
-                          </button>
-                        </h3>
-                        {template.description ? (
-                          <p className="mt-0.5 line-clamp-1 text-xs leading-4 text-muted-foreground">
-                            {template.description}
-                          </p>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-auto flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold tabular-nums text-primary">
-                          {formatPrice(template.priceCents)}
-                        </p>
-
-                        <div className="relative z-10">
-                          {cartItem ? (
-                            <QuantityControl
-                              title={template.title}
-                              quantity={cartItem.quantity}
-                              disabled={submitting}
-                              onDecrement={() =>
-                                updateQuantity(
-                                  template.id,
-                                  cartItem.quantity - 1,
-                                )
-                              }
-                              onIncrement={() =>
-                                updateQuantity(
-                                  template.id,
-                                  cartItem.quantity + 1,
-                                )
-                              }
-                            />
-                          ) : (
-                            <Button
-                              type="button"
-                              size="icon-touch"
-                              className="size-8 min-h-8 min-w-8 rounded-full"
-                              disabled={submitting}
-                              aria-label={`将${template.title}加入跑腿清单`}
-                              title="加入清单"
-                              onClick={() => addItem(template)}
-                            >
-                              <RiAddLine aria-hidden="true" />
-                            </Button>
+                    {activeChildren.map((child) => {
+                      const active = activeCategoryKey === child.id;
+                      return (
+                        <Button
+                          key={child.id}
+                          type="button"
+                          size="sm"
+                          data-category-tab={child.id}
+                          className={cn(
+                            "relative h-auto min-h-9 shrink-0 snap-start rounded-full border px-2.5 text-xs transition-colors after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+                            active
+                              ? "border-primary/35 bg-accent font-semibold text-primary hover:bg-accent"
+                              : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
+                          aria-pressed={active}
+                          variant={active ? "secondary" : "ghost"}
+                          onClick={() => selectCategory(child.id)}
+                        >
+                          {child.name}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex h-9 items-center gap-1.5 text-xs font-medium text-foreground">
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-primary"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">
+                      {activeSectionDescriptor?.name}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           ) : null}
 
-          {!searching && !searchError ? (
-            <InfiniteListStatus
-              hasMore={hasMore}
-              loading={loadingMore}
-              error={loadMoreError}
-              hasItems={availableTotalCount > 0}
-              onLoadMore={() => void loadMore()}
-              loadingFallback={<TemplateLoadingSkeletons />}
-              endMessage={
-                normalizedQuery
-                  ? `已经到底，共 ${templates.length} 个匹配商品`
-                  : `已经到底，共 ${templates.length} 个可选商品`
-              }
-              endMessageClassName="pt-4"
-            />
-          ) : null}
+          <div ref={listContainerRef} className="flex flex-1 flex-col gap-2.5">
+            {searchError ? (
+              <LoadFailure
+                title={normalizedQuery ? "商品搜索失败" : "分类商品加载失败"}
+                description="请稍后重试"
+                onRetry={() => void search.refresh()}
+              />
+            ) : searching ? (
+              <TemplateLoadingSkeletons />
+            ) : showWholeListEmpty ? (
+              <Empty
+                className="flex-1"
+                illustration={
+                  <BrandIllustration
+                    name={normalizedQuery ? "search-empty" : "template"}
+                    size={84}
+                  />
+                }
+                title={
+                  normalizedQuery
+                    ? "没有匹配的商品"
+                    : hasCategoryRail
+                      ? "该分类暂无商品"
+                      : "该店铺暂无商品"
+                }
+                action={
+                  normalizedQuery ? (
+                    <Button
+                      size="touch"
+                      variant="outline"
+                      onClick={() => {
+                        setQuery("");
+                        setKeyword("");
+                      }}
+                    >
+                      清空搜索
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {sections.map((section, sectionIndex) => {
+                  const descriptor = sectionDescriptorByKey.get(
+                    section.categoryKey,
+                  );
+                  const prevDescriptor =
+                    sectionIndex > 0
+                      ? sectionDescriptorByKey.get(
+                          sections[sectionIndex - 1]!.categoryKey,
+                        )
+                      : null;
+                  const isNewRoot =
+                    sectionIndex > 0 &&
+                    descriptor?.rootId !== prevDescriptor?.rootId;
+                  const showSectionHeading =
+                    !normalizedQuery && hasCategoryRail && Boolean(descriptor);
+
+                  return (
+                    <div
+                      key={section.categoryKey}
+                      ref={registerSection(section.categoryKey)}
+                      data-category-section={section.categoryKey}
+                      className={cn(
+                        "flex flex-col gap-2.5",
+                        sectionIndex > 0 && (isNewRoot ? "pt-2" : "pt-1"),
+                      )}
+                    >
+                      {showSectionHeading && descriptor ? (
+                        <h2
+                          className={cn(
+                            "min-w-0 truncate text-xs font-semibold",
+                            isNewRoot
+                              ? "text-foreground"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {descriptor.isSubcategory &&
+                          (sectionIndex === 0 || isNewRoot)
+                            ? `${descriptor.rootName} · ${descriptor.name}`
+                            : descriptor.name}
+                        </h2>
+                      ) : null}
+
+                      {section.items.length > 0 ? (
+                        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                          {section.items.map((template) => {
+                            const cartItem = cartByTemplateId.get(template.id);
+
+                            return (
+                              <Card
+                                key={`${section.categoryKey}:${template.id}`}
+                                className="relative flex gap-2.5 p-2.5 transition-colors hover:border-primary/40 active:bg-accent/30 has-[[data-card-trigger]:focus-visible]:ring-3 has-[[data-card-trigger]:focus-visible]:ring-ring/50"
+                              >
+                                <ManagedImage
+                                  fit="contain"
+                                  src={template.mainImageUrl}
+                                  alt={template.title}
+                                  className="size-16 shrink-0 rounded-md"
+                                  sizes="64px"
+                                  progressive={false}
+                                />
+
+                                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                  <div className="min-w-0">
+                                    <h3 className="line-clamp-2 text-sm font-semibold leading-5">
+                                      <button
+                                        type="button"
+                                        data-card-trigger=""
+                                        disabled={submitting}
+                                        className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+                                        onClick={() => {
+                                          setSelectedTemplate(template);
+                                          setTemplateDetailOpen(true);
+                                        }}
+                                      >
+                                        {template.title}
+                                      </button>
+                                    </h3>
+                                    {template.description ? (
+                                      <p className="mt-0.5 line-clamp-1 text-xs leading-4 text-muted-foreground">
+                                        {template.description}
+                                      </p>
+                                    ) : null}
+                                  </div>
+
+                                  <div className="mt-auto flex items-center justify-between gap-2">
+                                    <p className="text-sm font-semibold tabular-nums text-primary">
+                                      {formatPrice(template.priceCents)}
+                                    </p>
+
+                                    <div className="relative z-10">
+                                      {cartItem ? (
+                                        <QuantityControl
+                                          title={template.title}
+                                          quantity={cartItem.quantity}
+                                          disabled={submitting}
+                                          onDecrement={() =>
+                                            updateQuantity(
+                                              template.id,
+                                              cartItem.quantity - 1,
+                                            )
+                                          }
+                                          onIncrement={() =>
+                                            updateQuantity(
+                                              template.id,
+                                              cartItem.quantity + 1,
+                                            )
+                                          }
+                                        />
+                                      ) : (
+                                        <Button
+                                          type="button"
+                                          size="icon-touch"
+                                          className="relative size-8 min-h-8 min-w-8 rounded-full after:absolute after:-inset-1.5 after:content-['']"
+                                          disabled={submitting}
+                                          aria-label={`将${template.title}加入跑腿清单`}
+                                          title="加入清单"
+                                          onClick={() => addItem(template)}
+                                        >
+                                          <RiAddLine aria-hidden="true" />
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              </Card>
+                            );
+                          })}
+                        </div>
+                      ) : !section.hasMore ? (
+                        <p className="rounded-lg border border-dashed border-border/70 bg-card/50 px-3 py-4 text-center text-xs text-muted-foreground">
+                          该分类暂无商品
+                        </p>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {!searching && !searchError ? (
+              <InfiniteListStatus
+                hasMore={hasMore}
+                loading={loadingMore}
+                error={loadMoreError}
+                hasItems={totalLoadedCount > 0}
+                showEndMessage={loadedPages > 1}
+                onLoadMore={() => void loadMore()}
+                loadingFallback={<TemplateLoadingSkeletons />}
+                endMessageClassName="pt-4"
+              />
+            ) : null}
+          </div>
         </div>
       </section>
 
-      {templates.length > 0 || totalCount > 0 ? (
+      {totalLoadedCount > 0 || totalCount > 0 ? (
         <MobileFixedFooter>
           <Button
             type="button"
@@ -769,8 +1002,11 @@ export function ErrandShop({
             onClick={() => setCartOpen(true)}
           >
             <span className="flex min-w-0 items-center gap-2">
-              <RiShoppingCartLine className="size-5 shrink-0" />
-              <span className="truncate">
+              <RiShoppingCartLine
+                className="size-5 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate tabular-nums">
                 {totalCount > 0 ? `${totalCount} 件商品` : "跑腿清单"}
               </span>
             </span>
@@ -786,14 +1022,15 @@ export function ErrandShop({
       ) : null}
 
       <ResponsiveDialog
+        forceDrawer
         open={templateDetailOpen}
         onOpenChange={(open) => {
           if (!open) setTemplateDetailOpen(false);
         }}
       >
         {selectedTemplate ? (
-          <ResponsiveDialogContent className="max-h-[88dvh] overflow-clip px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-md">
-            <ResponsiveDialogHeader className="px-0 text-left">
+          <ResponsiveDialogContent className="sm:mx-auto sm:max-w-md">
+            <ResponsiveDialogHeader>
               <ResponsiveDialogTitle>
                 {selectedTemplate.title}
               </ResponsiveDialogTitle>
@@ -801,7 +1038,10 @@ export function ErrandShop({
                 商品详情
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
-            <div className="min-h-0 overflow-y-auto">
+            <div
+              data-vaul-no-drag
+              className="min-h-0 flex-1 overflow-y-auto px-4"
+            >
               <div className="flex flex-col gap-4 pb-2">
                 <ManagedImage
                   preview
@@ -811,12 +1051,21 @@ export function ErrandShop({
                   sizes="(max-width: 640px) calc(100vw - 32px), 608px"
                   className="h-[min(17.5rem,32dvh)] w-full shrink-0 rounded-lg"
                 />
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-baseline justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-2xl font-semibold text-primary">
+                    <p className="text-2xl font-semibold tabular-nums text-primary">
                       {formatPrice(selectedTemplate.priceCents)}
                     </p>
                   </div>
+                  {selectedTemplate.barcode ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums text-muted-foreground">
+                      <RiBarcodeLine
+                        className="size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      {selectedTemplate.barcode}
+                    </span>
+                  ) : null}
                 </div>
                 {selectedTemplate.description ? (
                   <InfoRow
@@ -827,17 +1076,47 @@ export function ErrandShop({
               </div>
             </div>
             <ResponsiveDialogFooter>
-              <Button
-                type="button"
-                disabled={!templateDetailOpen}
-                onClick={() => {
-                  addItem(selectedTemplate);
-                  setTemplateDetailOpen(false);
-                }}
-              >
-                <RiAddLine data-icon="inline-start" />
-                加入清单
-              </Button>
+              {(() => {
+                const detailCartItem = cartByTemplateId.get(
+                  selectedTemplate.id,
+                );
+                return detailCartItem ? (
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <span className="text-sm text-muted-foreground">
+                      已加入清单
+                    </span>
+                    <QuantityControl
+                      title={selectedTemplate.title}
+                      quantity={detailCartItem.quantity}
+                      disabled={submitting}
+                      onDecrement={() =>
+                        updateQuantity(
+                          selectedTemplate.id,
+                          detailCartItem.quantity - 1,
+                        )
+                      }
+                      onIncrement={() =>
+                        updateQuantity(
+                          selectedTemplate.id,
+                          detailCartItem.quantity + 1,
+                        )
+                      }
+                    />
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    disabled={!templateDetailOpen || submitting}
+                    onClick={() => {
+                      addItem(selectedTemplate);
+                      setTemplateDetailOpen(false);
+                    }}
+                  >
+                    <RiAddLine data-icon="inline-start" aria-hidden="true" />
+                    加入清单
+                  </Button>
+                );
+              })()}
             </ResponsiveDialogFooter>
           </ResponsiveDialogContent>
         ) : null}
@@ -845,20 +1124,24 @@ export function ErrandShop({
 
       <ResponsiveDialog
         forceDrawer
+        dismissible={!submitting}
         open={cartOpen}
         onOpenChange={(open) => {
           if (!submitting) setCartOpen(open);
         }}
       >
-        <ResponsiveDialogContent className="max-h-[88dvh] overflow-clip px-4 pb-0 sm:mx-auto sm:max-w-lg">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-lg">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>跑腿清单</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               商品标价不是最终支付价格，结算以团长采购结果为准。
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div
+            data-vaul-no-drag
+            className="min-h-0 flex-1 overflow-y-auto px-4"
+          >
             {items.length === 0 ? (
               <Empty
                 illustration={<BrandIllustration name="cart-empty" size={96} />}
@@ -883,7 +1166,7 @@ export function ErrandShop({
                           <p className="line-clamp-2 text-sm font-medium leading-5">
                             {item.template.title}
                           </p>
-                          <p className="mt-1 text-sm text-muted-foreground">
+                          <p className="mt-1 text-sm tabular-nums text-muted-foreground">
                             {formatPrice(item.template.priceCents)} / 件
                           </p>
                         </div>
@@ -909,6 +1192,7 @@ export function ErrandShop({
                             disabled={submitting}
                             type="text"
                             inputMode="decimal"
+                            className="tabular-nums"
                             value={
                               feeDrafts[item.template.id] ??
                               formatYuanInput(item.serviceFeePerUnitCents)
@@ -979,7 +1263,7 @@ export function ErrandShop({
             )}
           </div>
 
-          <ResponsiveDialogFooter className="mt-4 border-t">
+          <ResponsiveDialogFooter className="border-t">
             <Button
               type="button"
               disabled={

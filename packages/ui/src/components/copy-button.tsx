@@ -99,7 +99,7 @@ function CopyButton({
         variant="ghost"
         size="icon-xs"
         className={cn(
-          "relative min-h-6 min-w-6 size-6 text-muted-foreground after:absolute after:-inset-2 md:after:inset-0",
+          "relative min-h-6 min-w-6 size-6 text-muted-foreground after:absolute after:-inset-2.5 md:after:inset-0",
           className,
         )}
         aria-label={`复制${label}`}

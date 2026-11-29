@@ -73,11 +73,11 @@ function LoadFailure({
       ? description.replace(/[。.]+$/u, "")
       : description;
   const retryAction = onRetry ? (
-    <Button type="button" size="touch" onClick={onRetry}>
+    <Button type="button" size={compact ? "sm" : "default"} onClick={onRetry}>
       {retryLabel}
     </Button>
   ) : retryHref ? (
-    <Button asChild size="touch">
+    <Button asChild size={compact ? "sm" : "default"}>
       <a href={retryHref}>{retryLabel}</a>
     </Button>
   ) : null;

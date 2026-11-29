@@ -16,11 +16,13 @@ import {
 } from "@sast-shop/api";
 import { Button } from "@workspace/ui/components/button";
 import { Badge, type BadgeProps } from "@workspace/ui/components/badge";
+import { Card, CardContent } from "@workspace/ui/components/card";
 import {
   Field,
   FieldDescription,
   FieldGroup,
 } from "@workspace/ui/components/field";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { TextHighlight } from "@workspace/ui/components/text-highlight";
 import {
@@ -34,11 +36,13 @@ import {
 import { pocketJobFinished } from "@/lib/pocket";
 import { uploadPocketPhoto, type PocketUpload } from "@/lib/pocket-upload";
 import { BrandIllustration } from "../brand-illustration";
+import { LoadFailure } from "../load-failure";
 import { PocketPhotoPicker, type SelectedPocketPhoto } from "./photo-picker";
 import {
   PocketConsent,
   PocketError,
   PocketHeading,
+  PocketInlineError,
   PocketJobProgress,
   PocketNotice,
   usePocketAction,
@@ -93,9 +97,9 @@ export function PocketFacePage() {
     pending: "review",
     active: "success",
     revoking: "attention",
-    revoked: "muted",
+    revoked: "neutral",
     failed: "danger",
-    expired: "muted",
+    expired: "neutral",
   };
   const processing =
     profile?.status === "pending" ||
@@ -108,42 +112,53 @@ export function PocketFacePage() {
     caps.faceConsentVersion,
   );
   const visibleJobId = jobId ?? profile?.jobId;
+  const refreshResult = result.refresh;
+  const handleJobFinished = useCallback(() => {
+    setProgress("");
+    void refreshResult();
+  }, [refreshResult]);
   return (
-    <div className="flex flex-col gap-4 py-6">
+    <div className="flex flex-col gap-4 pt-4 pb-0">
       <PocketHeading title="人脸录入" />
       {!available && (caps || capabilities.error) ? (
         <PocketNotice>
           {capabilities.error || "人脸录入暂未开放，可通过姓名选人"}
         </PocketNotice>
       ) : null}
-      {result.error || action.error ? (
-        <div className="flex items-center gap-3">
-          {result.error ? (
-            <BrandIllustration name="load-error" size={56} />
-          ) : null}
-          <div className="min-w-0 flex-1">
-            <PocketError
-              message={result.error || action.error}
-              retry={action.pending ? action.recover : result.refresh}
-            />
-          </div>
-        </div>
+      {!result.data && result.error ? (
+        <LoadFailure
+          variant="page"
+          title="人脸状态加载失败"
+          description={result.error}
+          onRetry={result.refresh}
+        />
       ) : null}
+      {result.data && result.error ? (
+        <PocketError message={result.error} retry={result.refresh} />
+      ) : null}
+      <PocketInlineError
+        message={action.error}
+        retry={action.pending ? action.recover : undefined}
+      />
       {!result.data && !result.error ? (
         <section
           role="status"
-          className="flex items-center gap-3 rounded-lg border bg-card p-3"
+          aria-label="正在加载人脸状态"
+          className="flex items-center gap-3 rounded-lg border bg-card p-4"
         >
-          <BrandIllustration name="face" size={56} />
-          <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-            <Spinner className="size-4 shrink-0" aria-hidden="true" />
-            正在加载人脸状态
-          </p>
+          <Skeleton
+            className="size-14 shrink-0 rounded-lg"
+            aria-hidden="true"
+          />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Skeleton className="h-5 w-20 rounded-md" aria-hidden="true" />
+            <Skeleton className="h-4 w-44" aria-hidden="true" />
+          </div>
         </section>
       ) : null}
       {result.data ? (
         <>
-          <section className="flex items-center gap-3 rounded-lg border bg-card p-3">
+          <section className="flex items-center gap-3 rounded-lg border bg-card p-4">
             <BrandIllustration
               name={
                 profile
@@ -161,8 +176,8 @@ export function PocketFacePage() {
                 <Badge
                   variant={
                     profile
-                      ? (statusVariants[profile.status] ?? "muted")
-                      : "muted"
+                      ? (statusVariants[profile.status] ?? "neutral")
+                      : "neutral"
                   }
                 >
                   {profile
@@ -171,10 +186,10 @@ export function PocketFacePage() {
                 </Badge>
               </div>
               {profile?.status === "active" ? (
-                <p className="text-sm leading-6 text-muted-foreground">
+                <p className="text-sm leading-6 tabular-nums text-muted-foreground">
                   有效样本 {profile.sampleCount} 张
                   {profile.consentExpiresAt
-                    ? `，授权至 ${new Date(profile.consentExpiresAt).toLocaleDateString("zh-CN")}`
+                    ? `，授权至 ${new Date(profile.consentExpiresAt).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" })}`
                     : ""}
                 </p>
               ) : null}
@@ -189,53 +204,54 @@ export function PocketFacePage() {
             <FaceJob
               key={visibleJobId}
               jobId={visibleJobId}
-              onFinished={result.refresh}
+              onFinished={handleJobFinished}
               onPending={setJobPending}
             />
           ) : null}
           {available && !processing ? (
-            <>
-              <FieldGroup className="gap-3">
-                <Field data-disabled={action.busy}>
-                  <h2 className="text-base font-semibold">
-                    {profile?.status === "active"
-                      ? "重新录入本人照片"
-                      : "录入本人照片"}
-                  </h2>
-                  <div className="flex flex-col gap-2">
-                    <FieldDescription className="leading-6">
-                      选择 1–3 张
-                      <TextHighlight>仅有本人、正脸清晰</TextHighlight>
-                      的照片。
-                    </FieldDescription>
-                    <FieldDescription className="leading-6">
-                      腾讯云将<TextHighlight>处理并保存人脸特征</TextHighlight>
-                      ，绑定到你的登录账户；
-                      <TextHighlight>原始照片处理后删除</TextHighlight>。
-                    </FieldDescription>
-                    <FieldDescription className="leading-6">
-                      授权有效期为<TextHighlight>一年</TextHighlight>，你可以
-                      <TextHighlight>随时撤回并删除</TextHighlight>
-                      ；不录入不影响使用姓名搜索和付款。
-                    </FieldDescription>
-                  </div>
-                  <PocketConsent
-                    checked={consented}
-                    onChange={setConsented}
-                    disabled={action.busy}
-                  >
-                    我已阅读并单独同意上述人脸信息处理，仅上传本人的照片。
-                  </PocketConsent>
-                </Field>
-              </FieldGroup>
-              <PocketPhotoPicker
-                face
-                photos={photos}
-                onChange={setPhotos}
-                disabled={action.busy}
-                maxPhotos={3}
-              />
-              {photos.length ? (
+            <Card>
+              <CardContent className="flex flex-col gap-4 p-4">
+                <FieldGroup className="gap-3">
+                  <Field data-disabled={action.busy}>
+                    <h2 className="text-base font-semibold">
+                      {profile?.status === "active"
+                        ? "重新录入本人照片"
+                        : "录入本人照片"}
+                    </h2>
+                    <div className="flex flex-col gap-2">
+                      <FieldDescription className="leading-6">
+                        选择 1–3 张
+                        <TextHighlight>仅有本人、正脸清晰</TextHighlight>
+                        的照片
+                      </FieldDescription>
+                      <FieldDescription className="leading-6">
+                        腾讯云将
+                        <TextHighlight>处理并保存人脸特征</TextHighlight>
+                        ，绑定到你的登录账户；
+                        <TextHighlight>原始照片处理后删除</TextHighlight>
+                      </FieldDescription>
+                      <FieldDescription className="leading-6">
+                        授权有效期为<TextHighlight>一年</TextHighlight>，你可以
+                        <TextHighlight>随时撤回并删除</TextHighlight>
+                        ；不录入不影响使用姓名搜索和付款
+                      </FieldDescription>
+                    </div>
+                    <PocketConsent
+                      checked={consented}
+                      onChange={setConsented}
+                      disabled={action.busy}
+                    >
+                      我已阅读并单独同意上述人脸信息处理，仅上传本人的照片
+                    </PocketConsent>
+                  </Field>
+                </FieldGroup>
+                <PocketPhotoPicker
+                  face
+                  photos={photos}
+                  onChange={setPhotos}
+                  disabled={action.busy}
+                  maxPhotos={3}
+                />
                 <Button
                   className="w-full"
                   size="touch"
@@ -245,52 +261,59 @@ export function PocketFacePage() {
                       `enroll:${profile?.revision ?? "new"}:${photos.map((photo) => photo.id).join(",")}`,
                       async (requestId) => {
                         if (!caps || !consented || !photos.length) return;
-                        const uploadIds: string[] = [];
-                        for (let index = 0; index < photos.length; index++) {
-                          const photo = photos[index]!;
-                          setProgress(
-                            `正在上传 ${index + 1} / ${photos.length} 张`,
-                          );
-                          let uploaded = uploads.current.get(photo.id);
-                          if (
-                            !uploaded ||
-                            Date.parse(uploaded.expiresAt) <= Date.now()
-                          ) {
-                            uploaded = await uploadPocketPhoto(photo.file, {
-                              purpose: "face_sample",
-                              consentVersion: caps.faceConsentVersion,
-                              requestId: uploaded
-                                ? crypto.randomUUID()
-                                : photo.id,
-                            });
-                            uploads.current.set(photo.id, uploaded);
+                        let submittedWithJob = false;
+                        try {
+                          const uploadIds: string[] = [];
+                          for (let index = 0; index < photos.length; index++) {
+                            const photo = photos[index]!;
+                            setProgress(
+                              `正在上传 ${index + 1} / ${photos.length} 张`,
+                            );
+                            let uploaded = uploads.current.get(photo.id);
+                            if (
+                              !uploaded ||
+                              Date.parse(uploaded.expiresAt) <= Date.now()
+                            ) {
+                              uploaded = await uploadPocketPhoto(photo.file, {
+                                purpose: "face_sample",
+                                consentVersion: caps.faceConsentVersion,
+                                requestId: uploaded
+                                  ? crypto.randomUUID()
+                                  : photo.id,
+                              });
+                              uploads.current.set(photo.id, uploaded);
+                            }
+                            uploadIds.push(uploaded.uploadId);
                           }
-                          uploadIds.push(uploaded.uploadId);
-                        }
-                        const response = await enrollPocketFace(
-                          {
-                            uploadIds,
-                            consentVersion: caps.faceConsentVersion,
-                            requestId,
-                            expectedRevision:
-                              profile &&
-                              !["revoked", "failed"].includes(profile.status)
-                                ? profile.revision
-                                : undefined,
-                          },
-                          options,
-                        );
-                        result.setData({ profile: response.profile });
-                        setJobId(response.job?.id ?? null);
-                        setJobPending(
-                          Boolean(
+                          const response = await enrollPocketFace(
+                            {
+                              uploadIds,
+                              consentVersion: caps.faceConsentVersion,
+                              requestId,
+                              expectedRevision:
+                                profile &&
+                                !["revoked", "failed"].includes(profile.status)
+                                  ? profile.revision
+                                  : undefined,
+                            },
+                            options,
+                          );
+                          result.setData({ profile: response.profile });
+                          const hasPendingJob = Boolean(
                             response.job &&
                             !pocketJobFinished(response.job.status),
-                          ),
-                        );
-                        setPhotos([]);
-                        setConsented(false);
-                        setProgress("已提交，正在检查照片并录入");
+                          );
+                          setJobId(response.job?.id ?? null);
+                          setJobPending(hasPendingJob);
+                          setPhotos([]);
+                          setConsented(false);
+                          if (hasPendingJob) {
+                            submittedWithJob = true;
+                            setProgress("已提交，正在检查照片并录入");
+                          }
+                        } finally {
+                          if (!submittedWithJob) setProgress("");
+                        }
                       },
                     )
                   }
@@ -298,17 +321,20 @@ export function PocketFacePage() {
                   {action.busy ? <Spinner data-icon="inline-start" /> : null}
                   录入
                 </Button>
-              ) : null}
-              {progress ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {progress}
-                </p>
-              ) : null}
-            </>
+                {progress ? (
+                  <p
+                    role="status"
+                    className="text-sm tabular-nums text-muted-foreground"
+                  >
+                    {progress}
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
           ) : null}
           {profile && !["revoking", "revoked"].includes(profile.status) ? (
             <Button
-              variant="outline"
+              variant="destructive"
               size="touch"
               className="w-full"
               disabled={action.busy}
@@ -321,17 +347,22 @@ export function PocketFacePage() {
       ) : null}
       <Drawer
         open={revokeOpen}
-        onOpenChange={setRevokeOpen}
+        onOpenChange={(open) => {
+          if (!action.busy) setRevokeOpen(open);
+        }}
         dismissible={!action.busy}
       >
-        <DrawerContent className="overflow-clip">
-          <DrawerHeader className="shrink-0 text-center">
-            <DrawerTitle className="text-center">撤回人脸授权</DrawerTitle>
+        <DrawerContent className="overflow-clip sm:mx-auto sm:max-w-lg">
+          <DrawerHeader className="shrink-0">
+            <DrawerTitle>撤回人脸授权</DrawerTitle>
             <DrawerDescription className="sr-only">
               停止人脸匹配，并删除已保存的人脸信息
             </DrawerDescription>
           </DrawerHeader>
-          <div className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2">
+          <div
+            data-vaul-no-drag
+            className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2"
+          >
             <div className="flex items-start gap-3">
               <BrandIllustration name="face-inactive" size={48} />
               <p className="text-sm leading-6 text-muted-foreground">
@@ -340,12 +371,12 @@ export function PocketFacePage() {
                 <TextHighlight>正在进行的 Pocket 和付款不受影响</TextHighlight>
               </p>
             </div>
-            <PocketError
+            <PocketInlineError
               message={action.error}
               retry={action.pending ? action.recover : undefined}
             />
           </div>
-          <DrawerFooter className="shrink-0 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <DrawerFooter className="shrink-0 border-t">
             <Button
               size="touch"
               variant="outline"
@@ -381,6 +412,7 @@ export function PocketFacePage() {
                 )
               }
             >
+              {action.busy ? <Spinner data-icon="inline-start" /> : null}
               确认撤回并删除
             </Button>
           </DrawerFooter>

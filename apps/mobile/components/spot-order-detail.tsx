@@ -26,6 +26,11 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@workspace/ui/components/alert";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@workspace/ui/components/avatar";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -34,6 +39,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@workspace/ui/components/collapsible";
 import { CopyButton } from "@workspace/ui/components/copy-button";
 import {
   ResponsiveDialog,
@@ -336,7 +346,7 @@ function SpotOrderDetailContent({
           </Button>
         ) : null}
       </MobileHeaderActions>
-      <div className="flex flex-1 flex-col gap-2 py-3">
+      <div className="flex flex-1 flex-col gap-2 pt-3 pb-0">
         <div className="flex min-w-0 items-center justify-between gap-3">
           <h1 className="text-lg font-semibold">订单详情</h1>
           <Badge
@@ -398,7 +408,7 @@ function SpotOrderDetailContent({
         resolvedOrder.status === "pending_payment" &&
         bill?.status === "completed" ? (
           <Alert>
-            <RiCheckboxCircleLine />
+            <RiCheckboxCircleLine aria-hidden="true" />
             <AlertTitle>收款已确认</AlertTitle>
             <AlertDescription>
               订单状态正在同步，请稍后刷新查看。
@@ -577,84 +587,78 @@ function OrderTimelinePanel({
   const timeline = buildSpotOrderTimeline(order);
 
   return (
-    <section className="overflow-hidden rounded-lg border bg-card">
-      <Button
-        type="button"
-        variant="ghost"
-        className="h-12 w-full justify-between rounded-none px-3 hover:bg-muted/50 aria-expanded:bg-transparent aria-expanded:text-foreground"
-        aria-expanded={open}
-        aria-controls="spot-order-timeline"
-        onClick={() => onOpenChange(!open)}
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <RiTimeLine data-icon="inline-start" />
-          <span className="truncate">订单节点</span>
-        </span>
-        <span className="flex min-w-0 items-center gap-1">
-          <span className="truncate text-sm font-normal text-muted-foreground">
-            {currentLabel}
+    <Collapsible
+      open={open}
+      onOpenChange={onOpenChange}
+      className="overflow-hidden rounded-lg border bg-card"
+    >
+      <CollapsibleTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          className="group h-12 w-full justify-between rounded-none px-3 hover:bg-muted/50 aria-expanded:bg-transparent aria-expanded:text-foreground"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <RiTimeLine data-icon="inline-start" aria-hidden="true" />
+            <span className="truncate">订单节点</span>
           </span>
-          <RiArrowDownSLine
-            aria-hidden="true"
-            className={`size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${
-              open ? "rotate-180" : ""
-            }`}
-          />
-        </span>
-      </Button>
-      <div
-        id="spot-order-timeline"
-        aria-hidden={!open}
-        className={`grid transition-[grid-template-rows,opacity,visibility] duration-250 ease-out motion-reduce:transition-none ${
-          open
-            ? "visible grid-rows-[1fr] opacity-100"
-            : "invisible grid-rows-[0fr] opacity-0"
-        }`}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <div className="border-t px-3 pt-2">
-            {timeline.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
-                <RiFileList3Line className="size-4" aria-hidden="true" />
-                <p>暂无订单节点</p>
-              </div>
-            ) : (
-              timeline.map((item, index) => (
-                <div
-                  key={`${item.label}-${item.timestamp}`}
-                  className="flex gap-3"
-                >
-                  <div className="flex flex-col items-center">
-                    <span
-                      className={
-                        item.kind === "cancelled"
-                          ? "flex size-7 items-center justify-center rounded-full bg-destructive/10 text-destructive"
-                          : "flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary"
-                      }
-                    >
-                      {item.kind === "cancelled" ? (
-                        <RiCloseCircleLine className="size-4" />
-                      ) : (
-                        <RiCheckboxCircleLine className="size-4" />
-                      )}
-                    </span>
-                    {index < timeline.length - 1 ? (
-                      <span className="min-h-8 w-px flex-1 bg-border" />
-                    ) : null}
-                  </div>
-                  <div className="min-w-0 pb-3">
-                    <p className="font-medium">{item.label}</p>
-                    <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                      {formatDateTime(item.timestamp)}
-                    </p>
-                  </div>
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="truncate text-sm font-normal text-muted-foreground">
+              {currentLabel}
+            </span>
+            <RiArrowDownSLine
+              aria-hidden="true"
+              className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none group-data-[state=open]:rotate-180"
+            />
+          </span>
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="border-t px-3 pt-2">
+          {timeline.length === 0 ? (
+            <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
+              <RiFileList3Line className="size-4" aria-hidden="true" />
+              <p>暂无订单节点</p>
+            </div>
+          ) : (
+            timeline.map((item, index) => (
+              <div
+                key={`${item.label}-${item.timestamp}`}
+                className="flex gap-3"
+              >
+                <div className="flex flex-col items-center">
+                  <span
+                    className={
+                      item.kind === "cancelled"
+                        ? "flex size-7 items-center justify-center rounded-full bg-destructive/10 text-destructive"
+                        : "flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary"
+                    }
+                  >
+                    {item.kind === "cancelled" ? (
+                      <RiCloseCircleLine className="size-4" aria-hidden="true" />
+                    ) : (
+                      <RiCheckboxCircleLine
+                        className="size-4"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                  {index < timeline.length - 1 ? (
+                    <span className="min-h-8 w-px flex-1 bg-border" />
+                  ) : null}
                 </div>
-              ))
-            )}
-          </div>
+                <div className="min-w-0 pb-3">
+                  <p className="font-medium">{item.label}</p>
+                  <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                    {formatDateTime(item.timestamp)}
+                  </p>
+                </div>
+              </div>
+            ))
+          )}
         </div>
-      </div>
-    </section>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -752,8 +756,20 @@ function OrderInfoCard({
             <span className="shrink-0 text-muted-foreground">
               {view === "seller" ? "买家" : "卖家"}
             </span>
-            <span className="min-w-0 truncate text-right">
-              {counterparty.name}
+            <span className="flex min-w-0 items-center justify-end gap-2">
+              <Avatar className="size-6" aria-hidden="true">
+                <AvatarImage
+                  src={counterparty.avatarUrl || undefined}
+                  alt=""
+                />
+                <AvatarFallback className="text-xs">
+                  {Array.from(counterparty.name.trim())[0] ||
+                    (view === "seller" ? "买" : "卖")}
+                </AvatarFallback>
+              </Avatar>
+              <span className="min-w-0 truncate text-right">
+                {counterparty.name}
+              </span>
             </span>
           </div>
         ) : null}
@@ -824,9 +840,16 @@ function CancelOrderDialog({
   onConfirm: () => void;
 }) {
   return (
-    <ResponsiveDialog forceDrawer open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="px-4 pb-0 sm:mx-auto sm:max-w-sm">
-        <ResponsiveDialogHeader className="px-0 text-left">
+    <ResponsiveDialog
+      forceDrawer
+      open={open}
+      dismissible={!pending}
+      onOpenChange={(next) => {
+        if (!pending) onOpenChange(next);
+      }}
+    >
+      <ResponsiveDialogContent>
+        <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>取消订单</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
             {hasSubmittedPayment
@@ -878,9 +901,16 @@ function LifecycleConfirmDialog({
   onConfirm: () => void;
 }) {
   return (
-    <ResponsiveDialog forceDrawer open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="px-4 pb-0 sm:mx-auto sm:max-w-sm">
-        <ResponsiveDialogHeader className="px-0 text-left">
+    <ResponsiveDialog
+      forceDrawer
+      open={open}
+      dismissible={!pending}
+      onOpenChange={(next) => {
+        if (!pending) onOpenChange(next);
+      }}
+    >
+      <ResponsiveDialogContent>
+        <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
             {description}

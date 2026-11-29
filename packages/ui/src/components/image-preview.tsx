@@ -76,7 +76,7 @@ export function ImagePreview({
           >
             {children}
             <span
-              className="pointer-events-none absolute right-1 bottom-1 rounded-md bg-card/90 p-1 text-foreground"
+              className="pointer-events-none absolute right-1 bottom-1 rounded-md border border-border/60 bg-card/90 p-1 text-foreground shadow-2xs"
               aria-hidden="true"
             >
               <RiZoomInLine className="size-4" />
@@ -87,12 +87,23 @@ export function ImagePreview({
       <DialogContent
         showCloseButton={false}
         onClick={(event) => event.stopPropagation()}
-        className="flex h-dvh max-h-dvh max-w-none flex-col gap-3 rounded-none p-4 pt-[max(1rem,var(--mobile-safe-top,env(safe-area-inset-top,0px)))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:h-[85dvh] sm:max-h-[52rem] sm:max-w-5xl sm:rounded-xl"
+        className="flex h-dvh max-h-dvh max-w-none flex-col gap-3 rounded-none p-4 pt-[max(1rem,var(--mobile-safe-top,env(safe-area-inset-top,0px)))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:h-[85dvh] sm:max-h-[52rem] sm:w-[calc(100%-2rem)] sm:max-w-5xl sm:rounded-xl sm:p-4"
       >
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           <DialogTitle className="min-w-0 flex-1 truncate">
             {alt || "商品图片"}
           </DialogTitle>
+          {transform.scale > 1 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={reset}
+            >
+              复原
+            </Button>
+          ) : null}
           <DialogClose asChild>
             <Button
               type="button"
@@ -127,9 +138,6 @@ export function ImagePreview({
             {image}
           </div>
         </div>
-        <p className="shrink-0 text-center text-xs text-muted-foreground">
-          双击缩放，拖拽移动
-        </p>
       </DialogContent>
     </Dialog>
   );

@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { RiArrowLeftLine, RiCheckboxCircleLine } from "@remixicon/react";
+import {
+  RiArrowLeftLine,
+  RiCheckboxCircleLine,
+  RiEditLine,
+} from "@remixicon/react";
 import {
   compareUpdatedAt,
   latestUpdatedAt,
@@ -16,10 +27,15 @@ import {
   type ShoppingTaskDetail,
   type ShoppingTaskItem,
 } from "@sast-shop/api";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import { Card, CardContent, CardHeader } from "@workspace/ui/components/card";
+import { Card } from "@workspace/ui/components/card";
 import {
   Dialog,
   DialogContent,
@@ -28,7 +44,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog";
-import { Input } from "@workspace/ui/components/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@workspace/ui/components/input-group";
 import {
   Field,
   FieldDescription,
@@ -37,6 +58,7 @@ import {
 } from "@workspace/ui/components/field";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { useChecklistTransition } from "@workspace/ui/hooks/use-checklist-transition";
 import { toast } from "sonner";
 
 import { ManagedImage } from "@/components/managed-image";
@@ -100,6 +122,12 @@ function ShoppingTaskViewContent({
   } | null>(null);
   const [dialog, setDialog] = useState<DialogState>({ type: "none" });
   const [pending, setPending] = useState(false);
+  const {
+    containerRef: checklistContainerRef,
+    announcement: checklistAnnouncement,
+    getItemProps,
+    runTransition,
+  } = useChecklistTransition();
   const refreshedUnverifiedItem = unverifiedItem
     ? detail.taskItems.find((item) => item.id === unverifiedItem.id)
     : undefined;
@@ -173,6 +201,7 @@ function ShoppingTaskViewContent({
       toast.error("商品状态待核实，请重新进入任务后再操作");
       return;
     }
+    const baseUpdatedAt = item.updatedAt;
     pendingRef.current = true;
     setPending(true);
     try {
@@ -188,22 +217,10 @@ function ShoppingTaskViewContent({
         },
         serviceOptions,
       );
-      setItems((current) =>
-        current.map((candidate) =>
-          candidate.id === item.id
-            ? {
-                ...candidate,
-                purchasedQuantity:
-                  purchasedQuantity === -1 ? null : purchasedQuantity,
-                nonPurchaseReason:
-                  purchasedQuantity === 0
-                    ? nonPurchaseReason?.trim() || null
-                    : null,
-                updatedAt: result.itemUpdatedAt,
-              }
-            : candidate,
-        ),
-      );
+      const nextPurchasedQuantity =
+        purchasedQuantity === -1 ? null : purchasedQuantity;
+      let refreshedDetail: ShoppingTaskDetail | null = null;
+      let refreshFailed = false;
       try {
         const refreshed = await getShoppingTaskDetail(
           detail.taskId,
@@ -229,27 +246,67 @@ function ShoppingTaskViewContent({
         ) {
           throw new Error("采购结果版本未更新");
         }
-        setItems((current) =>
-          mergeShoppingTaskItems(
-            current,
-            refreshed.taskItems,
-            compareUpdatedAt(refreshed.taskUpdatedAt, taskVersion) > 0,
-          ),
-        );
-        setTaskVersion((current) =>
-          latestUpdatedAt(current, refreshed.taskUpdatedAt),
-        );
+        refreshedDetail = refreshed;
       } catch {
-        toast.warning("结果已保存，但状态刷新失败，请重新进入任务");
-        setUnverifiedItem({
-          id: item.id,
-          updatedAt: result.itemUpdatedAt ?? item.updatedAt,
-          taskItems: detail.taskItems,
-          requireNewVersion: !result.itemUpdatedAt,
+        refreshFailed = true;
+      }
+
+      const wasProcessed = item.purchasedQuantity !== null;
+      const willBeProcessed = nextPurchasedQuantity !== null;
+      const commitItem = () => {
+        setPending(false);
+        setItems((current) => {
+          const locallyUpdated = current.map((candidate) =>
+            candidate.id === item.id
+              ? {
+                  ...candidate,
+                  purchasedQuantity: nextPurchasedQuantity,
+                  nonPurchaseReason:
+                    purchasedQuantity === 0
+                      ? nonPurchaseReason?.trim() || null
+                      : null,
+                  updatedAt: result.itemUpdatedAt,
+                }
+              : candidate,
+          );
+          if (refreshedDetail) {
+            return mergeShoppingTaskItems(
+              locallyUpdated,
+              refreshedDetail.taskItems,
+              compareUpdatedAt(refreshedDetail.taskUpdatedAt, taskVersion) > 0,
+            );
+          }
+          return locallyUpdated;
         });
+        if (refreshedDetail) {
+          setTaskVersion((current) =>
+            latestUpdatedAt(current, refreshedDetail.taskUpdatedAt),
+          );
+        } else if (refreshFailed) {
+          setUnverifiedItem({
+            id: item.id,
+            updatedAt: result.itemUpdatedAt ?? baseUpdatedAt,
+            taskItems: detail.taskItems,
+            requireNewVersion: !result.itemUpdatedAt,
+          });
+        }
+        setDialog({ type: "none" });
+      };
+      if (wasProcessed !== willBeProcessed) {
+        runTransition(commitItem, {
+          activeItemId: item.id,
+          itemCount: items.length,
+          announcement: willBeProcessed
+            ? `已将${item.productTitle}移至已处理`
+            : `已将${item.productTitle}移回待处理`,
+        });
+      } else {
+        commitItem();
+      }
+      if (refreshFailed) {
+        toast.warning("结果已保存，但状态刷新失败，请重新进入任务");
         router.refresh();
       }
-      setDialog({ type: "none" });
       toast.success(
         purchasedQuantity === -1 ? "已撤销采购结果" : "采购结果已保存",
       );
@@ -333,18 +390,20 @@ function ShoppingTaskViewContent({
     if (groupItems.length === 0) return null;
     return (
       <section className="space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <Badge variant="neutral" className="tabular-nums">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-sm font-semibold">{title}</h2>
+          <span className="text-xs text-muted-foreground tabular-nums">
             {groupItems.length} 种
-          </Badge>
+          </span>
         </div>
-        <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+        <div className="grid min-w-0 gap-3 xl:grid-cols-2">
           {groupItems.map((item) => (
             <ShoppingItemCard
               key={item.id}
               item={item}
               disabled={actionsDisabled}
+              dimmed={taskNeedsVerification || itemNeedsVerification}
+              transitionProps={getItemProps(item.id)}
               onToggle={() =>
                 void saveItem(
                   item,
@@ -361,50 +420,40 @@ function ShoppingTaskViewContent({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Button asChild variant="ghost" className="-ml-3 mb-2">
+      <section className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+        <div className="min-w-0">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5 mb-1.5 text-muted-foreground"
+          >
             <Link href="/orders?type=errand&view=captain">
               <RiArrowLeftLine data-icon="inline-start" />
               返回任务列表
             </Link>
           </Button>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-semibold tracking-tight">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">
               {detail.storeName}
             </h1>
             <Badge variant={getStatusBadgeVariant("shopping")}>
               {getStatusLabel("shopping")}
             </Badge>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              已记录 {processedCount}/{items.length} 种
+            </span>
           </div>
         </div>
-        <Button
-          variant="destructive-text"
-          size="touch"
-          disabled={actionsDisabled}
-          onClick={() => setDialog({ type: "cancel" })}
-        >
-          取消采购任务
-        </Button>
-      </section>
-
-      {taskNeedsVerification || itemNeedsVerification ? (
-        <p
-          role="status"
-          className="rounded-lg border px-4 py-3 text-sm text-muted-foreground"
-        >
-          任务状态待核实，请重新进入任务查看最新结果后再操作。
-        </p>
-      ) : null}
-
-      <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-          <div>
-            <p className="text-sm text-muted-foreground">处理进度</p>
-            <p className="mt-1 text-lg font-semibold">
-              {processedCount} 种已记录 · 共 {items.length} 种
-            </p>
-          </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="destructive-text"
+            size="sm"
+            disabled={actionsDisabled}
+            onClick={() => setDialog({ type: "cancel" })}
+          >
+            取消采购任务
+          </Button>
           <Button
             disabled={!allProcessed || actionsDisabled}
             onClick={() => setDialog({ type: "complete" })}
@@ -412,11 +461,25 @@ function ShoppingTaskViewContent({
             <RiCheckboxCircleLine data-icon="inline-start" />
             完成采购阶段
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      {renderItemGroup("待处理", pendingItems)}
-      {renderItemGroup("已处理", processedItems)}
+      {taskNeedsVerification || itemNeedsVerification ? (
+        <Alert role="status">
+          <AlertTitle>任务状态待核实</AlertTitle>
+          <AlertDescription>
+            请重新进入任务查看最新结果后再操作。
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div ref={checklistContainerRef} className="space-y-6">
+        <p role="status" className="sr-only">
+          {checklistAnnouncement}
+        </p>
+        {renderItemGroup("待处理", pendingItems)}
+        {renderItemGroup("已处理", processedItems)}
+      </div>
 
       <Dialog
         open={dialog.type === "edit"}
@@ -424,10 +487,10 @@ function ShoppingTaskViewContent({
           !open && !pending && setDialog({ type: "none" })
         }
       >
-        <DialogContent>
+        <DialogContent showCloseButton={!pending}>
           <DialogHeader>
             <DialogTitle>记录采购</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="tabular-nums">
               {dialog.type === "edit"
                 ? `${dialog.item.productTitle} · 需求 ${dialog.item.requiredQuantity} 件`
                 : ""}
@@ -472,31 +535,47 @@ function ShoppingTaskViewContent({
 function ShoppingItemCard({
   item,
   disabled,
+  dimmed,
+  transitionProps,
   onToggle,
   onEdit,
 }: {
   item: ShoppingTaskItem;
   disabled: boolean;
+  dimmed: boolean;
+  transitionProps: {
+    "data-checklist-item": string;
+    style: CSSProperties;
+  };
   onToggle: () => void;
   onEdit: () => void;
 }) {
   const checkboxId = useId();
   const recorded = item.purchasedQuantity !== null;
-  const status = !recorded
-    ? "待处理"
-    : item.purchasedQuantity === 0
-      ? "未购买"
-      : item.purchasedQuantity === item.requiredQuantity
-        ? "全部购买"
-        : "部分购买";
+  const isUnpurchased = item.purchasedQuantity === 0;
+  const isPartial =
+    recorded && !isUnpurchased && item.purchasedQuantity !== item.requiredQuantity;
 
   return (
-    <Card className="min-w-0">
-      <CardHeader className="flex-row items-center gap-3">
-        <FieldLabel htmlFor={checkboxId} className="shrink-0 cursor-pointer">
+    <Card
+      className="min-w-0 transition-colors hover:border-input"
+      {...transitionProps}
+    >
+      <div className="flex items-center gap-2 p-2.5">
+        <FieldLabel
+          htmlFor={checkboxId}
+          className="flex size-9 shrink-0 cursor-pointer items-center justify-center"
+        >
           <Checkbox
             id={checkboxId}
-            checked={recorded}
+            className={dimmed ? undefined : "disabled:opacity-100"}
+            checked={
+              item.purchasedQuantity === item.requiredQuantity
+                ? true
+                : recorded
+                  ? "indeterminate"
+                  : false
+            }
             disabled={disabled}
             onCheckedChange={onToggle}
             aria-label={`将${item.productTitle}${recorded ? "恢复为待采购" : "记为全部购买"}`}
@@ -504,7 +583,7 @@ function ShoppingItemCard({
         </FieldLabel>
         <button
           type="button"
-          className="flex min-w-0 flex-1 items-center gap-4 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={`flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${dimmed ? "disabled:opacity-50" : ""}`}
           aria-label={`${recorded ? "修改" : "记录"}${item.productTitle}的采购结果`}
           disabled={disabled}
           onClick={onEdit}
@@ -513,44 +592,41 @@ function ShoppingItemCard({
             src={item.productImageUrl}
             alt={item.productTitle}
             fit="contain"
-            className="size-16 shrink-0 rounded-lg border"
+            loading="eager"
+            className="size-12 shrink-0 rounded-md border"
           />
           <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-base font-semibold">
-                {item.productTitle}
-              </span>
-              <Badge
-                variant={
-                  recorded
-                    ? item.purchasedQuantity === 0
-                      ? "danger"
-                      : "success"
-                    : "neutral"
-                }
-                className="shrink-0"
-              >
-                {status}
-              </Badge>
+            <span className="block line-clamp-2 text-sm font-medium leading-5 text-foreground">
+              {item.productTitle}
             </span>
-            <span className="mt-1 block text-sm text-muted-foreground">
-              {recorded
-                ? `实购 ${item.purchasedQuantity}/${item.requiredQuantity} 件`
-                : `需求 ${item.requiredQuantity} 件`}
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
+              {isUnpurchased ? (
+                <span className="text-destructive">
+                  未购买
+                  {item.nonPurchaseReason ? ` · ${item.nonPurchaseReason}` : ""}
+                </span>
+              ) : isPartial ? (
+                <span className="text-foreground">
+                  部分购买 {item.purchasedQuantity}/{item.requiredQuantity} 件
+                </span>
+              ) : recorded ? (
+                <span>
+                  实购 {item.purchasedQuantity}/{item.requiredQuantity} 件
+                </span>
+              ) : (
+                <span>需求 {item.requiredQuantity} 件</span>
+              )}
+              {item.deadline ? (
+                <span>· 截止 {formatDeadline(item.deadline)}</span>
+              ) : null}
             </span>
-            {item.deadline ? (
-              <span className="block text-xs text-muted-foreground">
-                截止 {formatDeadline(item.deadline)}
-              </span>
-            ) : null}
-            {item.nonPurchaseReason ? (
-              <span className="block text-sm text-destructive">
-                原因：{item.nonPurchaseReason}
-              </span>
-            ) : null}
           </span>
+          <RiEditLine
+            className="mr-1 size-4 shrink-0 text-muted-foreground/70"
+            aria-hidden="true"
+          />
         </button>
-      </CardHeader>
+      </div>
     </Card>
   );
 }
@@ -588,16 +664,22 @@ function PurchaseQuantityForm({
     <form onSubmit={submit} className="grid gap-4">
       <Field data-invalid={!valid}>
         <FieldLabel htmlFor="purchase-quantity">实购数量</FieldLabel>
-        <Input
-          id="purchase-quantity"
-          autoFocus
-          inputMode="numeric"
-          autoComplete="off"
-          value={quantity}
-          onChange={(event) => setQuantity(event.target.value)}
-          aria-invalid={!valid}
-          disabled={disabled}
-        />
+        <InputGroup>
+          <InputGroupInput
+            id="purchase-quantity"
+            autoFocus
+            inputMode="numeric"
+            autoComplete="off"
+            className="tabular-nums"
+            value={quantity}
+            onChange={(event) => setQuantity(event.target.value)}
+            aria-invalid={!valid}
+            disabled={disabled}
+          />
+          <InputGroupAddon align="inline-end">
+            <InputGroupText>件</InputGroupText>
+          </InputGroupAddon>
+        </InputGroup>
         {valid ? (
           <FieldDescription>填 0 表示不购买</FieldDescription>
         ) : (
@@ -611,6 +693,7 @@ function PurchaseQuantityForm({
             id="purchase-reason"
             maxLength={15}
             rows={2}
+            placeholder="最多 15 字"
             value={reason}
             onChange={(event) => setReason(event.target.value.slice(0, 15))}
             disabled={disabled}
@@ -658,10 +741,12 @@ function ConfirmationDialog({
       open={open}
       onOpenChange={(next) => !next && !pending && onCancel()}
     >
-      <DialogContent>
+      <DialogContent showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription className="tabular-nums">
+            {description}
+          </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={onCancel}>

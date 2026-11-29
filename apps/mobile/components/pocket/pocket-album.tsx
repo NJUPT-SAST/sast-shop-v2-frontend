@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { RiImageLine, RiRefreshLine } from "@remixicon/react";
+import { RiRefreshLine } from "@remixicon/react";
+import { toast } from "sonner";
 import {
   listPocketAlbum,
   setPocketAlbumAccess,
@@ -19,6 +20,7 @@ import {
 import { Empty } from "@workspace/ui/components/empty";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Spinner } from "@workspace/ui/components/spinner";
+import { BrandIllustration } from "../brand-illustration";
 import { PocketPhotoDeleteDialog } from "./photo-delete-dialog";
 import { ManagedImage } from "../managed-image";
 import { PocketError, usePocketAction, usePocketOptions } from "./shared";
@@ -102,9 +104,9 @@ export function PocketAlbum({
           <CardTitle>聚餐合照</CardTitle>
           {photos !== null ? (
             <Button
-              size="sm"
+              size="touch"
               variant="ghost"
-              className="min-h-11 shrink-0"
+              className="shrink-0"
               disabled={action.busy}
               onClick={() =>
                 void action.run(`album:${pocketId}:load`, loadAlbum)
@@ -138,7 +140,8 @@ export function PocketAlbum({
         />
         {!accepted && !ownerOnly ? (
           <Button
-            className="min-h-11 w-full"
+            size="touch"
+            className="w-full"
             disabled={action.busy}
             onClick={() =>
               void action.run(`album:${pocketId}:accept`, async (requestId) => {
@@ -159,7 +162,8 @@ export function PocketAlbum({
         ) : photos === null ? (
           <Button
             variant="outline"
-            className="min-h-11 w-full"
+            size="touch"
+            className="w-full"
             disabled={action.busy}
             onClick={() => void action.run(`album:${pocketId}:load`, loadAlbum)}
           >
@@ -169,41 +173,36 @@ export function PocketAlbum({
         ) : null}
         {loading === "first" && photos === null ? (
           <div role="status" aria-label="正在加载合照">
-            <Skeleton className="aspect-[4/3] rounded-lg" />
+            <Skeleton className="aspect-[4/3] rounded-lg" aria-hidden="true" />
           </div>
         ) : null}
         {photos?.length === 0 ? (
           <Empty
-            icon={<RiImageLine className="size-6" />}
+            illustration={<BrandIllustration name="photo-album" size={80} />}
             title="暂无可查看的合照"
+            description="保留为聚餐合照且全员同意后，照片会显示在这里"
             className="min-h-32 py-5"
           />
         ) : photos ? (
           <div className="flex flex-col gap-3">
             {photos.map((photo, index) => (
               <figure key={photo.id} className="min-w-0">
-                <a
-                  href={photo.previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`查看聚餐合照 ${index + 1}（新窗口）`}
-                  className="block rounded-lg outline-none transition-opacity active:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
-                >
-                  <ManagedImage
-                    src={photo.previewUrl}
-                    sizes="(max-width: 640px) calc((100vw - 48px) / 2), 288px"
-                    alt={`聚餐留念 ${index + 1}`}
-                    className="aspect-[4/3] rounded-lg"
-                    imageClassName="object-contain"
-                  />
-                </a>
+                <ManagedImage
+                  src={photo.previewUrl}
+                  fit="contain"
+                  preview
+                  sizes="(max-width: 640px) calc(100vw - 64px), 640px"
+                  alt={`聚餐留念 ${index + 1}`}
+                  className="aspect-[4/3] rounded-lg"
+                />
                 {photo.retentionUntil || isOwner ? (
                   <figcaption className="flex min-h-11 items-center justify-between gap-3">
                     {photo.retentionUntil ? (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs tabular-nums text-muted-foreground">
                         保留至{" "}
                         {new Date(photo.retentionUntil).toLocaleDateString(
                           "zh-CN",
+                          { timeZone: "Asia/Shanghai" },
                         )}
                       </p>
                     ) : (
@@ -211,9 +210,9 @@ export function PocketAlbum({
                     )}
                     {isOwner ? (
                       <Button
-                        size="sm"
+                        size="touch"
                         variant="destructive-text"
-                        className="min-h-11 shrink-0"
+                        className="shrink-0"
                         disabled={action.busy}
                         onClick={() => setDeletingPhoto(photo.id)}
                       >
@@ -229,7 +228,8 @@ export function PocketAlbum({
         {photos && nextPageToken ? (
           <Button
             variant="outline"
-            className="min-h-11 w-full"
+            size="touch"
+            className="w-full"
             disabled={action.busy}
             onClick={() =>
               void action.run(`album-more:${nextPageToken}`, loadMore)
@@ -241,10 +241,11 @@ export function PocketAlbum({
         ) : null}
       </CardContent>
       {accepted ? (
-        <CardFooter className="border-t border-border/70 p-3">
+        <CardFooter className="border-t border-border/70 px-4 py-3">
           <Button
             variant="ghost"
-            className="min-h-11 w-full"
+            size="touch"
+            className="w-full"
             disabled={action.busy}
             onClick={() =>
               void action.run(`album:${pocketId}:revoke`, async (requestId) => {
@@ -257,6 +258,7 @@ export function PocketAlbum({
                 setAccepted(false);
                 setPhotos(null);
                 setNextPageToken("");
+                toast.success("已撤回相册访问同意");
               })
             }
           >

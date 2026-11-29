@@ -43,6 +43,7 @@ import {
   type ShippingAddressInput,
 } from "@sast-shop/api";
 import {
+  isFeishuAppLinkUrl,
   validatePaymentQrContent,
   type PaymentQrContentValidationReason,
 } from "@sast-shop/domain";
@@ -77,6 +78,7 @@ import {
   SelectGroup,
   SelectItem,
   SelectTrigger,
+  SelectValue,
 } from "@workspace/ui/components/select";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { Switch } from "@workspace/ui/components/switch";
@@ -151,6 +153,7 @@ export function ProfileManagement({
   );
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<AddressFieldErrors>({});
   const [addressNeedsVerification, setAddressNeedsVerification] =
     useState(false);
   const unverifiedAddress = useRef<{
@@ -213,14 +216,17 @@ export function ProfileManagement({
     setEditingAddress(address ?? null);
     setAddressDraft(address ? { ...address } : emptyAddress());
     setFormError(null);
+    setFieldErrors({});
     setAddressFormOpen(true);
   }
 
   async function saveAddress() {
     if (actionRef.current || addressNeedsVerification) return;
-    const validation = validateAddress(addressDraft);
-    if (validation) {
-      setFormError(validation);
+    const errors = validateAddressFields(addressDraft);
+    setFieldErrors(errors);
+    const firstInvalidField = addressFieldOrder.find((field) => errors[field]);
+    if (firstInvalidField) {
+      document.getElementById(addressFieldIds[firstInvalidField])?.focus();
       return;
     }
     const action = editingAddress ? `edit-${editingAddress.id}` : "add";
@@ -566,7 +572,9 @@ export function ProfileManagement({
                     if (!isPaymentPlatform(value)) return;
                     if (!writeDefaultPaymentPlatform(value)) {
                       toast.error("浏览器无法保存设置，请检查存储权限");
+                      return;
                     }
+                    toast.success("默认支付方式已更新");
                   }}
                 >
                   <Label
@@ -657,11 +665,11 @@ export function ProfileManagement({
             </CardContent>
           </Card>
 
-          <Card className="min-w-0">
+          <Card className="min-w-0 overflow-hidden">
             <CardContent className="p-0">
               <Button
                 variant="ghost"
-                className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 first:rounded-t-xl last:rounded-b-xl"
+                className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3"
                 asChild
               >
                 <Link href="/profile/goods">
@@ -681,7 +689,7 @@ export function ProfileManagement({
               <Button
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 first:rounded-t-xl last:rounded-b-xl"
+                className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3"
                 onClick={openAgreement}
               >
                 <BrandIllustration name="transaction-agreement" size={28} />
@@ -698,7 +706,7 @@ export function ProfileManagement({
                   <Separator />
                   <Button
                     variant="ghost"
-                    className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 first:rounded-t-xl last:rounded-b-xl"
+                    className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3"
                     asChild
                   >
                     <a
@@ -716,7 +724,9 @@ export function ProfileManagement({
                           return;
                         event.preventDefault();
                         window.location.assign(
-                          `https://applink.feishu.cn/client/web_url/open?mode=window&url=${encodeURIComponent(feedbackFormUrl)}`,
+                          isFeishuAppLinkUrl(feedbackFormUrl)
+                            ? feedbackFormUrl
+                            : `https://applink.feishu.cn/client/web_url/open?mode=window&url=${encodeURIComponent(feedbackFormUrl)}`,
                         );
                       }}
                     >
@@ -739,10 +749,10 @@ export function ProfileManagement({
 
       <Dialog open={addressFormOpen} onOpenChange={closeAddressForm}>
         <DialogContent
-          className="max-h-[calc(100dvh-3rem)] overflow-y-auto sm:max-w-2xl"
+          className="flex max-h-[min(90dvh,48rem)] flex-col overflow-hidden sm:max-w-2xl"
           showCloseButton={pendingAction === null}
         >
-          <DialogHeader>
+          <DialogHeader className="shrink-0">
             <DialogTitle>
               {editingAddress ? "编辑地址" : "添加地址"}
             </DialogTitle>
@@ -759,135 +769,194 @@ export function ProfileManagement({
               event.preventDefault();
               void saveAddress();
             }}
-            className="grid gap-4 sm:grid-cols-2"
+            className="min-h-0 flex-1 overflow-y-auto px-1 py-0.5"
           >
-            <fieldset
-              disabled={pendingAction !== null || addressNeedsVerification}
-              className="contents"
-            >
-              <Field>
-                <FieldLabel htmlFor="address-recipient">收件人</FieldLabel>
-                <Input
-                  id="address-recipient"
-                  name="recipientName"
-                  autoComplete="name"
-                  enterKeyHint="next"
-                  value={addressDraft.recipientName}
-                  onChange={(event) =>
-                    setAddressDraft((current) => ({
-                      ...current,
-                      recipientName: event.target.value,
-                    }))
-                  }
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="address-phone">手机号</FieldLabel>
-                <Input
-                  id="address-phone"
-                  name="recipientPhone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  enterKeyHint="next"
-                  value={addressDraft.recipientPhone}
-                  onChange={(event) =>
-                    setAddressDraft((current) => ({
-                      ...current,
-                      recipientPhone: event.target.value,
-                    }))
-                  }
-                />
-              </Field>
-              <RegionSelect
-                id="address-province"
-                label="省份"
-                value={addressDraft.province}
-                options={getProvinceOptions()}
-                disabled={pendingAction !== null}
-                onValueChange={(province) =>
-                  setAddressDraft((current) => ({
-                    ...current,
-                    province,
-                    city: "",
-                    district: "",
-                  }))
-                }
-              />
-              <RegionSelect
-                id="address-city"
-                label="城市"
-                value={addressDraft.city}
-                options={cityOptions}
-                disabled={!addressDraft.province || pendingAction !== null}
-                onValueChange={(city) =>
-                  setAddressDraft((current) => ({
-                    ...current,
-                    city,
-                    district: "",
-                  }))
-                }
-              />
-              <RegionSelect
-                id="address-district"
-                label="区县"
-                value={addressDraft.district}
-                options={districtOptions}
-                disabled={!addressDraft.city || pendingAction !== null}
-                onValueChange={(district) =>
-                  setAddressDraft((current) => ({ ...current, district }))
-                }
-              />
-              <Field className="sm:col-span-2">
-                <FieldLabel htmlFor="address-detail">详细地址</FieldLabel>
-                <Input
-                  id="address-detail"
-                  name="detailAddress"
-                  autoComplete="street-address"
-                  enterKeyHint="done"
-                  value={addressDraft.detailAddress}
-                  onChange={(event) =>
-                    setAddressDraft((current) => ({
-                      ...current,
-                      detailAddress: event.target.value,
-                    }))
-                  }
-                />
-              </Field>
-              <label className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3 sm:col-span-2">
-                <span className="text-sm font-medium">默认地址</span>
-                <Switch
+            <div className="grid gap-4 sm:grid-cols-2">
+              <fieldset
+                disabled={pendingAction !== null || addressNeedsVerification}
+                className="contents"
+              >
+                <Field data-invalid={Boolean(fieldErrors.recipientName)}>
+                  <FieldLabel htmlFor="address-recipient">收件人</FieldLabel>
+                  <Input
+                    id="address-recipient"
+                    name="recipientName"
+                    autoComplete="name"
+                    enterKeyHint="next"
+                    aria-invalid={Boolean(fieldErrors.recipientName)}
+                    aria-describedby={
+                      fieldErrors.recipientName
+                        ? "address-recipient-error"
+                        : undefined
+                    }
+                    value={addressDraft.recipientName}
+                    onChange={(event) => {
+                      setAddressDraft((current) => ({
+                        ...current,
+                        recipientName: event.target.value,
+                      }));
+                      setFieldErrors((current) => ({
+                        ...current,
+                        recipientName: undefined,
+                      }));
+                    }}
+                  />
+                  <FieldError id="address-recipient-error">
+                    {fieldErrors.recipientName}
+                  </FieldError>
+                </Field>
+                <Field data-invalid={Boolean(fieldErrors.recipientPhone)}>
+                  <FieldLabel htmlFor="address-phone">手机号</FieldLabel>
+                  <Input
+                    id="address-phone"
+                    name="recipientPhone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    enterKeyHint="next"
+                    aria-invalid={Boolean(fieldErrors.recipientPhone)}
+                    aria-describedby={
+                      fieldErrors.recipientPhone
+                        ? "address-phone-error"
+                        : undefined
+                    }
+                    value={addressDraft.recipientPhone}
+                    onChange={(event) => {
+                      setAddressDraft((current) => ({
+                        ...current,
+                        recipientPhone: event.target.value,
+                      }));
+                      setFieldErrors((current) => ({
+                        ...current,
+                        recipientPhone: undefined,
+                      }));
+                    }}
+                  />
+                  <FieldError id="address-phone-error">
+                    {fieldErrors.recipientPhone}
+                  </FieldError>
+                </Field>
+                <RegionSelect
+                  id="address-province"
+                  label="省份"
+                  value={addressDraft.province}
+                  options={getProvinceOptions()}
+                  error={fieldErrors.province}
                   disabled={pendingAction !== null}
-                  checked={addressDraft.isDefault}
-                  onCheckedChange={(isDefault) =>
-                    setAddressDraft((current) => ({ ...current, isDefault }))
-                  }
+                  onValueChange={(province) => {
+                    setAddressDraft((current) => ({
+                      ...current,
+                      province,
+                      city: "",
+                      district: "",
+                    }));
+                    setFieldErrors((current) => ({
+                      ...current,
+                      province: undefined,
+                    }));
+                  }}
                 />
-              </label>
-            </fieldset>
-            {formError ? (
-              <FieldError
-                id="desktop-address-error"
-                role="alert"
-                className="sm:col-span-2"
-              >
-                {formError}
-              </FieldError>
-            ) : null}
-            {addressNeedsVerification ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="sm:col-span-2"
-                disabled={loadingSection !== null}
-                onClick={() => void verifyAddressSave()}
-              >
-                {loadingSection === "addresses" ? <Spinner /> : null}
-                核实保存结果
-              </Button>
-            ) : null}
+                <RegionSelect
+                  id="address-city"
+                  label="城市"
+                  value={addressDraft.city}
+                  options={cityOptions}
+                  error={fieldErrors.city}
+                  disabled={!addressDraft.province || pendingAction !== null}
+                  onValueChange={(city) => {
+                    setAddressDraft((current) => ({
+                      ...current,
+                      city,
+                      district: "",
+                    }));
+                    setFieldErrors((current) => ({
+                      ...current,
+                      city: undefined,
+                    }));
+                  }}
+                />
+                <RegionSelect
+                  id="address-district"
+                  label="区县"
+                  value={addressDraft.district}
+                  options={districtOptions}
+                  error={fieldErrors.district}
+                  disabled={!addressDraft.city || pendingAction !== null}
+                  onValueChange={(district) => {
+                    setAddressDraft((current) => ({ ...current, district }));
+                    setFieldErrors((current) => ({
+                      ...current,
+                      district: undefined,
+                    }));
+                  }}
+                />
+                <Field
+                  data-invalid={Boolean(fieldErrors.detailAddress)}
+                  className="sm:col-span-2"
+                >
+                  <FieldLabel htmlFor="address-detail">详细地址</FieldLabel>
+                  <Input
+                    id="address-detail"
+                    name="detailAddress"
+                    autoComplete="street-address"
+                    enterKeyHint="done"
+                    aria-invalid={Boolean(fieldErrors.detailAddress)}
+                    aria-describedby={
+                      fieldErrors.detailAddress
+                        ? "address-detail-error"
+                        : undefined
+                    }
+                    value={addressDraft.detailAddress}
+                    onChange={(event) => {
+                      setAddressDraft((current) => ({
+                        ...current,
+                        detailAddress: event.target.value,
+                      }));
+                      setFieldErrors((current) => ({
+                        ...current,
+                        detailAddress: undefined,
+                      }));
+                    }}
+                  />
+                  <FieldError id="address-detail-error">
+                    {fieldErrors.detailAddress}
+                  </FieldError>
+                </Field>
+                <label className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3 sm:col-span-2">
+                  <span className="text-sm font-medium">默认地址</span>
+                  <Switch
+                    disabled={pendingAction !== null}
+                    checked={addressDraft.isDefault}
+                    onCheckedChange={(isDefault) =>
+                      setAddressDraft((current) => ({ ...current, isDefault }))
+                    }
+                  />
+                </label>
+              </fieldset>
+              {formError ? (
+                <FieldError
+                  id="desktop-address-error"
+                  role="alert"
+                  className="sm:col-span-2"
+                >
+                  {formError}
+                </FieldError>
+              ) : null}
+              {addressNeedsVerification ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="sm:col-span-2"
+                  disabled={loadingSection !== null}
+                  onClick={() => void verifyAddressSave()}
+                >
+                  {loadingSection === "addresses" ? <Spinner /> : null}
+                  核实保存结果
+                </Button>
+              ) : null}
+            </div>
           </form>
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button
               type="button"
               variant="outline"
@@ -1006,6 +1075,7 @@ function RegionSelect({
   label,
   value,
   options,
+  error,
   disabled = false,
   onValueChange,
 }: {
@@ -1013,19 +1083,20 @@ function RegionSelect({
   label: string;
   value: string;
   options: Array<{ code: string; label: string }>;
+  error?: string;
   disabled?: boolean;
   onValueChange: (value: string) => void;
 }) {
   return (
-    <Field>
+    <Field data-invalid={Boolean(error)}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select
-        value={value || undefined}
-        disabled={disabled}
-        onValueChange={onValueChange}
-      >
-        <SelectTrigger id={id}>
-          <span className="truncate">{value || `选择${label}`}</span>
+      <Select value={value} disabled={disabled} onValueChange={onValueChange}>
+        <SelectTrigger
+          id={id}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+        >
+          <SelectValue placeholder={`选择${label}`} />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
@@ -1037,9 +1108,31 @@ function RegionSelect({
           </SelectGroup>
         </SelectContent>
       </Select>
+      <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
   );
 }
+
+type AddressField = Exclude<keyof AddressDraft, "isDefault">;
+type AddressFieldErrors = Partial<Record<AddressField, string>>;
+
+const addressFieldIds: Record<AddressField, string> = {
+  recipientName: "address-recipient",
+  recipientPhone: "address-phone",
+  province: "address-province",
+  city: "address-city",
+  district: "address-district",
+  detailAddress: "address-detail",
+};
+
+const addressFieldOrder: AddressField[] = [
+  "recipientName",
+  "recipientPhone",
+  "province",
+  "city",
+  "district",
+  "detailAddress",
+];
 
 function emptyAddress(): AddressDraft {
   return {
@@ -1053,13 +1146,17 @@ function emptyAddress(): AddressDraft {
   };
 }
 
-function validateAddress(address: AddressDraft): string | null {
-  if (!address.recipientName.trim()) return "请输入收件人";
-  if (!/^1[3-9]\d{9}$/.test(address.recipientPhone)) return "手机号格式不正确";
-  if (!address.province || !address.city || !address.district)
-    return "请选择完整地区";
-  if (!address.detailAddress.trim()) return "请输入详细地址";
-  return null;
+function validateAddressFields(address: AddressDraft): AddressFieldErrors {
+  return {
+    recipientName: address.recipientName.trim() ? undefined : "请输入收件人",
+    recipientPhone: /^1[3-9]\d{9}$/.test(address.recipientPhone)
+      ? undefined
+      : "请输入正确的手机号",
+    province: address.province ? undefined : "请选择省份",
+    city: address.city ? undefined : "请选择城市",
+    district: address.district ? undefined : "请选择区县",
+    detailAddress: address.detailAddress.trim() ? undefined : "请输入详细地址",
+  };
 }
 
 function applySavedAddress(

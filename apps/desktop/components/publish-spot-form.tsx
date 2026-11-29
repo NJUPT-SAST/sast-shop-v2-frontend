@@ -93,6 +93,8 @@ export function PublishSpotForm({
   const [pendingMatchId, setPendingMatchId] = useState("");
   const [price, setPrice] = useState("0.01");
   const [stock, setStock] = useState("1");
+  const [priceError, setPriceError] = useState<string | null>(null);
+  const [stockError, setStockError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submittedTitle, setSubmittedTitle] = useState<string | null>(null);
@@ -177,6 +179,8 @@ export function PublishSpotForm({
   function selectMatch(match: ProductTemplateMatch) {
     setSelectedMatch(match);
     setPrice(Math.max(0.01, match.productTemplate.priceCents / 100).toFixed(2));
+    setPriceError(null);
+    setStockError(null);
     setLookupStatus("selected");
     setChoiceOpen(false);
   }
@@ -189,6 +193,8 @@ export function PublishSpotForm({
     setLookupStatus("idle");
     setPrice("0.01");
     setStock("1");
+    setPriceError(null);
+    setStockError(null);
     setFormError(null);
     setNeedsQrCode(false);
     setSubmittedTitle(null);
@@ -198,12 +204,17 @@ export function PublishSpotForm({
     if (submittingRef.current || !selectedMatch) return;
     const priceCents = parseYuanToCents(price);
     const stockValue = Number(stock);
-    if (priceCents === null || priceCents < 1) {
-      setFormError("售卖单价应为不超过 21474836.47 元的两位小数");
-      return;
-    }
-    if (!Number.isInteger(stockValue) || stockValue < 1 || stockValue > 999) {
-      setFormError("初始库存必须是 1 至 999 的整数");
+    const nextPriceError =
+      priceCents === null || priceCents < 1
+        ? "售卖单价应为不超过 21474836.47 元的两位小数"
+        : null;
+    const nextStockError =
+      !Number.isInteger(stockValue) || stockValue < 1 || stockValue > 999
+        ? "初始库存必须是 1 至 999 的整数"
+        : null;
+    setPriceError(nextPriceError);
+    setStockError(nextStockError);
+    if (nextPriceError || nextStockError || priceCents === null) {
       return;
     }
     if (!selectedMatch.store) {
@@ -268,13 +279,23 @@ export function PublishSpotForm({
       <div className="space-y-6 motion-safe:animate-slide-up">
         <h1 className="text-3xl font-semibold tracking-tight">上架现货</h1>
         <Empty
-          icon={<RiCheckboxCircleLine className="size-5 text-primary" />}
-          title={`${submittedTitle}已上架`}
+          icon={
+            <RiCheckboxCircleLine
+              className="size-5 text-primary"
+              aria-hidden="true"
+            />
+          }
+          title={`已上架「${submittedTitle}」`}
           action={
-            <Button type="button" onClick={resetForNext}>
-              <RiAddLine data-icon="inline-start" />
-              继续上架
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Button type="button" onClick={resetForNext}>
+                <RiAddLine data-icon="inline-start" aria-hidden="true" />
+                继续上架
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/profile/goods">查看我上架的商品</Link>
+              </Button>
+            </div>
           }
         />
       </div>
@@ -283,7 +304,7 @@ export function PublishSpotForm({
 
   return (
     <div className="space-y-6">
-      <section className="flex min-w-0 flex-wrap items-center justify-between gap-4">
+      <section className="flex max-w-2xl min-w-0 flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold tracking-tight">上架现货</h1>
         <Button asChild variant="outline" size="sm">
           <Link href="/profile/goods">我上架的商品</Link>
@@ -301,6 +322,7 @@ export function PublishSpotForm({
               <InputGroupInput
                 id="desktop-spot-barcode"
                 value={barcode}
+                className="font-mono tabular-nums"
                 inputMode="numeric"
                 autoComplete="off"
                 autoCorrect="off"
@@ -316,6 +338,8 @@ export function PublishSpotForm({
                   setLookupStatus("idle");
                   setSelectedMatch(null);
                   setMatches([]);
+                  setPriceError(null);
+                  setStockError(null);
                   setFormError(null);
                   setNeedsQrCode(false);
                 }}
@@ -337,7 +361,7 @@ export function PublishSpotForm({
                 href={`/group/templates?create=1&barcode=${encodeURIComponent(barcode.trim())}`}
               >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-primary">
-                  <RiAddLine />
+                  <RiAddLine aria-hidden="true" />
                 </span>
                 <ItemContent>
                   <ItemTitle>未找到商品模板</ItemTitle>
@@ -349,7 +373,7 @@ export function PublishSpotForm({
 
           {lookupStatus === "error" ? (
             <Alert variant="destructive">
-              <RiErrorWarningLine />
+              <RiErrorWarningLine aria-hidden="true" />
               <AlertTitle>商品匹配失败</AlertTitle>
               <AlertDescription>请检查网络后重试。</AlertDescription>
               <AlertAction>
@@ -368,7 +392,7 @@ export function PublishSpotForm({
           {lookupStatus === "choose" && !selectedMatch ? (
             <Item variant="outline">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-primary">
-                <RiStoreLine />
+                <RiStoreLine aria-hidden="true" />
               </span>
               <ItemContent>
                 <ItemTitle>发现 {matches.length} 个匹配商品</ItemTitle>
@@ -390,11 +414,11 @@ export function PublishSpotForm({
                 className="border-primary/40 bg-primary/5"
               >
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <RiStoreLine />
+                  <RiStoreLine aria-hidden="true" />
                 </span>
                 <ItemContent>
                   <ItemTitle>{selectedMatch.productTemplate.title}</ItemTitle>
-                  <ItemDescription>
+                  <ItemDescription className="tabular-nums">
                     {selectedMatch.store
                       ? `${selectedMatch.store.name} · 参考价 ${formatPrice(selectedMatch.productTemplate.priceCents)}`
                       : "未找到店铺信息"}
@@ -414,7 +438,7 @@ export function PublishSpotForm({
 
               {selectedMatch.store ? (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field>
+                  <Field data-invalid={Boolean(priceError)}>
                     <FieldLabel htmlFor="desktop-spot-price">
                       售卖单价
                     </FieldLabel>
@@ -427,12 +451,25 @@ export function PublishSpotForm({
                         type="text"
                         inputMode="decimal"
                         enterKeyHint="next"
+                        className="tabular-nums"
+                        aria-invalid={Boolean(priceError)}
+                        aria-describedby={
+                          priceError ? "desktop-spot-price-error" : undefined
+                        }
                         value={price}
-                        onChange={(event) => setPrice(event.target.value)}
+                        onChange={(event) => {
+                          setPrice(event.target.value);
+                          setPriceError(null);
+                        }}
                       />
                     </InputGroup>
+                    {priceError ? (
+                      <FieldError id="desktop-spot-price-error">
+                        {priceError}
+                      </FieldError>
+                    ) : null}
                   </Field>
-                  <Field>
+                  <Field data-invalid={Boolean(stockError)}>
                     <FieldLabel htmlFor="desktop-spot-stock">
                       初始库存
                     </FieldLabel>
@@ -442,10 +479,23 @@ export function PublishSpotForm({
                         type="text"
                         inputMode="numeric"
                         enterKeyHint="done"
+                        className="tabular-nums"
+                        aria-invalid={Boolean(stockError)}
+                        aria-describedby={
+                          stockError ? "desktop-spot-stock-error" : undefined
+                        }
                         value={stock}
-                        onChange={(event) => setStock(event.target.value)}
+                        onChange={(event) => {
+                          setStock(event.target.value);
+                          setStockError(null);
+                        }}
                       />
                     </InputGroup>
+                    {stockError ? (
+                      <FieldError id="desktop-spot-stock-error">
+                        {stockError}
+                      </FieldError>
+                    ) : null}
                   </Field>
                 </div>
               ) : null}
@@ -454,7 +504,7 @@ export function PublishSpotForm({
 
           {formError ? (
             <Alert variant="destructive">
-              <RiErrorWarningLine />
+              <RiErrorWarningLine aria-hidden="true" />
               <AlertTitle>无法上架</AlertTitle>
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
@@ -469,7 +519,14 @@ export function PublishSpotForm({
                 }
                 onClick={() => void submit()}
               >
-                {submitting ? <Spinner /> : <RiCheckboxCircleLine />}
+                {submitting ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <RiCheckboxCircleLine
+                    data-icon="inline-start"
+                    aria-hidden="true"
+                  />
+                )}
                 {submitting ? "提交中" : "上架商品"}
               </Button>
             </div>
@@ -478,14 +535,18 @@ export function PublishSpotForm({
       </Card>
 
       <Dialog open={choiceOpen} onOpenChange={setChoiceOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden">
+          <DialogHeader className="shrink-0">
             <DialogTitle>选择匹配商品</DialogTitle>
             <DialogDescription className="sr-only">
               选择本次上架的商品
             </DialogDescription>
           </DialogHeader>
-          <RadioGroup value={pendingMatchId} onValueChange={setPendingMatchId}>
+          <RadioGroup
+            value={pendingMatchId}
+            onValueChange={setPendingMatchId}
+            className="min-h-0 flex-1 overflow-y-auto pr-1"
+          >
             {matches.map((match) =>
               match.store ? (
                 <label
@@ -500,10 +561,15 @@ export function PublishSpotForm({
                     <span className="block truncate text-sm font-medium">
                       {match.productTemplate.title}
                     </span>
-                    <span className="mt-1 block truncate text-sm text-muted-foreground">
+                    <span className="mt-1 block truncate text-sm text-muted-foreground tabular-nums">
                       {match.store.name} ·{" "}
                       {formatPrice(match.productTemplate.priceCents)}
                     </span>
+                    {match.store.address ? (
+                      <span className="mt-1 block truncate text-xs text-muted-foreground">
+                        {match.store.address}
+                      </span>
+                    ) : null}
                   </span>
                 </label>
               ) : (
@@ -527,7 +593,7 @@ export function PublishSpotForm({
               ),
             )}
           </RadioGroup>
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button
               type="button"
               disabled={!pendingMatchId}

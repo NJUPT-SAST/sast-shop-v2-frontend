@@ -57,7 +57,7 @@ export function PaymentQrCode({
   return (
     <div
       className={cn(
-        "relative flex aspect-square w-[var(--payment-qr-size)] max-w-full items-center justify-center overflow-hidden rounded-lg bg-white p-2 shadow-sm ring-1 ring-border",
+        "relative flex aspect-square w-[calc(var(--payment-qr-size)+1rem)] max-w-full items-center justify-center overflow-hidden rounded-lg bg-white p-2 shadow-sm ring-1 ring-border",
         className,
       )}
       style={qrStyle}

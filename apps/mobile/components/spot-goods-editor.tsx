@@ -15,7 +15,7 @@ import {
   MAX_INT32_CENTS,
   parseYuanToCents,
 } from "@sast-shop/domain";
-import { RiSaveLine, RiSubtractLine } from "@remixicon/react";
+import { RiSaveLine } from "@remixicon/react";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -370,7 +370,7 @@ export function SpotGoodsEditor({
   if (confirmingDelist) {
     return (
       <>
-        <p className="pb-4 text-sm text-muted-foreground">
+        <p className="px-4 pb-4 text-sm text-muted-foreground">
           确认下架“{latest.product.title}”吗？下架后商品将不在商城展示，可在这里重新上架。
         </p>
         <ResponsiveDialogFooter className="shrink-0 border-t">
@@ -401,9 +401,10 @@ export function SpotGoodsEditor({
     <>
       <form
         id="spot-goods-edit-form"
+        data-vaul-no-drag
         noValidate
         onSubmit={(event) => void save(event)}
-        className="app-scrollbar min-h-0 flex-1 overflow-y-auto pb-4"
+        className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-4"
       >
         <FieldGroup className="gap-5">
           <Field data-invalid={Boolean(priceError)}>
@@ -412,6 +413,8 @@ export function SpotGoodsEditor({
               ref={priceRef}
               id="spot-edit-price"
               inputMode="decimal"
+              enterKeyHint="next"
+              className="tabular-nums"
               value={price}
               disabled={locked}
               maxLength={16}
@@ -432,8 +435,8 @@ export function SpotGoodsEditor({
               ref={stockRef}
               id="spot-edit-stock"
               inputMode="numeric"
-              min={latest.stock === -1 ? 1 : 0}
-              max={999}
+              enterKeyHint="done"
+              className="tabular-nums"
               value={stock === "-1" ? "" : stock}
               placeholder={latest.stock === -1 ? "填写库存重新上架" : undefined}
               disabled={locked}
@@ -470,7 +473,7 @@ export function SpotGoodsEditor({
           ) : null}
         </FieldGroup>
       </form>
-      <ResponsiveDialogFooter className="shrink-0 flex-row items-center justify-between gap-3 border-t pt-3 sm:justify-between">
+      <ResponsiveDialogFooter className="shrink-0 flex-row items-center justify-between gap-3 border-t sm:justify-between">
         {latest.stock !== -1 ? (
           <Button
             type="button"
@@ -479,7 +482,6 @@ export function SpotGoodsEditor({
             disabled={locked}
             onClick={() => changeDelistConfirmation(true)}
           >
-            <RiSubtractLine data-icon="inline-start" aria-hidden="true" />
             下架商品
           </Button>
         ) : null}

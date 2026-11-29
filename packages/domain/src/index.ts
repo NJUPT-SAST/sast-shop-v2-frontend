@@ -49,7 +49,13 @@ export {
 } from "./navigation/feishu-external-url";
 export { getQuantityMismatchLabel } from "./errand/quantity-mismatch";
 export {
+  buildProductCategorySections,
   getDefaultProductCategoryId,
+  getNextProductCategoryKey,
+  sortProductCategories,
+  UNCATEGORIZED_PRODUCT_CATEGORY_KEY,
+  type ProductCategoryNamedItem,
+  type ProductCategorySectionDescriptor,
   type ProductCategorySelectionItem,
 } from "./catalog/product-category-selection";
 export {

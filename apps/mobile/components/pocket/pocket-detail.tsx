@@ -1,6 +1,13 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "@/components/mobile-link";
+import { toast } from "sonner";
 import {
   cancelPocket,
   confirmBill,
@@ -39,7 +46,13 @@ import {
 } from "@workspace/ui/components/avatar";
 import { CopyButton } from "@workspace/ui/components/copy-button";
 import { PaymentCodeHelp } from "@workspace/ui/components/payment-code-help";
-import { RiWechatPayLine, RiAlipayLine, RiEditLine } from "@remixicon/react";
+import { Spinner } from "@workspace/ui/components/spinner";
+import {
+  RiWechatPayLine,
+  RiAlipayLine,
+  RiEditLine,
+  RiUser3Line,
+} from "@remixicon/react";
 import { cn } from "@workspace/ui/lib/utils";
 import { MobileHeaderActions } from "../mobile-header-actions";
 import { MobileFixedFooter } from "../mobile-fixed-footer";
@@ -55,7 +68,9 @@ import {
 import {
   parsePocketAmount,
   pocketMoney,
+  pocketPaymentBadgeVariant,
   pocketPaymentLabel,
+  pocketStatusBadgeVariant,
   pocketStatusLabel,
 } from "@/lib/pocket";
 import { PocketAlbum } from "./pocket-album";
@@ -65,6 +80,7 @@ import {
   PocketConsent,
   PocketError,
   PocketHeading,
+  PocketInlineError,
   PocketJobProgress,
   PocketLoading,
   PocketPerson,
@@ -106,7 +122,7 @@ export function PocketDetailPage({
   );
   if (!detail)
     return (
-      <div className="flex min-w-0 flex-col gap-3 py-3">
+      <div className="flex min-w-0 flex-col gap-3 pt-3 pb-0">
         <PocketHeading title="Pocket" />
         <PocketError message={result.error} retry={result.refresh} />
         {!result.error ? <PocketLoading /> : null}
@@ -178,6 +194,9 @@ function PocketDetailContent({
   const completed = members.filter(
     (member) => !member.isOwner && member.billStatus === "completed",
   );
+  const submitted = members.filter(
+    (member) => !member.isOwner && member.billStatus === "submitted",
+  );
   const unpaid = members.filter(
     (member) => !member.isOwner && member.billStatus === "unpaid",
   );
@@ -206,7 +225,7 @@ function PocketDetailContent({
     (read) => read === undefined,
   ).length;
   return (
-    <div className="flex min-w-0 flex-col gap-3 py-3">
+    <div className="flex min-w-0 flex-col gap-3 pt-3 pb-0">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
           <h1 className="min-w-0 break-words text-lg font-semibold leading-snug">
@@ -226,17 +245,7 @@ function PocketDetailContent({
           ) : null}
         </div>
         <Badge
-          variant={
-            pocket.status === "settled"
-              ? "success"
-              : pocket.status === "collecting"
-                ? "payment"
-                : pocket.status === "draft"
-                  ? "neutral"
-                  : pocket.status === "cancelled"
-                    ? "danger"
-                    : "muted"
-          }
+          variant={pocketStatusBadgeVariant(pocket.status)}
           className="shrink-0"
         >
           {pocketStatusLabel(pocket.status)}
@@ -269,7 +278,11 @@ function PocketDetailContent({
             <dd className="flex min-w-0 items-center gap-2 text-sm">
               <Avatar className="size-6 shrink-0">
                 <AvatarImage src={pocket.owner.avatarUrl} alt="" />
-                <AvatarFallback>{pocket.owner.name.slice(0, 1)}</AvatarFallback>
+                <AvatarFallback>
+                  {Array.from(pocket.owner.name)[0] || (
+                    <RiUser3Line className="size-4" />
+                  )}
+                </AvatarFallback>
               </Avatar>
               <span className="min-w-0 break-words text-right font-medium">
                 {pocket.owner.name}
@@ -277,22 +290,41 @@ function PocketDetailContent({
             </dd>
           </div>
           {isOwner && !draft ? (
-            <div className="grid grid-cols-2 gap-3 py-3 text-sm">
-              <dt className="text-muted-foreground">自己承担</dt>
-              <dd className="text-right tabular-nums">
-                {pocketMoney(pocket.ownerShareCents)}
-              </dd>
-              <dt className="text-muted-foreground">应收合计</dt>
-              <dd className="text-right tabular-nums">
-                {pocketMoney(pocket.receivableCents)}
-              </dd>
-              <dt className="text-muted-foreground">已确认到账</dt>
-              <dd className="text-right tabular-nums">
-                {pocketMoney(
-                  completed.reduce((sum, member) => sum + member.shareCents, 0),
-                )}
-              </dd>
-            </div>
+            <>
+              <div className="flex min-h-10 items-center justify-between gap-4 py-1.5 text-sm">
+                <dt className="shrink-0 text-muted-foreground">自己承担</dt>
+                <dd className="text-right tabular-nums">
+                  {pocketMoney(pocket.ownerShareCents)}
+                </dd>
+              </div>
+              <div className="flex min-h-10 items-center justify-between gap-4 py-1.5 text-sm">
+                <dt className="shrink-0 text-muted-foreground">应收合计</dt>
+                <dd className="text-right tabular-nums">
+                  {pocketMoney(pocket.receivableCents)}
+                </dd>
+              </div>
+              <div className="flex min-h-10 items-center justify-between gap-4 py-1.5 text-sm">
+                <dt className="shrink-0 text-muted-foreground">已确认到账</dt>
+                <dd className="text-right tabular-nums">
+                  {pocketMoney(
+                    completed.reduce(
+                      (sum, member) => sum + member.shareCents,
+                      0,
+                    ),
+                  )}
+                </dd>
+              </div>
+              {submitted.length > 0 ? (
+                <div className="flex min-h-10 items-center justify-between gap-4 py-1.5 text-sm">
+                  <dt className="shrink-0 text-muted-foreground">待确认到账</dt>
+                  <dd className="text-right">
+                    <Badge variant="review" className="tabular-nums">
+                      {submitted.length} 笔待核对
+                    </Badge>
+                  </dd>
+                </div>
+              ) : null}
+            </>
           ) : null}
         </dl>
         {draft && isOwner ? (
@@ -346,6 +378,7 @@ function PocketDetailContent({
           initiallyOpen={initialPaymentOpen}
           lifecycleRound={pocket.lifecycleRound}
           paymentRound={paymentRound}
+          hideCancelledAlert
           onChanged={result.refresh}
         />
       ) : (
@@ -362,18 +395,26 @@ function PocketDetailContent({
                 key={member.userId}
                 user={member.user}
                 detail={
-                  member.isOwner
-                    ? "自身份额"
-                    : draft
-                      ? undefined
-                      : pocketPaymentLabel(member.billStatus)
+                  member.isOwner ? (
+                    "自身份额"
+                  ) : draft ? undefined : (
+                    <Badge
+                      variant={pocketPaymentBadgeVariant(member.billStatus)}
+                    >
+                      {pocketPaymentLabel(member.billStatus)}
+                    </Badge>
+                  )
                 }
                 action={
                   <div className="flex shrink-0 flex-col items-end gap-2 text-right">
                     <p
                       className={cn(
                         "font-semibold tabular-nums",
-                        draft ? "text-muted-foreground" : "text-primary",
+                        draft
+                          ? "text-muted-foreground"
+                          : member.isOwner
+                            ? "text-foreground"
+                            : "text-primary",
                       )}
                     >
                       {draft ? "待分摊" : pocketMoney(member.shareCents)}
@@ -424,7 +465,7 @@ function PocketDetailContent({
         ))}
       {isOwner && readStatuses.length > 0 ? (
         <Alert>
-          <AlertDescription className="leading-6">
+          <AlertDescription className="leading-6 tabular-nums">
             {unknownReadCount === readStatuses.length
               ? `飞书通知已读状态待确认（${unknownReadCount} 人）`
               : `飞书通知未读 ${unreadCount} 人${unknownReadCount ? `，${unknownReadCount} 人状态待确认` : ""}`}
@@ -435,7 +476,7 @@ function PocketDetailContent({
         <Button
           size="touch"
           variant="outline"
-          className="w-full"
+          className="w-full tabular-nums"
           disabled={action.busy || !unpaid.length}
           onClick={() =>
             void action.run(
@@ -450,6 +491,7 @@ function PocketDetailContent({
                   },
                   options,
                 );
+                toast.success("已发送飞书付款提醒");
                 result.refresh();
               },
             )
@@ -476,7 +518,7 @@ function PocketDetailContent({
             type="button"
             variant="destructive-text"
             size="touch"
-            className="px-2"
+            className="min-w-11 px-2"
             disabled={action.busy || draftSaving || Boolean(result.error)}
             onClick={() => setCancelOpen(true)}
           >
@@ -508,17 +550,22 @@ function PocketDetailContent({
       ) : null}
       <Drawer
         open={cancelOpen}
-        onOpenChange={setCancelOpen}
+        onOpenChange={(open) => {
+          if (!action.busy) setCancelOpen(open);
+        }}
         dismissible={!action.busy}
       >
-        <DrawerContent className="overflow-clip">
+        <DrawerContent className="overflow-clip sm:mx-auto sm:max-w-lg">
           <DrawerHeader className="shrink-0">
             <DrawerTitle>取消本次 Pocket</DrawerTitle>
             <DrawerDescription className="sr-only">
               取消后关闭账单和提醒
             </DrawerDescription>
           </DrawerHeader>
-          <div className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2">
+          <div
+            data-vaul-no-drag
+            className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2"
+          >
             <FieldGroup className="gap-3">
               <Field>
                 <FieldLabel htmlFor="pocket-cancel-reason">
@@ -526,6 +573,7 @@ function PocketDetailContent({
                 </FieldLabel>
                 <Textarea
                   id="pocket-cancel-reason"
+                  placeholder="例如：账单金额填错了"
                   value={cancelReason}
                   maxLength={500}
                   disabled={action.busy}
@@ -536,12 +584,12 @@ function PocketDetailContent({
                 </FieldDescription>
               </Field>
             </FieldGroup>
-            <PocketError
+            <PocketInlineError
               message={action.error}
-              retry={action.pending ? action.recover : result.refresh}
+              retry={action.pending ? action.recover : undefined}
             />
           </div>
-          <DrawerFooter className="pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <DrawerFooter className="border-t">
             <Button
               variant="outline"
               disabled={action.busy}
@@ -572,6 +620,7 @@ function PocketDetailContent({
                 )
               }
             >
+              {action.busy ? <Spinner data-icon="inline-start" /> : null}
               确认取消
             </Button>
           </DrawerFooter>
@@ -723,6 +772,22 @@ function DraftPocketForm({
     action.busy,
     action.error,
   ]);
+  function closeTitleDrawer() {
+    if (action.busy) return;
+    setTitleDraft(null);
+    action.clearError();
+    onTitleClose();
+  }
+  function submitTitle(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = title.trim();
+    if (action.busy || !trimmed) return;
+    if (trimmed === pocket.title) {
+      closeTitleDrawer();
+      return;
+    }
+    void save("title", trimmed);
+  }
   return (
     <div className="flex flex-col gap-3 border-t border-border/70 py-3">
       <FieldGroup className="gap-3">
@@ -735,12 +800,7 @@ function DraftPocketForm({
               总金额
             </FieldLabel>
             <div className="flex min-w-0 items-center gap-2">
-              <InputGroup
-                className={cn(
-                  "shrink-0",
-                  dirty && amountCents !== null ? "w-32" : "w-36",
-                )}
-              >
+              <InputGroup className="w-36 shrink-0">
                 <InputGroupInput
                   id="draft-amount"
                   aria-label="总金额（元）"
@@ -781,6 +841,7 @@ function DraftPocketForm({
                     void save("totalCents", amountCents);
                   }}
                 >
+                  {action.busy ? <Spinner data-icon="inline-start" /> : null}
                   保存
                 </Button>
               ) : null}
@@ -791,12 +852,10 @@ function DraftPocketForm({
           ) : null}
           {action.busy ? (
             <FieldDescription>正在保存或核实修改</FieldDescription>
-          ) : dirty && amountCents !== null && !attemptedAmount ? (
-            <FieldDescription>点击保存或离开输入框后自动保存</FieldDescription>
           ) : null}
         </Field>
       </FieldGroup>
-      <PocketError
+      <PocketInlineError
         message={
           action.error ||
           (dirty && attemptedAmount && !action.busy
@@ -815,56 +874,56 @@ function DraftPocketForm({
         open={titleOpen}
         dismissible={!action.busy}
         onOpenChange={(open) => {
-          if (!open && !action.busy) {
-            setTitleDraft(null);
-            action.clearError();
-            onTitleClose();
-          }
+          if (!open) closeTitleDrawer();
         }}
       >
-        <DrawerContent className="overflow-clip">
+        <DrawerContent className="overflow-clip sm:mx-auto sm:max-w-lg">
           <DrawerHeader className="shrink-0">
             <DrawerTitle>修改聚餐名称</DrawerTitle>
             <DrawerDescription className="sr-only">
               修改当前 Pocket 的聚餐名称
             </DrawerDescription>
           </DrawerHeader>
-          <div className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2">
-            <FieldGroup className="gap-3">
-              <Field>
-                <FieldLabel htmlFor="draft-title">聚餐名称</FieldLabel>
-                <Input
-                  id="draft-title"
-                  value={title}
-                  maxLength={100}
-                  disabled={action.busy}
-                  onChange={(event) => {
-                    action.clearError();
-                    setTitleDraft(event.target.value);
-                  }}
-                />
-              </Field>
-            </FieldGroup>
-            <PocketError
-              message={action.error}
-              retry={action.pending ? action.recover : undefined}
-            />
-          </div>
-          <DrawerFooter>
-            <Button
-              disabled={action.busy || !title.trim()}
-              onClick={() => {
-                if (title.trim() === pocket.title) {
-                  setTitleDraft(null);
-                  onTitleClose();
-                  return;
-                }
-                void save("title", title.trim());
-              }}
+          <form onSubmit={submitTitle} className="flex min-h-0 flex-1 flex-col">
+            <div
+              data-vaul-no-drag
+              className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2"
             >
-              完成
-            </Button>
-          </DrawerFooter>
+              <FieldGroup className="gap-3">
+                <Field>
+                  <FieldLabel htmlFor="draft-title">聚餐名称</FieldLabel>
+                  <Input
+                    id="draft-title"
+                    value={title}
+                    maxLength={100}
+                    disabled={action.busy}
+                    onChange={(event) => {
+                      action.clearError();
+                      setTitleDraft(event.target.value);
+                    }}
+                  />
+                </Field>
+              </FieldGroup>
+              <PocketInlineError
+                message={action.error}
+                retry={action.pending ? action.recover : undefined}
+              />
+            </div>
+            <DrawerFooter className="border-t">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={action.busy}
+                onClick={closeTitleDrawer}
+              >
+                取消
+              </Button>
+              <Button type="submit" disabled={action.busy || !title.trim()}>
+                {action.busy ? <Spinner data-icon="inline-start" /> : null}
+                完成
+              </Button>
+            </DrawerFooter>
+          </form>
         </DrawerContent>
       </Drawer>
     </div>
@@ -899,7 +958,7 @@ function ConfirmPocketPayment({
       }}
       dismissible={!action.busy}
     >
-      <DrawerContent className="overflow-clip">
+      <DrawerContent className="overflow-clip sm:mx-auto sm:max-w-lg">
         <DrawerHeader className="shrink-0">
           <DrawerTitle>{returning ? "退回待付款" : "核对实际到账"}</DrawerTitle>
           <DrawerDescription className="sr-only">
@@ -908,10 +967,14 @@ function ConfirmPocketPayment({
               : "请核对支付账单中的付款人、金额和付款标识码"}
           </DrawerDescription>
         </DrawerHeader>
-        <div className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2">
-          <PocketError
-            message={result.error || action.error}
-            retry={action.pending ? action.recover : result.refresh}
+        <div
+          data-vaul-no-drag
+          className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-2"
+        >
+          <PocketError message={result.error} retry={result.refresh} />
+          <PocketInlineError
+            message={action.error}
+            retry={action.pending ? action.recover : undefined}
           />
           {!bill && !result.error ? <PocketLoading /> : null}
           {bill ? (
@@ -930,7 +993,9 @@ function ConfirmPocketPayment({
                         <Avatar className="size-6 shrink-0">
                           <AvatarImage src={bill.payer.avatarUrl} alt="" />
                           <AvatarFallback>
-                            {bill.payer.name.slice(0, 1)}
+                            {Array.from(bill.payer.name)[0] || (
+                              <RiUser3Line className="size-4" />
+                            )}
                           </AvatarFallback>
                         </Avatar>
                         <span className="min-w-0 break-words text-right font-medium">
@@ -959,7 +1024,7 @@ function ConfirmPocketPayment({
                           aria-hidden="true"
                         />
                       )}
-                      {bill.channel === "wechat" ? "微信" : "支付宝"}
+                      {bill.channel === "wechat" ? "微信支付" : "支付宝"}
                     </dd>
                   </div>
                 ) : null}
@@ -980,9 +1045,27 @@ function ConfirmPocketPayment({
                     <span className="break-all text-right font-mono font-semibold tabular-nums">
                       {bill.verifyCode}
                     </span>
-                    <CopyButton value={bill.verifyCode} label="付款标识码" />
+                    {bill.verifyCode ? (
+                      <CopyButton value={bill.verifyCode} label="付款标识码" />
+                    ) : null}
                   </dd>
                 </div>
+                {bill.serialNumber ? (
+                  <div className="flex min-h-10 items-center justify-between gap-4 py-1.5">
+                    <dt className="shrink-0 text-sm text-muted-foreground">
+                      支付流水号
+                    </dt>
+                    <dd className="flex min-w-0 items-center justify-end gap-1 text-sm">
+                      <span className="break-all text-right font-mono font-medium tabular-nums">
+                        {bill.serialNumber}
+                      </span>
+                      <CopyButton
+                        value={bill.serialNumber}
+                        label="支付流水号"
+                      />
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
               <FieldGroup className="gap-3">
                 <Field
@@ -1031,8 +1114,17 @@ function ConfirmPocketPayment({
             </>
           ) : null}
         </div>
-        <DrawerFooter className="pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <DrawerFooter className="border-t">
           <Button
+            type="button"
+            variant="outline"
+            disabled={action.busy}
+            onClick={onClose}
+          >
+            取消
+          </Button>
+          <Button
+            variant={returning ? "destructive" : "default"}
             disabled={
               action.busy ||
               Boolean(result.error) ||
@@ -1059,6 +1151,7 @@ function ConfirmPocketPayment({
               )
             }
           >
+            {action.busy ? <Spinner data-icon="inline-start" /> : null}
             {returning ? "确认未到账，退回待付" : "确认已到账"}
           </Button>
         </DrawerFooter>

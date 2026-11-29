@@ -11,6 +11,7 @@ import {
 import { useMobileRouter as useRouter } from "@/components/mobile-navigation-feedback";
 import {
   RiCheckboxCircleLine,
+  RiDeleteBinLine,
   RiStore2Line,
   RiUpload2Line,
 } from "@remixicon/react";
@@ -199,11 +200,13 @@ export function StoreCreateDialog({
     }
   }
 
+  const busy = submitting || uploading;
+
   return (
-    <Drawer open={open} onOpenChange={handleOpenChange}>
+    <Drawer open={open} dismissible={!busy} onOpenChange={handleOpenChange}>
       {children ? <DrawerTrigger asChild>{children}</DrawerTrigger> : null}
-      <DrawerContent className="max-h-[88dvh] overflow-clip">
-        <DrawerHeader className="shrink-0 text-left">
+      <DrawerContent>
+        <DrawerHeader className="shrink-0">
           <DrawerTitle>创建店铺</DrawerTitle>
           <DrawerDescription className="sr-only">
             填写并保存店铺资料
@@ -212,39 +215,66 @@ export function StoreCreateDialog({
 
         <form
           id="mobile-store-create-dialog-form"
+          data-vaul-no-drag
           className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-4"
           noValidate
           onSubmit={handleSubmit}
         >
           <FieldGroup>
-            <Field>
+            <Field data-invalid={Boolean(logoError)}>
               <FieldLabel>店铺 Logo</FieldLabel>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
                 <Avatar className="size-16 rounded-lg border">
                   <AvatarImage src={logoUrl} alt="店铺 Logo 预览" />
                   <AvatarFallback className="rounded-lg">
-                    <RiStore2Line className="size-6" />
+                    <RiStore2Line className="size-6" aria-hidden="true" />
                   </AvatarFallback>
                 </Avatar>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
+                <div
+                  role="group"
+                  aria-label="店铺 Logo 操作"
+                  className="flex min-w-0 flex-wrap items-center gap-2"
                 >
-                  {uploading ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <RiUpload2Line data-icon="inline-start" />
-                  )}
-                  {logoUrl ? "更换 Logo" : "上传 Logo"}
-                </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    disabled={busy}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    {uploading ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <RiUpload2Line
+                        data-icon="inline-start"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {logoUrl ? "更换 Logo" : "上传 Logo"}
+                  </Button>
+                  {logoUrl ? (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon-touch"
+                      aria-label="移除店铺 Logo"
+                      title="移除 Logo"
+                      disabled={busy}
+                      onClick={() => {
+                        setLogoUrl("");
+                        setLogoError(null);
+                      }}
+                    >
+                      <RiDeleteBinLine aria-hidden="true" />
+                    </Button>
+                  ) : null}
+                </div>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"
+                  disabled={busy}
                   onChange={handleLogoChange}
                 />
               </div>
@@ -263,9 +293,10 @@ export function StoreCreateDialog({
                 value={name}
                 maxLength={100}
                 autoComplete="organization"
+                disabled={busy}
                 aria-required="true"
                 aria-invalid={Boolean(fieldErrors.name)}
-                aria-errormessage={
+                aria-describedby={
                   fieldErrors.name
                     ? "mobile-dialog-store-name-error"
                     : undefined
@@ -288,9 +319,10 @@ export function StoreCreateDialog({
                 maxLength={200}
                 rows={3}
                 autoComplete="street-address"
+                disabled={busy}
                 aria-required="true"
                 aria-invalid={Boolean(fieldErrors.address)}
-                aria-errormessage={
+                aria-describedby={
                   fieldErrors.address
                     ? "mobile-dialog-store-address-error"
                     : undefined
@@ -313,15 +345,27 @@ export function StoreCreateDialog({
 
         <DrawerFooter className="border-t">
           <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            disabled={busy}
+            onClick={() => handleOpenChange(false)}
+          >
+            取消
+          </Button>
+          <Button
             type="submit"
             form="mobile-store-create-dialog-form"
             size="lg"
-            disabled={submitting || uploading}
+            disabled={busy}
           >
             {submitting ? (
               <Spinner data-icon="inline-start" />
             ) : (
-              <RiCheckboxCircleLine data-icon="inline-start" />
+              <RiCheckboxCircleLine
+                data-icon="inline-start"
+                aria-hidden="true"
+              />
             )}
             {submitting ? "正在创建" : "创建店铺"}
           </Button>

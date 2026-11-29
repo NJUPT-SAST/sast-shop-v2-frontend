@@ -183,6 +183,8 @@ export function ProductTemplateManager({
   >(undefined);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [categoryBusy, setCategoryBusy] = useState(false);
+  const [deleteCategoryTarget, setDeleteCategoryTarget] =
+    useState<ProductCategory | null>(null);
   const [keyword, setKeyword] = useState("");
   const normalizedQuery = query.trim();
   useEffect(() => {
@@ -317,6 +319,7 @@ export function ProductTemplateManager({
   const {
     items: templates,
     setItems: setTemplates,
+    currentPage,
     loadingMore,
     loadMoreError,
     hasMore,
@@ -725,7 +728,7 @@ export function ProductTemplateManager({
             <SelectTrigger
               id="template-store"
               aria-label="当前店铺"
-              className="h-9 min-w-0 flex-1 rounded-full border-transparent bg-secondary/75 px-3 text-sm font-semibold shadow-none"
+              className="h-11 min-w-0 flex-1 rounded-full border-transparent bg-secondary/75 px-3 text-sm font-semibold shadow-none"
             >
               <span className="flex min-w-0 items-center gap-1.5">
                 <RiStore2Line
@@ -762,7 +765,7 @@ export function ProductTemplateManager({
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 shrink-0 rounded-full px-3 text-xs"
+              className="h-11 shrink-0 rounded-full px-3 text-xs"
             >
               新店铺
             </Button>
@@ -773,7 +776,7 @@ export function ProductTemplateManager({
               type="button"
               size="sm"
               disabled={storesLoading}
-              className="h-9 shrink-0 rounded-full px-3 text-xs"
+              className="h-11 shrink-0 rounded-full px-3 text-xs"
               aria-label="新建模板"
               onClick={openCreateDrawer}
             >
@@ -811,13 +814,13 @@ export function ProductTemplateManager({
             role="group"
             aria-label="分类筛选"
           >
-            <div className="sticky top-14 flex flex-col md:top-13">
+            <div className="app-scrollbar sticky top-14 flex max-h-[calc(100dvh-var(--mobile-safe-top)-9.5rem)] flex-col overflow-y-auto md:top-13">
               {categoriesLoading ? (
                 <div aria-hidden="true" className="flex flex-col py-2">
                   {Array.from({ length: 4 }, (_, index) => (
                     <div
                       key={index}
-                      className="flex min-h-12 items-center justify-center px-3"
+                      className="flex min-h-12 shrink-0 items-center justify-center px-3"
                     >
                       <Skeleton className="h-3.5 w-10" />
                     </div>
@@ -828,7 +831,7 @@ export function ProductTemplateManager({
                   <button
                     type="button"
                     aria-pressed={listFilter === "all"}
-                    className={`relative flex min-h-12 w-full cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`relative flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       listFilter === "all"
                         ? "bg-background font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-r before:bg-primary"
                         : "text-muted-foreground hover:text-foreground"
@@ -850,7 +853,7 @@ export function ProductTemplateManager({
                         key={root.id}
                         type="button"
                         aria-pressed={active}
-                        className={`relative flex min-h-12 w-full cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        className={`relative flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           active
                             ? "bg-background font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-r before:bg-primary"
                             : "text-muted-foreground hover:text-foreground"
@@ -873,7 +876,7 @@ export function ProductTemplateManager({
                     <button
                       type="button"
                       aria-pressed={listFilter === "uncategorized"}
-                      className={`relative flex min-h-12 w-full cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      className={`relative flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center px-2 py-2.5 text-center text-xs leading-4 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         listFilter === "uncategorized"
                           ? "bg-background font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-r before:bg-primary"
                           : "text-muted-foreground hover:text-foreground"
@@ -911,7 +914,7 @@ export function ProductTemplateManager({
               <Button
                 type="button"
                 size="sm"
-                className="h-7 shrink-0 snap-start px-2.5 text-xs"
+                className="relative h-auto min-h-9 shrink-0 snap-start px-2.5 text-xs after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']"
                 aria-pressed={listFilter === selectedListRootId}
                 variant={
                   listFilter === selectedListRootId ? "secondary" : "ghost"
@@ -931,7 +934,7 @@ export function ProductTemplateManager({
                   key={child.id}
                   type="button"
                   size="sm"
-                  className="h-7 shrink-0 snap-start px-2.5 text-xs"
+                  className="relative h-auto min-h-9 shrink-0 snap-start px-2.5 text-xs after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']"
                   aria-pressed={listFilter === child.id}
                   variant={listFilter === child.id ? "secondary" : "ghost"}
                   onClick={() => {
@@ -1023,13 +1026,9 @@ export function ProductTemplateManager({
               loading={loadingMore}
               error={loadMoreError}
               hasItems={totalCount > 0}
+              showEndMessage={currentPage > 1}
               onLoadMore={() => void loadMore()}
               loadingFallback={<TemplateLoadingSkeletons />}
-              endMessage={
-                keyword
-                  ? `搜索完成，共找到 ${totalCount} 个商品模板`
-                  : `已经到底，共 ${templates.length} 个商品模板`
-              }
               endMessageClassName="pt-4"
             />
           ) : null}
@@ -1038,6 +1037,7 @@ export function ProductTemplateManager({
 
       <Drawer
         open={drawerOpen}
+        dismissible={!submitting && !imageUploading && !scanningBarcode}
         onOpenChange={(open) => {
           if (
             !submittingRef.current &&
@@ -1049,8 +1049,8 @@ export function ProductTemplateManager({
           }
         }}
       >
-        <DrawerContent className="max-h-[88dvh] overflow-clip">
-          <DrawerHeader className="shrink-0 text-left">
+        <DrawerContent>
+          <DrawerHeader className="shrink-0">
             <DrawerTitle>
               {editingTemplate || requestedEditId
                 ? "编辑商品模板"
@@ -1066,15 +1066,17 @@ export function ProductTemplateManager({
               {editLoadStatus === "loading" ? (
                 <TemplateEditorSkeleton />
               ) : (
-                <LoadFailure
-                  surface="plain"
-                  title="商品模板详情加载失败"
-                  description="暂时无法读取这个商品模板，请重新加载"
-                  onRetry={() => {
-                    if (requestedEditId)
-                      void loadRequestedTemplate(requestedEditId);
-                  }}
-                />
+                <div data-vaul-no-drag className="px-4 py-6">
+                  <LoadFailure
+                    surface="plain"
+                    title="商品模板详情加载失败"
+                    description="暂时无法读取这个商品模板，请重新加载"
+                    onRetry={() => {
+                      if (requestedEditId)
+                        void loadRequestedTemplate(requestedEditId);
+                    }}
+                  />
+                </div>
               )}
               <DrawerFooter className="border-t">
                 <Button
@@ -1100,6 +1102,7 @@ export function ProductTemplateManager({
 
               <form
                 id="product-template-form"
+                data-vaul-no-drag
                 className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-4"
                 noValidate
                 onSubmit={(event) =>
@@ -1168,7 +1171,7 @@ export function ProductTemplateManager({
                   onCancelCategoryCreate={() =>
                     setCategoryCreateParentId(undefined)
                   }
-                  onDeleteCategory={async () => {
+                  onDeleteCategory={() => {
                     const categoryId = form.getValues("categoryId");
                     if (
                       !activeStoreId ||
@@ -1179,38 +1182,10 @@ export function ProductTemplateManager({
                       )
                     )
                       return;
-                    setCategoryBusy(true);
-                    try {
-                      await deleteProductCategory(
-                        { storeId: activeStoreId, categoryId },
-                        serviceOptions,
-                      );
-                      const next = await listProductCategories(
-                        activeStoreId,
-                        serviceOptions,
-                      );
-                      setCategories(next.categories);
-                      if (
-                        selectedStoreId === activeStoreId &&
-                        listFilter === categoryId
-                      ) {
-                        setListSelection(null);
-                      }
-                      void listCategories.refresh();
-                      setCategoryRootId("");
-                      form.setValue("categoryId", "", {
-                        shouldValidate: true,
-                        shouldDirty: true,
-                      });
-                    } catch (caught) {
-                      toast.error(
-                        caught instanceof Error
-                          ? caught.message
-                          : "分类删除失败",
-                      );
-                    } finally {
-                      setCategoryBusy(false);
-                    }
+                    const target = categories.find(
+                      (category) => category.id === categoryId,
+                    );
+                    if (target) setDeleteCategoryTarget(target);
                   }}
                   categoryBusy={categoryBusy}
                   lockStore={Boolean(editingTemplate)}
@@ -1249,7 +1224,10 @@ export function ProductTemplateManager({
                       setDeleteConfirmOpen(true);
                     }}
                   >
-                    <RiDeleteBinLine data-icon="inline-start" />
+                    <RiDeleteBinLine
+                      data-icon="inline-start"
+                      aria-hidden="true"
+                    />
                     删除模板
                   </Button>
                 ) : null}
@@ -1279,14 +1257,90 @@ export function ProductTemplateManager({
       </Drawer>
 
       <Drawer
-        open={deleteConfirmOpen}
+        open={Boolean(deleteCategoryTarget)}
+        dismissible={!categoryBusy}
         onOpenChange={(open) => {
+          if (!open && !categoryBusy) setDeleteCategoryTarget(null);
+        }}
+      >
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>删除商品分类？</DrawerTitle>
+            <DrawerDescription>
+              确定删除分类「{deleteCategoryTarget?.name ?? ""}」吗？删除后无法恢复。
+            </DrawerDescription>
+          </DrawerHeader>
+          <DrawerFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={categoryBusy}
+              onClick={() => setDeleteCategoryTarget(null)}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="lg"
+              disabled={categoryBusy}
+              onClick={async () => {
+                if (!activeStoreId || !deleteCategoryTarget || categoryBusy)
+                  return;
+                const categoryId = deleteCategoryTarget.id;
+                setCategoryBusy(true);
+                try {
+                  await deleteProductCategory(
+                    { storeId: activeStoreId, categoryId },
+                    serviceOptions,
+                  );
+                  const next = await listProductCategories(
+                    activeStoreId,
+                    serviceOptions,
+                  );
+                  setCategories(next.categories);
+                  if (
+                    selectedStoreId === activeStoreId &&
+                    listFilter === categoryId
+                  ) {
+                    setListSelection(null);
+                  }
+                  void listCategories.refresh();
+                  setCategoryRootId("");
+                  form.setValue("categoryId", "", {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                  setDeleteCategoryTarget(null);
+                  toast.success("分类已删除");
+                } catch (caught) {
+                  toast.error(
+                    caught instanceof Error ? caught.message : "分类删除失败",
+                  );
+                } finally {
+                  setCategoryBusy(false);
+                }
+              }}
+            >
+              {categoryBusy ? <Spinner /> : null}
+              删除
+            </Button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+
+      <Drawer
+        open={deleteConfirmOpen}
+        dismissible={!deleting}
+        onOpenChange={(open) => {
+          if (deleting) return;
           setDeleteConfirmOpen(open);
           if (!open) setDeleteError(null);
         }}
       >
-        <DrawerContent className="overflow-clip">
-          <DrawerHeader className="text-left">
+        <DrawerContent>
+          <DrawerHeader>
             <DrawerTitle>删除商品模板？</DrawerTitle>
             <DrawerDescription>
               删除后无法恢复，已上架的现货不会受影响。
@@ -1302,6 +1356,7 @@ export function ProductTemplateManager({
               type="button"
               variant="outline"
               size="lg"
+              disabled={deleting}
               onClick={() => setDeleteConfirmOpen(false)}
             >
               取消
@@ -1334,13 +1389,13 @@ function TemplateLoadingSkeletons() {
         <div
           key={index}
           aria-hidden="true"
-          className="flex items-start gap-2.5 rounded-xl border bg-card p-3"
+          className="flex items-start gap-3 rounded-lg border bg-card p-3"
         >
-          <Skeleton className="size-14 shrink-0 rounded-lg" />
+          <Skeleton className="size-10 shrink-0 rounded-lg" />
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <Skeleton className="h-4 w-3/5" />
-              <Skeleton className="h-5 w-10 rounded-full" />
+              <Skeleton className="h-5 w-12 rounded-md" />
             </div>
             <Skeleton className="h-3.5 w-4/5" />
             <Skeleton className="h-3.5 w-2/5" />
@@ -1354,11 +1409,12 @@ function TemplateLoadingSkeletons() {
 function TemplateEditorSkeleton() {
   return (
     <div
+      data-vaul-no-drag
       className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-4"
       role="status"
       aria-label="正在加载商品模板详情"
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5" aria-hidden="true">
         {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className="flex flex-col gap-3">
             <Skeleton className="h-4 w-1/3" />
@@ -1400,7 +1456,7 @@ function TemplateItem({
             <ItemTitle className="min-w-0 truncate leading-5">
               {template.title}
             </ItemTitle>
-            <Badge variant="secondary" className="shrink-0">
+            <Badge variant="secondary" className="shrink-0 tabular-nums">
               {formatPrice(template.priceCents)}
             </Badge>
           </div>
@@ -1417,7 +1473,10 @@ function TemplateItem({
           ) : null}
         </ItemContent>
         <ItemActions className="self-center">
-          <RiEditLine className="size-4 text-muted-foreground" />
+          <RiEditLine
+            className="size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
         </ItemActions>
       </button>
     </Item>
@@ -1620,7 +1679,7 @@ function TemplateFields({
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="destructive-text"
                     disabled={categoryBusy}
                     onClick={onDeleteCategory}
                   >
@@ -1629,9 +1688,11 @@ function TemplateFields({
                 ) : null}
               </div>
               {categoryCreateOpen ? (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Input
                     aria-label="新分类名称"
+                    className="min-w-0 flex-1"
+                    disabled={categoryBusy}
                     value={newCategoryName}
                     onChange={(event) =>
                       onNewCategoryNameChange(event.target.value)
@@ -1652,6 +1713,7 @@ function TemplateFields({
                     type="button"
                     size="sm"
                     variant="ghost"
+                    disabled={categoryBusy}
                     onClick={onCancelCategoryCreate}
                   >
                     取消
@@ -1769,6 +1831,7 @@ function TemplateFields({
                 type="text"
                 inputMode="decimal"
                 enterKeyHint="next"
+                className="tabular-nums"
                 aria-invalid={fieldState.invalid}
                 aria-describedby={
                   fieldState.invalid

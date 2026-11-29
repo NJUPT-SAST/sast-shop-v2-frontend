@@ -23,6 +23,11 @@ import {
 } from "@sast-shop/api";
 import { formatPrice, parseYuanToCents } from "@sast-shop/domain";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@workspace/ui/components/alert";
+import {
   Avatar,
   AvatarFallback,
   AvatarImage,
@@ -53,6 +58,7 @@ import {
 } from "@workspace/ui/components/responsive-dialog";
 import { toast } from "sonner";
 import { Spinner } from "@workspace/ui/components/spinner";
+import { useChecklistTransition } from "@workspace/ui/hooks/use-checklist-transition";
 import { cn } from "@workspace/ui/lib/utils";
 
 import { ManagedImage } from "@/components/managed-image";
@@ -146,6 +152,12 @@ function DistributingTaskViewContent({
   const [submitting, setSubmitting] = useState(false);
   const [savingPrice, setSavingPrice] = useState(false);
   const [assigningIds, setAssigningIds] = useState<Set<string>>(new Set());
+  const {
+    containerRef: checklistContainerRef,
+    announcement: checklistAnnouncement,
+    getItemProps,
+    runTransition,
+  } = useChecklistTransition();
 
   const serviceOptions = {
     dataSource,
@@ -218,6 +230,58 @@ function DistributingTaskViewContent({
     }
   };
 
+  const applyRequesterDistribution = (
+    item: DistributingTaskItem,
+    requester: DistributingRequester,
+    distributedQuantity: number,
+    assignmentUpdatedAt: string | null,
+    closeDialog: boolean,
+    refreshed: DistributingTaskDetail | null,
+  ) => {
+    const nextDistributedQuantity =
+      distributedQuantity === -1 ? null : distributedQuantity;
+    const wasComplete = isDistributionItemComplete(item);
+    const willBeComplete = isDistributionItemComplete({
+      ...item,
+      requesters: item.requesters.map((candidate) =>
+        candidate.errandTaskAssignmentId !== requester.errandTaskAssignmentId
+          ? candidate
+          : { ...candidate, distributedQuantity: nextDistributedQuantity },
+      ),
+    });
+    const commit = () => {
+      setAssigningIds((prev) => {
+        const next = new Set(prev);
+        next.delete(requester.errandTaskAssignmentId);
+        return next;
+      });
+      updateRequester(
+        item.errandTaskItemId,
+        requester.errandTaskAssignmentId,
+        distributedQuantity,
+        assignmentUpdatedAt,
+      );
+      if (refreshed) {
+        applyRefreshedDetail(refreshed);
+      }
+      if (closeDialog) {
+        setDialog({ type: "none" });
+      }
+    };
+
+    if (wasComplete !== willBeComplete) {
+      runTransition(commit, {
+        activeItemId: item.errandTaskItemId,
+        itemCount: items.length,
+        announcement: willBeComplete
+          ? `已将${item.title}移至已分发`
+          : `已将${item.title}移回待分发`,
+      });
+    } else {
+      commit();
+    }
+  };
+
   const handleSaveAssignment = async (
     item: DistributingTaskItem,
     requester: DistributingRequester,
@@ -245,24 +309,25 @@ function DistributingTaskViewContent({
         },
         serviceOptions,
       );
-      updateRequester(
-        item.errandTaskItemId,
-        requester.errandTaskAssignmentId,
-        distributedQuantity,
-        saved.assignmentUpdatedAt ?? requester.assignmentUpdatedAt,
-      );
+      let refreshed: DistributingTaskDetail | null = null;
       if (dataSource === "local") {
         try {
-          const refreshed = await getDistributingTaskDetail(
+          refreshed = await getDistributingTaskDetail(
             detail.taskId,
             serviceOptions,
           );
-          applyRefreshedDetail(refreshed);
         } catch {
           toast.warning("结果已保存，但状态刷新失败，请重新进入任务");
         }
       }
-      setDialog({ type: "none" });
+      applyRequesterDistribution(
+        item,
+        requester,
+        distributedQuantity,
+        saved.assignmentUpdatedAt ?? requester.assignmentUpdatedAt,
+        true,
+        refreshed,
+      );
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "保存失败，请稍后再试",
@@ -270,6 +335,7 @@ function DistributingTaskViewContent({
     } finally {
       assigningRef.current = false;
       setAssigningIds((prev) => {
+        if (!prev.has(key)) return prev;
         const next = new Set(prev);
         next.delete(key);
         return next;
@@ -303,23 +369,25 @@ function DistributingTaskViewContent({
         },
         serviceOptions,
       );
-      updateRequester(
-        item.errandTaskItemId,
-        requester.errandTaskAssignmentId,
-        -1,
-        saved.assignmentUpdatedAt ?? requester.assignmentUpdatedAt,
-      );
+      let refreshed: DistributingTaskDetail | null = null;
       if (dataSource === "local") {
         try {
-          const refreshed = await getDistributingTaskDetail(
+          refreshed = await getDistributingTaskDetail(
             detail.taskId,
             serviceOptions,
           );
-          applyRefreshedDetail(refreshed);
         } catch {
           toast.warning("结果已撤销，但状态刷新失败，请重新进入任务");
         }
       }
+      applyRequesterDistribution(
+        item,
+        requester,
+        -1,
+        saved.assignmentUpdatedAt ?? requester.assignmentUpdatedAt,
+        false,
+        refreshed,
+      );
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "撤销失败，请稍后再试",
@@ -327,6 +395,7 @@ function DistributingTaskViewContent({
     } finally {
       assigningRef.current = false;
       setAssigningIds((prev) => {
+        if (!prev.has(key)) return prev;
         const next = new Set(prev);
         next.delete(key);
         return next;
@@ -523,7 +592,7 @@ function DistributingTaskViewContent({
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline gap-2">
           <h2 className="text-sm font-semibold">{groupLabel}</h2>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs tabular-nums text-muted-foreground">
             {list.length} 种商品
           </span>
         </div>
@@ -538,6 +607,9 @@ function DistributingTaskViewContent({
                   setExpandedItemId(open ? item.errandTaskItemId : null)
                 }
                 className="rounded-lg border bg-card overflow-hidden"
+                {...(mode === "distributing"
+                  ? getItemProps(item.errandTaskItemId)
+                  : {})}
               >
                 <div className="relative isolate flex items-center gap-3 p-3">
                   <CollapsibleTrigger
@@ -548,6 +620,7 @@ function DistributingTaskViewContent({
                   />
                   <ManagedImage
                     fit="contain"
+                    loading="eager"
                     src={item.imageUrl}
                     alt={item.title}
                     className="pointer-events-none size-14 shrink-0 rounded-lg"
@@ -566,7 +639,7 @@ function DistributingTaskViewContent({
                             size="xs"
                             variant="outline"
                             className={cn(
-                              "h-8 rounded-full px-2.5 text-xs tabular-nums md:h-7",
+                              "relative h-8 rounded-full px-2.5 text-xs tabular-nums after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-[''] md:h-7",
                               item.actualUnitPriceCents == null &&
                                 "border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 hover:text-primary",
                             )}
@@ -612,7 +685,7 @@ function DistributingTaskViewContent({
                     <div className="flex -space-x-2">
                       {item.requesters.slice(0, 3).map((r) => (
                         <Avatar
-                          key={r.purchaserId}
+                          key={r.errandTaskAssignmentId}
                           className="size-6 border-2 border-card text-foreground"
                         >
                           <AvatarImage
@@ -620,12 +693,13 @@ function DistributingTaskViewContent({
                             alt={r.purchaserName}
                           />
                           <AvatarFallback className="text-xs">
-                            {r.purchaserName[0]}
+                            {Array.from(r.purchaserName)[0] || "?"}
                           </AvatarFallback>
                         </Avatar>
                       ))}
                     </div>
                     <RiArrowDownSLine
+                      aria-hidden="true"
                       className={cn(
                         "size-4 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
                         isExpanded && "rotate-180",
@@ -638,13 +712,6 @@ function DistributingTaskViewContent({
                   id={`distributing-item-${item.errandTaskItemId}`}
                 >
                   <div className="border-t px-3">
-                    {mode === "pending_distributing" &&
-                      (item.purchasedQuantity == null ||
-                      item.purchasedQuantity === 0 ? (
-                        <div className="mb-3 mt-3">
-                          <Badge variant="neutral">未采购</Badge>
-                        </div>
-                      ) : null)}
                     <div className="flex flex-col divide-y">
                       {item.requesters.map((requester) => (
                         <RequesterRow
@@ -707,7 +774,7 @@ function DistributingTaskViewContent({
   /* eslint-enable react-hooks/refs */
 
   return (
-    <div className="flex flex-1 flex-col gap-5 py-5">
+    <div className="flex flex-1 flex-col gap-5 pt-4 pb-0">
       <MobileHeaderActions>
         <Button
           type="button"
@@ -734,12 +801,12 @@ function DistributingTaskViewContent({
       </section>
 
       {taskNeedsVerification ? (
-        <p
-          role="status"
-          className="rounded-lg border px-3 py-2 text-sm text-muted-foreground"
-        >
-          任务状态待核实，请重新进入任务查看最新结果后再操作。
-        </p>
+        <Alert role="status">
+          <AlertTitle>任务状态待核实</AlertTitle>
+          <AlertDescription>
+            请重新进入任务查看最新结果后再操作。
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {mode === "pending_distributing" && (
@@ -759,6 +826,7 @@ function DistributingTaskViewContent({
                 }
                 type="text"
                 inputMode="decimal"
+                className="tabular-nums"
                 value={packagingFee}
                 onChange={(e) => {
                   if (MONEY_PATTERN.test(e.target.value)) {
@@ -780,9 +848,17 @@ function DistributingTaskViewContent({
         </section>
       )}
 
-      {mode === "distributing" && renderItemList(undistributed, "待分发")}
-      {mode === "distributing" && renderItemList(distributed, "已分发")}
-      {mode === "pending_distributing" && renderItemList(items, "采购商品")}
+      {mode === "distributing" ? (
+        <div ref={checklistContainerRef} className="flex flex-col gap-5">
+          <p role="status" className="sr-only">
+            {checklistAnnouncement}
+          </p>
+          {renderItemList(undistributed, "待分发")}
+          {renderItemList(distributed, "已分发")}
+        </div>
+      ) : (
+        renderItemList(items, "采购商品")
+      )}
 
       <MobileFixedFooter>
         {mode === "pending_distributing" ? (
@@ -796,7 +872,7 @@ function DistributingTaskViewContent({
               assigningIds.size > 0 ||
               taskNeedsVerification
             }
-            className="h-12 w-full"
+            className="h-12 w-full tabular-nums"
             onClick={() => setDialog({ type: "confirm_start" })}
           >
             {allPricesSet
@@ -812,7 +888,7 @@ function DistributingTaskViewContent({
               submitting ||
               taskNeedsVerification
             }
-            className="h-12 w-full"
+            className="h-12 w-full tabular-nums"
             onClick={() => setDialog({ type: "confirm_finish" })}
           >
             {allDistributed
@@ -823,19 +899,24 @@ function DistributingTaskViewContent({
       </MobileFixedFooter>
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={!savingPrice}
         open={dialog.type === "edit_price"}
         onOpenChange={(open) => {
           if (!open && !savingPrice) setDialog({ type: "none" });
         }}
       >
-        <ResponsiveDialogContent className="max-h-[88dvh] overflow-clip px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>修改单价</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               {dialog.type === "edit_price" ? dialog.item.title : ""}
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="min-h-0 overflow-y-auto">
+          <div
+            data-vaul-no-drag
+            className="min-h-0 flex-1 overflow-y-auto px-4 pb-2"
+          >
             {dialog.type === "edit_price" &&
               (() => {
                 const isPriceValid = parseYuanToCents(dialog.draft) !== null;
@@ -858,6 +939,7 @@ function DistributingTaskViewContent({
                         id="distribution-unit-price"
                         type="text"
                         inputMode="decimal"
+                        className="tabular-nums"
                         aria-invalid={showPriceError}
                         aria-describedby={
                           showPriceError
@@ -918,17 +1000,19 @@ function DistributingTaskViewContent({
       </ResponsiveDialog>
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={assigningIds.size === 0}
         open={dialog.type === "partial_dist"}
         onOpenChange={(open) => {
           if (!open && assigningIds.size === 0) setDialog({ type: "none" });
         }}
       >
-        <ResponsiveDialogContent className="max-h-[88dvh] overflow-clip px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>部分分发</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription>
+            <ResponsiveDialogDescription className="tabular-nums">
               {dialog.type === "partial_dist"
-                ? `输入分发数量（1 ~ ${dialog.maxQuantity}）`
+                ? `1 ~ ${dialog.maxQuantity} 件`
                 : ""}
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
@@ -951,7 +1035,10 @@ function DistributingTaskViewContent({
                 : null;
             return (
               <>
-                <div className="min-h-0 overflow-y-auto">
+                <div
+                  data-vaul-no-drag
+                  className="min-h-0 flex-1 overflow-y-auto px-4 pb-2"
+                >
                   <Field data-invalid={Boolean(errorMessage)}>
                     <FieldLabel
                       htmlFor="partial-distribution-quantity"
@@ -962,6 +1049,7 @@ function DistributingTaskViewContent({
                     <Input
                       id="partial-distribution-quantity"
                       type="text"
+                      className="tabular-nums"
                       disabled={assigningIds.size > 0}
                       inputMode="numeric"
                       enterKeyHint="done"
@@ -1023,15 +1111,17 @@ function DistributingTaskViewContent({
       </ResponsiveDialog>
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={!submitting}
         open={dialog.type === "confirm_start"}
         onOpenChange={(open) => {
           if (!open && !submitting) setDialog({ type: "none" });
         }}
       >
-        <ResponsiveDialogContent className="px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>确认开始分发</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription>
+            <ResponsiveDialogDescription className="tabular-nums">
               开始分发后将无法修改商品单价，包装费为{" "}
               {formatPrice(parseYuanToCents(packagingFee) ?? 0)}。
             </ResponsiveDialogDescription>
@@ -1057,13 +1147,15 @@ function DistributingTaskViewContent({
       </ResponsiveDialog>
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={!submitting}
         open={dialog.type === "confirm_finish"}
         onOpenChange={(open) => {
           if (!open && !submitting) setDialog({ type: "none" });
         }}
       >
-        <ResponsiveDialogContent className="px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>确认分发完成</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               确认所有商品已分发完毕，将进入收款阶段。
@@ -1090,13 +1182,15 @@ function DistributingTaskViewContent({
       </ResponsiveDialog>
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={!submitting}
         open={dialog.type === "confirm_cancel"}
         onOpenChange={(open) => {
           if (!open && !submitting) setDialog({ type: "none" });
         }}
       >
-        <ResponsiveDialogContent className="px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>取消采购</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               确认取消此次采购任务？相关需求会回到待接单状态。
@@ -1169,7 +1263,12 @@ function RequesterRow({
               recorded ? (fullyDistributed ? true : "indeterminate") : false
             }
             disabled={disabled || (!recorded && !canDistributeAll)}
-            className={cn(saving && "invisible")}
+            className={cn(
+              saving && "invisible",
+              !saving &&
+                (recorded || canDistributeAll) &&
+                "disabled:opacity-100",
+            )}
             aria-label={`${requester.purchaserName}${recorded ? "撤销分发结果" : "全部分发"}`}
             onCheckedChange={() => {
               if (recorded) onRevoke();
@@ -1191,7 +1290,7 @@ function RequesterRow({
             alt={requester.purchaserName}
           />
           <AvatarFallback className="text-xs">
-            {Array.from(requester.purchaserName)[0]}
+            {Array.from(requester.purchaserName)[0] || "?"}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
@@ -1211,7 +1310,7 @@ function RequesterRow({
                 : `需 ${requester.quantity} 件`}
           </p>
           {!isDone && !isSkipped && availableQuantity < requester.quantity ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs tabular-nums text-muted-foreground">
               {availableQuantity > 0
                 ? `当前最多可分发 ${availableQuantity} 件`
                 : "暂无可分发数量"}
@@ -1227,7 +1326,7 @@ function RequesterRow({
                 type="button"
                 size="xs"
                 variant="outline"
-                className="h-9 rounded-full px-3 text-xs md:h-7"
+                className="relative h-9 rounded-full px-3 text-xs after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-[''] md:h-7"
                 aria-label={`${requester.purchaserName}部分分发`}
                 disabled={disabled}
                 onClick={onDistributePartial}
@@ -1239,7 +1338,7 @@ function RequesterRow({
               type="button"
               size="xs"
               variant="outline"
-              className="h-9 rounded-full px-3 text-xs text-muted-foreground md:h-7"
+              className="relative h-9 rounded-full px-3 text-xs text-muted-foreground after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-[''] md:h-7"
               aria-label={`${requester.purchaserName}不分发`}
               disabled={disabled}
               onClick={onSkip}
@@ -1252,7 +1351,7 @@ function RequesterRow({
             type="button"
             size="xs"
             variant="ghost"
-            className="h-9 shrink-0 rounded-full px-3 text-xs text-muted-foreground md:h-7"
+            className="relative h-9 shrink-0 rounded-full px-3 text-xs text-muted-foreground after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-[''] md:h-7"
             aria-label={`撤销${requester.purchaserName}的分发记录`}
             disabled={disabled}
             onClick={onRevoke}
@@ -1270,7 +1369,7 @@ export function DistributingTaskView(
 ) {
   return (
     <DistributingTaskViewContent
-      key={`${props.detail.taskId}:${props.detail.lifecycleRound ?? "1"}`}
+      key={`${props.detail.taskId}:${props.detail.lifecycleRound ?? "1"}:${props.mode}`}
       {...props}
     />
   );

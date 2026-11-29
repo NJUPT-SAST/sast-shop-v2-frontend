@@ -174,7 +174,7 @@ function ErrandDemandDetailContent({
 
   return (
     <>
-      <div className="flex flex-1 flex-col gap-4 py-6">
+      <div className="flex flex-1 flex-col gap-4 pt-4 pb-0">
         <section>
           <h1 className="text-xl font-semibold leading-7 md:text-2xl">
             {storeName}
@@ -248,38 +248,42 @@ function ErrandDemandDetailContent({
       </MobileFixedFooter>
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={!submitting}
         open={confirmOpen}
         onOpenChange={(open) => {
           if (!submitting) setConfirmOpen(open);
         }}
       >
-        <ResponsiveDialogContent className="px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-md">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-md">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>确认接单</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription className="leading-6">
+            <ResponsiveDialogDescription className="leading-6 tabular-nums">
               已选择 {formatErrandDisplayCount(totals.selectedRowCount)}{" "}
               行需求，确认后会生成你的采购任务；未选择的需求会继续留在跑腿大厅。
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
 
-          <div className="rounded-lg border bg-muted/30 p-3 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">商品金额</span>
-              <span className="font-medium text-primary">
-                {formatErrandDisplayPrice(totals.productAmountCents)}
-              </span>
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">跑腿费</span>
-              <span className="font-medium text-service-fee">
-                {formatErrandDisplayPrice(totals.serviceFeeCents)}
-              </span>
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-3 border-t pt-2">
-              <span className="text-muted-foreground">预计合计</span>
-              <span className="font-semibold text-primary">
-                {formatErrandDisplayPrice(totals.totalAmountCents)}
-              </span>
+          <div data-vaul-no-drag className="px-4">
+            <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">商品金额</span>
+                <span className="font-medium tabular-nums text-primary">
+                  {formatErrandDisplayPrice(totals.productAmountCents)}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">跑腿费</span>
+                <span className="font-medium tabular-nums text-service-fee">
+                  {formatErrandDisplayPrice(totals.serviceFeeCents)}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-3 border-t pt-2">
+                <span className="text-muted-foreground">预计合计</span>
+                <span className="font-semibold tabular-nums text-primary">
+                  {formatErrandDisplayPrice(totals.totalAmountCents)}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -392,7 +396,7 @@ function DemandProductGroup({
         </div>
       </div>
 
-      <FieldGroup className="gap-0 divide-y border-t px-3">
+      <FieldGroup className="gap-0 divide-y border-t">
         {group.requesters.map((requester) => (
           <RequesterRow
             key={requester.errandDemandItemId || requester.requesterId}
@@ -434,7 +438,7 @@ function RequesterRow({
       <FieldLabel
         htmlFor={checkboxId}
         className={cn(
-          "min-h-16 w-full items-center gap-3 px-2 py-3 text-left transition-colors motion-reduce:transition-none",
+          "min-h-16 w-full items-center gap-3 px-3 py-3 text-left transition-colors motion-reduce:transition-none",
           selected && "bg-primary/5",
           disabled
             ? "cursor-not-allowed text-muted-foreground"
@@ -458,7 +462,7 @@ function RequesterRow({
             {requester.requesterName.trim() ? (
               nameInitial(requester.requesterName)
             ) : (
-              <RiUser3Line className="size-4" />
+              <RiUser3Line className="size-4" aria-hidden="true" />
             )}
           </AvatarFallback>
         </Avatar>
@@ -472,6 +476,7 @@ function RequesterRow({
             ) : null}
             <span
               className={cn(
+                "tabular-nums",
                 requester.requesterName
                   ? "text-xs text-muted-foreground"
                   : "text-sm font-medium text-foreground",
@@ -480,13 +485,13 @@ function RequesterRow({
               {formatErrandDisplayCount(requester.quantity)} 件
             </span>
           </span>
-          <span className="mt-1 block text-xs text-muted-foreground">
+          <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
             截止 {formatDeadline(requester.deadline)}
           </span>
         </span>
 
         <span className="shrink-0 text-right">
-          <span className="block text-sm font-medium text-service-fee">
+          <span className="block text-sm font-medium tabular-nums text-service-fee">
             跑腿 {formatErrandDisplayPrice(rowServiceFeeCents)}
           </span>
         </span>

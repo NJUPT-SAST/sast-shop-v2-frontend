@@ -21,15 +21,21 @@ export default async function ErrandDemandDetailPage({
   const options = await getServerServiceOptions();
   let details: ErrandDemandDetailGroup[] = [];
   let storeName = "店铺需求";
+  let storeFound = false;
   let error: string | null = null;
 
   try {
     const result = await getErrandDemandDetail({ storeId }, options);
+    if (result.store) {
+      storeFound = true;
+      storeName = result.store.name;
+    }
     details = result.details;
-    storeName = result.store?.name ?? storeName;
   } catch {
     error = "跑腿需求详情暂不可用，请返回大厅后重试。";
   }
+
+  if (!error && !storeFound) notFound();
 
   return (
     <ErrandDemandDetail

@@ -24,6 +24,7 @@ import {
   type PocketSplit,
   type PocketUser,
 } from "@sast-shop/api";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
@@ -44,13 +45,14 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@workspace/ui/components/drawer";
+import { cn } from "@workspace/ui/lib/utils";
 import { pocketError, pocketMoney } from "@/lib/pocket";
 import { reconcilePocketSelections } from "@/lib/pocket-selection";
 import { useMobileKeyboard } from "@/hooks/use-mobile-keyboard";
 import { ManagedImage } from "../managed-image";
 import {
   PocketConsent,
-  PocketError,
+  PocketInlineError,
   PocketPerson,
   usePocketAction,
   usePocketOptions,
@@ -76,6 +78,7 @@ export function PocketMembersDrawer({
   const [dragOffset, setDragOffset] = useState(0);
   const drawerDrag = useRef<{ pointerId: number; startY: number } | null>(null);
   const suppressHandleClick = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -298,7 +301,11 @@ export function PocketMembersDrawer({
       setExpanded(true);
     } else if (offset <= -DRAWER_DRAG_THRESHOLD) {
       suppressHandleClick.current = true;
-      setExpanded(false);
+      if (expanded) {
+        setExpanded(false);
+      } else if (!action.busy) {
+        onClose();
+      }
     }
   }
 
@@ -311,10 +318,8 @@ export function PocketMembersDrawer({
       dismissible={!action.busy}
     >
       <DrawerContent
-        className={`max-h-[min(92dvh,calc(100dvh-var(--mobile-safe-top)-0.5rem))] overflow-clip sm:mx-auto sm:max-w-lg ${
-          keyboardOpen
-            ? "h-[var(--pocket-drawer-height)]"
-            : "h-[var(--pocket-drawer-height)]!"
+        className={`max-h-[min(92dvh,calc(100dvh-var(--mobile-safe-top,env(safe-area-inset-top,0px))-0.5rem))] overflow-clip sm:mx-auto sm:max-w-lg ${
+          keyboardOpen ? "h-auto" : "h-[var(--pocket-drawer-height)]!"
         }`}
         style={
           {
@@ -347,11 +352,7 @@ export function PocketMembersDrawer({
         <DrawerHeader className="shrink-0">
           <DrawerTitle>{preview ? "核对分摊金额" : "选择分摊人"}</DrawerTitle>
           <DrawerDescription
-            className={
-              (preview ? hasRoundingRemainder : matches.data?.length)
-                ? "text-center"
-                : "sr-only"
-            }
+            className={preview && hasRoundingRemainder ? undefined : "sr-only"}
           >
             {preview
               ? hasRoundingRemainder
@@ -367,6 +368,7 @@ export function PocketMembersDrawer({
                 搜索姓名
               </FieldLabel>
               <SearchInput
+                ref={searchInputRef}
                 id="pocket-member-search"
                 placeholder={
                   resolving ? "输入姓名，关联这位未识别的人" : "搜索姓名"
@@ -380,7 +382,7 @@ export function PocketMembersDrawer({
             </Field>
             {resolving ? (
               <div className="flex items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-0.5 text-xs">
-                <span className="min-w-0 truncate text-muted-foreground">
+                <span className="min-w-0 truncate tabular-nums text-muted-foreground">
                   正在确认第 {resolving.faceIndex + 1} 张人脸
                 </span>
                 <Button
@@ -396,12 +398,15 @@ export function PocketMembersDrawer({
             ) : null}
           </FieldGroup>
         ) : null}
-        <div className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
-          <PocketError
+        <div
+          data-vaul-no-drag
+          className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4"
+        >
+          <PocketInlineError
             message={action.error || currentSearchError}
             retry={action.pending ? action.recover : undefined}
           />
-          <PocketError
+          <PocketInlineError
             message={
               matches.error ? "合照候选暂不可用，你可以继续搜索姓名选人" : ""
             }
@@ -487,6 +492,9 @@ export function PocketMembersDrawer({
                           onClick={() => {
                             setResolving(face);
                             setQuery("");
+                            window.requestAnimationFrame(() =>
+                              searchInputRef.current?.focus(),
+                            );
                           }}
                         >
                           搜索
@@ -522,15 +530,25 @@ export function PocketMembersDrawer({
               ) : null}
               <div className="divide-y divide-border/70">
                 {visibleUsers.map((user) => {
-                  return (
-                    <PocketPerson
-                      key={user.id}
-                      user={user}
-                      detail={
-                        user.id === current.ownerId ? "发起人" : undefined
-                      }
-                      action={
-                        resolving ? (
+                  const selection = selected.get(user.id);
+                  const isOwnerUser = user.id === current.ownerId;
+                  const isFaceSelected = selection?.selectionSource === "face";
+                  const detailNode =
+                    isOwnerUser || isFaceSelected ? (
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        {isOwnerUser ? <span>发起人</span> : null}
+                        {isFaceSelected ? (
+                          <Badge variant="info">合照识别</Badge>
+                        ) : null}
+                      </span>
+                    ) : undefined;
+                  if (resolving) {
+                    return (
+                      <PocketPerson
+                        key={user.id}
+                        user={user}
+                        detail={detailNode}
+                        action={
                           <Button
                             size="touch"
                             disabled={action.busy}
@@ -538,8 +556,23 @@ export function PocketMembersDrawer({
                           >
                             关联并选中
                           </Button>
-                        ) : (
-                          <label className="flex size-11 shrink-0 items-center justify-center">
+                        }
+                      />
+                    );
+                  }
+                  return (
+                    <label
+                      key={user.id}
+                      className={cn(
+                        "block cursor-pointer",
+                        action.busy && "cursor-not-allowed opacity-50",
+                      )}
+                    >
+                      <PocketPerson
+                        user={user}
+                        detail={detailNode}
+                        action={
+                          <span className="flex size-11 shrink-0 items-center justify-center">
                             <Checkbox
                               aria-label={`选择 ${user.name}`}
                               checked={selected.has(user.id)}
@@ -548,10 +581,10 @@ export function PocketMembersDrawer({
                                 select(user, value === true)
                               }
                             />
-                          </label>
-                        )
-                      }
-                    />
+                          </span>
+                        }
+                      />
+                    </label>
                   );
                 })}
               </div>
@@ -632,7 +665,8 @@ export function PocketMembersDrawer({
                   )
                 }
               >
-                {action.busy ? <Spinner /> : null}发起收款
+                {action.busy ? <Spinner data-icon="inline-start" /> : null}
+                发起收款
               </Button>
             </div>
           ) : (
@@ -644,6 +678,11 @@ export function PocketMembersDrawer({
                     {selected.size}
                   </span>{" "}
                   人
+                  {selected.size < 2 ? (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      至少选择 2 人
+                    </span>
+                  ) : null}
                 </span>
                 <span className="font-medium tabular-nums">
                   合计 {pocketMoney(current.totalCents)}
@@ -669,7 +708,8 @@ export function PocketMembersDrawer({
                   }
                   onClick={previewSelection}
                 >
-                  {action.busy ? <Spinner /> : null}核对分摊金额
+                  {action.busy ? <Spinner data-icon="inline-start" /> : null}
+                  核对分摊金额
                 </Button>
               </div>
             </>
@@ -688,7 +728,7 @@ function FaceCrop({
   photo?: PocketPhoto;
 }) {
   const scale = 56 / Math.max(face.bbox.width, face.bbox.height, 1);
-  if (!photo?.previewUrl)
+  if (!photo?.previewUrl || photo.width <= 0 || photo.height <= 0)
     return (
       <span className="flex size-14 shrink-0 items-center justify-center rounded-md bg-background text-xs">
         待确认
@@ -711,6 +751,7 @@ function FaceCrop({
         <ManagedImage
           src={photo.previewUrl}
           alt="待确认的人脸"
+          progressive={false}
           className="size-full"
         />
       </div>

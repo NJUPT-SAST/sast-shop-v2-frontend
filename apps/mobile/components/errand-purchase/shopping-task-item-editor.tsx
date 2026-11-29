@@ -43,15 +43,17 @@ export function ShoppingTaskItemEditor({
 }: EditorProps) {
   return (
     <ResponsiveDialog
+      forceDrawer
+      dismissible={!saving}
       open={item !== null}
       onOpenChange={(open) => {
         if (!open && !saving) onClose();
       }}
     >
-      <ResponsiveDialogContent className="max-h-[88dvh] overflow-clip px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm">
-        <ResponsiveDialogHeader className="px-0 text-left">
+      <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+        <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>记录采购</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>
+          <ResponsiveDialogDescription className="tabular-nums">
             {item
               ? `${item.productTitle} · 需求 ${item.requiredQuantity} 件`
               : ""}
@@ -102,8 +104,12 @@ function PurchaseQuantityForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex min-h-0 flex-col">
-      <div className="app-scrollbar min-h-0 overflow-y-auto">
+    <form
+      onSubmit={submit}
+      data-vaul-no-drag
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-2">
         <FieldGroup className="gap-4">
           <Field data-invalid={!validQuantity} data-disabled={disabled}>
             <FieldLabel htmlFor="purchase-quantity">实购数量</FieldLabel>
@@ -112,6 +118,7 @@ function PurchaseQuantityForm({
                 id="purchase-quantity"
                 inputMode="numeric"
                 autoComplete="off"
+                className="tabular-nums"
                 aria-invalid={!validQuantity}
                 aria-describedby={
                   validQuantity

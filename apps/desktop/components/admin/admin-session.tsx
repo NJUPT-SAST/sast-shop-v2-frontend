@@ -17,6 +17,7 @@ import {
   type AdminOptions,
 } from "@sast-shop/api";
 import { Button } from "@workspace/ui/components/button";
+import { Spinner } from "@workspace/ui/components/spinner";
 import { RiShieldCheckLine } from "@remixicon/react";
 import { safeAdminReturnTo } from "@/lib/admin-navigation";
 
@@ -186,17 +187,30 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <main className="grid min-h-dvh place-items-center bg-muted/30 p-6">
-      <section className="w-full max-w-md rounded-xl border bg-card p-7 shadow-sm">
-        <RiShieldCheckLine className="mb-5 size-9 text-primary" />
-        <h1 className="text-xl font-semibold">SAST 商城管理后台</h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          {state === "checking"
-            ? "正在核实管理员身份…"
-            : state === "denied"
+    <main className="grid min-h-dvh place-items-center bg-background p-6">
+      <section className="w-full max-w-md rounded-xl border bg-card p-7">
+        <RiShieldCheckLine
+          className="mb-5 size-9 text-primary"
+          aria-hidden="true"
+        />
+        <h1 className="text-xl font-semibold tracking-tight">
+          SAST 商城管理后台
+        </h1>
+        {state === "checking" ? (
+          <p
+            role="status"
+            className="mt-3 flex items-center gap-2 text-sm leading-6 text-muted-foreground"
+          >
+            <Spinner className="size-4 shrink-0" aria-hidden="true" />
+            正在核实管理员身份…
+          </p>
+        ) : (
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+            {state === "denied"
               ? "此账号没有后台访问权限，或账号已被停用"
               : "使用飞书账号登录，系统将核实管理员权限"}
-        </p>
+          </p>
+        )}
         {message ? (
           <p role="alert" className="mt-3 text-sm text-destructive">
             {message}

@@ -41,7 +41,7 @@ function PaymentCodeHelp({
       type="button"
       variant="ghost"
       size="icon-xs"
-      className="relative min-h-6 min-w-6 size-6 text-muted-foreground after:absolute after:-inset-2 md:after:inset-0"
+      className="relative min-h-6 min-w-6 size-6 text-muted-foreground after:absolute after:-inset-2.5 md:after:inset-0"
       aria-label="付款标识码说明"
     >
       <RiQuestionLine className="size-4" aria-hidden="true" />
@@ -59,7 +59,10 @@ function PaymentCodeHelp({
               了解付款备注与补充流水号的用途
             </DrawerDescription>
           </DrawerHeader>
-          <div className="min-h-0 space-y-3 overflow-y-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-sm leading-6 text-foreground">
+          <div
+            data-vaul-no-drag
+            className="app-scrollbar min-h-0 space-y-3 overflow-y-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-sm leading-6 text-foreground"
+          >
             <PaymentCodeHelpText />
           </div>
         </DrawerContent>

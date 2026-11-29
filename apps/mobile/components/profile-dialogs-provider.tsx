@@ -45,13 +45,11 @@ import { Card } from "@workspace/ui/components/card";
 import { Empty } from "@workspace/ui/components/empty";
 import {
   Field as UiField,
-  FieldContent,
   FieldDescription,
   FieldError,
   FieldLabel,
   FieldLegend,
   FieldSet,
-  FieldTitle,
 } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
@@ -507,62 +505,63 @@ export function ProfileDialogsProvider({
 
       <ResponsiveDialog
         forceDrawer
+        dismissible={pendingAction === null}
         open={addressOpen}
-        onOpenChange={(open) =>
-          updateDialogOpen(open, "address", setAddressOpen)
-        }
+        onOpenChange={(open) => {
+          if (!open && pendingAction !== null) return;
+          updateDialogOpen(open, "address", setAddressOpen);
+        }}
       >
-        <ResponsiveDialogContent className="max-h-[86dvh] overflow-clip px-4 pb-0 sm:mx-auto sm:max-w-lg">
-          <div className="mx-auto flex max-h-[calc(86dvh-2rem)] min-h-0 w-full max-w-md flex-col gap-4">
-            <ResponsiveDialogHeader className="px-0 text-left">
-              <ResponsiveDialogTitle className="text-lg">
-                地址簿
-              </ResponsiveDialogTitle>
-              <ResponsiveDialogDescription className="sr-only">
-                查看和管理收货地址
-              </ResponsiveDialogDescription>
-            </ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-lg">
+          <ResponsiveDialogHeader className="shrink-0">
+            <ResponsiveDialogTitle>地址簿</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="sr-only">
+              查看和管理收货地址
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
-            {mutationError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {mutationError}
-              </p>
-            ) : null}
+          {mutationError ? (
+            <p
+              role="alert"
+              className="shrink-0 px-4 pb-2 text-sm text-destructive"
+            >
+              {mutationError}
+            </p>
+          ) : null}
 
-            <div className="app-scrollbar -mx-4 min-h-0 flex-1 overflow-y-auto px-4">
-              {addressLoadState === "idle" ? (
-                <ProfileDrawerLoading />
-              ) : addressLoadState === "error" ? (
-                <ProfileLoadError
-                  title="地址簿加载失败"
-                  message={addressError}
-                  onRetry={retryAddressLoad}
-                />
-              ) : (
-                <AddressList
-                  addresses={addresses}
-                  pendingAction={pendingAction}
-                  onEdit={(address) => openAddressForm("edit", address)}
-                  onDelete={openDeleteConfirm}
-                  onSetDefault={setDefaultAddress}
-                />
-              )}
-            </div>
-
-            <ResponsiveDialogFooter className="border-t">
-              <Button
-                type="button"
-                disabled={
-                  addressLoadState !== "ready" ||
-                  pendingAction === "address-add"
-                }
-                onClick={() => openAddressForm("add")}
-              >
-                <RiAddLine data-icon="inline-start" />
-                添加地址
-              </Button>
-            </ResponsiveDialogFooter>
+          <div
+            data-vaul-no-drag
+            className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+          >
+            {addressLoadState === "idle" ? (
+              <ProfileDrawerLoading />
+            ) : addressLoadState === "error" ? (
+              <ProfileLoadError
+                title="地址簿加载失败"
+                message={addressError}
+                onRetry={retryAddressLoad}
+              />
+            ) : (
+              <AddressList
+                addresses={addresses}
+                pendingAction={pendingAction}
+                onEdit={(address) => openAddressForm("edit", address)}
+                onDelete={openDeleteConfirm}
+                onSetDefault={setDefaultAddress}
+              />
+            )}
           </div>
+
+          <ResponsiveDialogFooter className="border-t">
+            <Button
+              type="button"
+              disabled={addressLoadState !== "ready" || pendingAction !== null}
+              onClick={() => openAddressForm("add")}
+            >
+              <RiAddLine data-icon="inline-start" aria-hidden="true" />
+              添加地址
+            </Button>
+          </ResponsiveDialogFooter>
         </ResponsiveDialogContent>
       </ResponsiveDialog>
 
@@ -571,7 +570,9 @@ export function ProfileDialogsProvider({
         mode={addressForm.mode}
         address={addressForm.address}
         error={mutationError}
+        busy={pendingAction !== null}
         onOpenChange={(open) => {
+          if (!open && pendingAction !== null) return;
           if (open) {
             setAddressForm((current) => ({ ...current, open: true }));
           } else if (addressForm.open) {
@@ -595,8 +596,10 @@ export function ProfileDialogsProvider({
 
       <ResponsiveDialog
         forceDrawer
+        dismissible={pendingAction === null}
         open={deleteConfirm.open}
         onOpenChange={(open) => {
+          if (!open && pendingAction !== null) return;
           if (open) {
             setDeleteConfirm((current) => ({ ...current, open: true }));
           } else if (deleteConfirm.open) {
@@ -604,15 +607,18 @@ export function ProfileDialogsProvider({
           }
         }}
       >
-        <ResponsiveDialogContent className="overflow-clip px-4 pb-0 sm:mx-auto sm:max-w-sm">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+          <ResponsiveDialogHeader className="shrink-0">
             <ResponsiveDialogTitle>删除地址</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
-              删除后，这个收货地址不会再出现在地址簿中。
+              删除后，这个收货地址不会再出现在地址簿中
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
           {mutationError ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p
+              role="alert"
+              className="shrink-0 px-4 pb-2 text-sm text-destructive"
+            >
               {mutationError}
             </p>
           ) : null}
@@ -620,6 +626,7 @@ export function ProfileDialogsProvider({
             <Button
               type="button"
               variant="outline"
+              disabled={pendingAction !== null}
               onClick={returnToAddressBook}
             >
               取消
@@ -627,11 +634,7 @@ export function ProfileDialogsProvider({
             <Button
               type="button"
               variant="destructive"
-              disabled={
-                deleteConfirm.id
-                  ? pendingAction === `address-delete-${deleteConfirm.id}`
-                  : false
-              }
+              disabled={pendingAction !== null}
               onClick={() => {
                 if (deleteConfirm.id) {
                   void deleteAddress(deleteConfirm.id);
@@ -646,43 +649,49 @@ export function ProfileDialogsProvider({
 
       <ResponsiveDialog
         forceDrawer
+        dismissible={pendingAction === null}
         open={qrOpen}
-        onOpenChange={(open) => updateDialogOpen(open, "qr-code", setQrOpen)}
+        onOpenChange={(open) => {
+          if (!open && pendingAction !== null) return;
+          updateDialogOpen(open, "qr-code", setQrOpen);
+        }}
       >
-        <ResponsiveDialogContent className="max-h-[86dvh] overflow-clip px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md">
-          <div className="mx-auto flex max-h-[calc(86dvh-2rem)] min-h-0 w-full max-w-md flex-col gap-4">
-            <ResponsiveDialogHeader className="shrink-0 px-0 text-left">
-              <ResponsiveDialogTitle className="text-lg">
-                收款码
-              </ResponsiveDialogTitle>
-              <ResponsiveDialogDescription className="sr-only">
-                查看和管理微信、支付宝收款码
-              </ResponsiveDialogDescription>
-            </ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-md">
+          <ResponsiveDialogHeader className="shrink-0">
+            <ResponsiveDialogTitle>收款码</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="sr-only">
+              查看和管理微信、支付宝收款码
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
-            {mutationError ? (
-              <p role="alert" className="shrink-0 text-sm text-destructive">
-                {mutationError}
-              </p>
-            ) : null}
+          {mutationError ? (
+            <p
+              role="alert"
+              className="shrink-0 px-4 pb-2 text-sm text-destructive"
+            >
+              {mutationError}
+            </p>
+          ) : null}
 
-            <div className="app-scrollbar -mx-4 min-h-0 flex-1 overflow-y-auto px-4">
-              {qrLoadState === "idle" ? (
-                <ProfileDrawerLoading />
-              ) : qrLoadState === "error" ? (
-                <ProfileLoadError
-                  title="收款码加载失败"
-                  message={qrError}
-                  onRetry={retryQrLoad}
-                />
-              ) : (
-                <QrCodeList
-                  pendingAction={pendingAction}
-                  qrCodes={qrCodes}
-                  onUpsert={upsertQrCode}
-                />
-              )}
-            </div>
+          <div
+            data-vaul-no-drag
+            className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+          >
+            {qrLoadState === "idle" ? (
+              <ProfileDrawerLoading />
+            ) : qrLoadState === "error" ? (
+              <ProfileLoadError
+                title="收款码加载失败"
+                message={qrError}
+                onRetry={retryQrLoad}
+              />
+            ) : (
+              <QrCodeList
+                pendingAction={pendingAction}
+                qrCodes={qrCodes}
+                onUpsert={upsertQrCode}
+              />
+            )}
           </div>
         </ResponsiveDialogContent>
       </ResponsiveDialog>
@@ -694,17 +703,18 @@ export function ProfileDialogsProvider({
           updateDialogOpen(open, "payment-preference", setPaymentPreferenceOpen)
         }
       >
-        <ResponsiveDialogContent className="overflow-clip px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-md">
-          <div className="mx-auto flex w-full max-w-md flex-col gap-4">
-            <ResponsiveDialogHeader className="px-0 text-left">
-              <ResponsiveDialogTitle className="text-lg">
-                默认支付方式
-              </ResponsiveDialogTitle>
-              <ResponsiveDialogDescription className="sr-only">
-                选择付款时默认使用的平台
-              </ResponsiveDialogDescription>
-            </ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-md">
+          <ResponsiveDialogHeader className="shrink-0">
+            <ResponsiveDialogTitle>默认支付方式</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="sr-only">
+              选择付款时默认使用的平台
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
+          <div
+            data-vaul-no-drag
+            className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+          >
             <PaymentPreferenceChoices
               defaultPaymentPlatform={defaultPaymentPlatform}
               onSelect={saveDefaultPaymentPlatform}
@@ -800,7 +810,7 @@ function AddressItem({
     .join(" ");
 
   function handleCardKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "Enter" && event.key !== " ") {
+    if (pending || (event.key !== "Enter" && event.key !== " ")) {
       return;
     }
 
@@ -813,10 +823,13 @@ function AddressItem({
       <div
         role="button"
         tabIndex={0}
+        aria-disabled={pending || undefined}
         aria-label={`编辑${address.recipientName}的地址`}
         className="flex cursor-pointer items-start gap-3 p-3 outline-none transition-colors active:bg-accent/40 focus-visible:bg-accent/40 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 motion-reduce:transition-none"
         onKeyDown={handleCardKeyDown}
-        onClick={onEdit}
+        onClick={() => {
+          if (!pending) onEdit();
+        }}
       >
         <div
           className={cn(
@@ -857,31 +870,26 @@ function AddressItem({
 
       <div className="flex items-center justify-between gap-2 border-t border-border/70 px-3 py-1">
         <div>
-          {address.isDefault ? (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
-              <RiCheckLine className="size-3.5" aria-hidden="true" />
-              默认地址
-            </span>
-          ) : (
+          {!address.isDefault ? (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="min-h-11 px-2 text-xs text-muted-foreground hover:text-foreground"
               disabled={pending}
               onClick={onSetDefault}
             >
               <RiCheckLine className="size-3.5" aria-hidden="true" />
               设为默认
             </Button>
-          )}
+          ) : null}
         </div>
         <div className="flex items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
+            className="min-h-11 px-2 text-xs text-muted-foreground hover:text-foreground"
             disabled={pending}
             onClick={onEdit}
           >
@@ -892,7 +900,7 @@ function AddressItem({
             type="button"
             variant="destructive-text"
             size="sm"
-            className="h-9 px-2 text-xs"
+            className="min-h-11 px-2 text-xs"
             disabled={pending}
             onClick={onDelete}
           >
@@ -910,6 +918,7 @@ function AddressFormDialog({
   mode,
   address,
   error,
+  busy,
   onOpenChange,
   onSave,
   onDelete,
@@ -918,31 +927,41 @@ function AddressFormDialog({
   mode: "add" | "edit";
   address?: Address;
   error: string | null;
+  busy: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (input: AddressInput) => Promise<boolean>;
   onDelete?: () => void;
 }) {
   return (
-    <ResponsiveDialog forceDrawer open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="max-h-[86dvh] overflow-clip px-4 pb-0 sm:mx-auto sm:max-w-lg">
-        <div className="mx-auto flex max-h-[calc(86dvh-2rem)] min-h-0 w-full max-w-md flex-col">
-          <ResponsiveDialogHeader className="shrink-0 px-0 text-left">
-            <ResponsiveDialogTitle className="text-lg">
-              {mode === "add" ? "添加地址" : "编辑地址"}
-            </ResponsiveDialogTitle>
-            <ResponsiveDialogDescription className="sr-only">
-              填写收货地址
-            </ResponsiveDialogDescription>
-          </ResponsiveDialogHeader>
-          <AddressForm
-            key={open ? `${mode}-${address?.id ?? "new"}` : "closed"}
-            address={address}
-            error={error}
-            onCancel={() => onOpenChange(false)}
-            onSave={onSave}
-            onDelete={onDelete}
-          />
-        </div>
+    <ResponsiveDialog
+      forceDrawer
+      dismissible={!busy}
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && busy) return;
+        onOpenChange(nextOpen);
+      }}
+    >
+      <ResponsiveDialogContent className="sm:mx-auto sm:max-w-lg">
+        <ResponsiveDialogHeader className="shrink-0">
+          <ResponsiveDialogTitle>
+            {mode === "add" ? "添加地址" : "编辑地址"}
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogDescription className="sr-only">
+            填写收货地址
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+        <AddressForm
+          key={open ? `${mode}-${address?.id ?? "new"}` : "closed"}
+          address={address}
+          error={error}
+          busy={busy}
+          onCancel={() => {
+            if (!busy) onOpenChange(false);
+          }}
+          onSave={onSave}
+          onDelete={onDelete}
+        />
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );
@@ -951,12 +970,14 @@ function AddressFormDialog({
 function AddressForm({
   address,
   error,
+  busy,
   onCancel,
   onSave,
   onDelete,
 }: {
   address?: Address;
   error: string | null;
+  busy: boolean;
   onCancel: () => void;
   onSave: (input: AddressInput) => Promise<boolean>;
   onDelete?: () => void;
@@ -972,6 +993,7 @@ function AddressForm({
   }));
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<AddressFieldErrors>({});
+  const isSaving = saving || busy;
   const provinceOptions = getProvinceOptions();
   const cityOptions = getCityOptions(form.province);
   const districtOptions = getDistrictOptions(form.province, form.city);
@@ -1018,6 +1040,7 @@ function AddressForm({
   }
 
   async function saveAddress() {
+    if (isSaving) return;
     const errors = validateAddressFields(form);
     setFieldErrors(errors);
     const firstInvalidField = addressFields.find((field) => errors[field]);
@@ -1035,12 +1058,24 @@ function AddressForm({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="app-scrollbar -mx-4 min-h-0 flex-1 overflow-y-auto px-4 pb-2">
-        <div className="flex flex-col gap-4">
+    <form
+      noValidate
+      data-vaul-no-drag
+      aria-busy={isSaving}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void saveAddress();
+      }}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <div
+        data-vaul-no-drag
+        className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+      >
+        <fieldset disabled={isSaving} className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
             <Field
-              label="收货人"
+              label="收件人"
               htmlFor="recipientName"
               error={fieldErrors.recipientName}
             >
@@ -1060,7 +1095,7 @@ function AddressForm({
               />
             </Field>
             <Field
-              label="联系电话"
+              label="手机号"
               htmlFor="recipientPhone"
               error={fieldErrors.recipientPhone}
             >
@@ -1086,8 +1121,16 @@ function AddressForm({
           </div>
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-2.5">
-              <Field label="省" htmlFor="province" error={fieldErrors.province}>
-                <Select value={form.province} onValueChange={updateProvince}>
+              <Field
+                label="省份"
+                htmlFor="province"
+                error={fieldErrors.province}
+              >
+                <Select
+                  value={form.province}
+                  onValueChange={updateProvince}
+                  disabled={isSaving}
+                >
                   <SelectTrigger
                     id="province"
                     aria-invalid={Boolean(fieldErrors.province)}
@@ -1095,7 +1138,7 @@ function AddressForm({
                       fieldErrors.province ? "province-error" : undefined
                     }
                   >
-                    <SelectValue placeholder="选择省" />
+                    <SelectValue placeholder="选择省份" />
                   </SelectTrigger>
                   <SelectContent>
                     {provinceOptions.map((option) => (
@@ -1110,7 +1153,7 @@ function AddressForm({
                 <Select
                   value={form.city}
                   onValueChange={updateCity}
-                  disabled={!form.province}
+                  disabled={isSaving || !form.province}
                 >
                   <SelectTrigger
                     id="city"
@@ -1119,7 +1162,7 @@ function AddressForm({
                       fieldErrors.city ? "city-error" : undefined
                     }
                   >
-                    <SelectValue placeholder="选择市" />
+                    <SelectValue placeholder="选择城市" />
                   </SelectTrigger>
                   <SelectContent>
                     {cityOptions.map((option) => (
@@ -1131,15 +1174,11 @@ function AddressForm({
                 </Select>
               </Field>
             </div>
-            <Field
-              label="区/县"
-              htmlFor="district"
-              error={fieldErrors.district}
-            >
+            <Field label="区县" htmlFor="district" error={fieldErrors.district}>
               <Select
                 value={form.district}
                 onValueChange={(district) => updateField("district", district)}
-                disabled={!form.city}
+                disabled={isSaving || !form.city}
               >
                 <SelectTrigger
                   id="district"
@@ -1148,7 +1187,7 @@ function AddressForm({
                     fieldErrors.district ? "district-error" : undefined
                   }
                 >
-                  <SelectValue placeholder="选择区" />
+                  <SelectValue placeholder="选择区县" />
                 </SelectTrigger>
                 <SelectContent>
                   {districtOptions.map((option) => (
@@ -1186,9 +1225,10 @@ function AddressForm({
                 type="button"
                 variant="destructive-text"
                 className="min-h-11 px-0"
+                disabled={isSaving}
                 onClick={onDelete}
               >
-                <RiDeleteBinLine data-icon="inline-start" />
+                <RiDeleteBinLine data-icon="inline-start" aria-hidden="true" />
                 删除地址
               </Button>
             ) : (
@@ -1197,32 +1237,34 @@ function AddressForm({
             <div className="flex items-center gap-2">
               <Switch
                 id="isDefault"
+                disabled={isSaving}
                 checked={form.isDefault}
                 onCheckedChange={(checked) => updateField("isDefault", checked)}
               />
               <Label htmlFor="isDefault">设为默认地址</Label>
             </div>
           </div>
-        </div>
+        </fieldset>
       </div>
       {error ? (
-        <p role="alert" className="shrink-0 text-sm text-destructive">
+        <p role="alert" className="shrink-0 px-4 pb-2 text-sm text-destructive">
           {error}
         </p>
       ) : null}
       <ResponsiveDialogFooter className="border-t">
-        <Button type="button" variant="outline" onClick={onCancel}>
-          取消
-        </Button>
         <Button
           type="button"
-          disabled={saving}
-          onClick={() => void saveAddress()}
+          variant="outline"
+          disabled={isSaving}
+          onClick={onCancel}
         >
-          {saving ? "保存中" : "保存"}
+          取消
+        </Button>
+        <Button type="submit" disabled={isSaving}>
+          {isSaving ? "保存中" : "保存"}
         </Button>
       </ResponsiveDialogFooter>
-    </div>
+    </form>
   );
 }
 
@@ -1266,6 +1308,7 @@ function QrCodeList({
             {...item}
             qrCode={qrCode}
             pending={pendingAction === `qr-${item.channel}`}
+            disabled={pendingAction !== null}
             onUpsert={onUpsert}
           />
         );
@@ -1281,6 +1324,7 @@ function QrCodeItem({
   icon: Icon,
   qrCode,
   pending,
+  disabled,
   onUpsert,
 }: {
   channel: PaymentQrChannel;
@@ -1289,6 +1333,7 @@ function QrCodeItem({
   icon: typeof RiWechatPayLine;
   qrCode?: PaymentQrCode;
   pending: boolean;
+  disabled: boolean;
   onUpsert: (channel: PaymentQrChannel, content: string) => Promise<boolean>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -1327,7 +1372,7 @@ function QrCodeItem({
       <button
         type="button"
         className="flex w-full items-center gap-3 rounded-lg border bg-card p-4 text-left transition-colors outline-none hover:bg-accent/60 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-70 motion-reduce:transition-none"
-        disabled={pending}
+        disabled={disabled}
         aria-label={`${uploaded ? "更改" : "上传"}${label}收款码`}
         onClick={() => inputRef.current?.click()}
       >
@@ -1337,7 +1382,7 @@ function QrCodeItem({
             iconClassName,
           )}
         >
-          <Icon data-icon="inline-start" aria-hidden="true" />
+          <Icon className="size-5" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium text-foreground">{label}</div>
@@ -1345,7 +1390,10 @@ function QrCodeItem({
             {uploaded ? "点击更换收款码" : "点击上传收款码"}
           </div>
         </div>
-        <Badge variant={uploaded ? "success" : "info"} className="shrink-0">
+        <Badge
+          variant={pending ? "info" : uploaded ? "success" : "neutral"}
+          className="shrink-0"
+        >
           {pending ? "保存中" : uploaded ? "已上传" : "未上传"}
         </Badge>
       </button>
@@ -1371,29 +1419,19 @@ function PaymentPreferenceChoices({
   const platforms: Array<{
     platform: PaymentPlatform;
     label: string;
-    selectedCardClassName: string;
-    selectedIconClassName: string;
-    selectedRadioClassName: string;
+    iconClassName: string;
     icon: typeof RiWechatPayLine;
   }> = [
     {
       platform: "wechat",
       label: "微信支付",
-      selectedCardClassName:
-        "border-[#07c160] bg-[#07c160]/8 hover:bg-[#07c160]/8",
-      selectedIconClassName: "bg-[#07c160] text-white",
-      selectedRadioClassName:
-        "data-[state=checked]:border-[#07c160] data-[state=checked]:bg-[#07c160]",
+      iconClassName: "text-[#07c160]",
       icon: RiWechatPayLine,
     },
     {
       platform: "alipay",
       label: "支付宝",
-      selectedCardClassName:
-        "border-[#1677ff] bg-[#1677ff]/8 hover:bg-[#1677ff]/8",
-      selectedIconClassName: "bg-[#1677ff] text-white",
-      selectedRadioClassName:
-        "data-[state=checked]:border-[#1677ff] data-[state=checked]:bg-[#1677ff]",
+      iconClassName: "text-[#1677ff]",
       icon: RiAlipayLine,
     },
   ];
@@ -1411,52 +1449,37 @@ function PaymentPreferenceChoices({
         onValueChange={(value) => onSelect(value as PaymentPlatform)}
         className="gap-3"
       >
-        {platforms.map(
-          ({
-            platform,
-            label,
-            selectedCardClassName,
-            selectedIconClassName,
-            selectedRadioClassName,
-            icon: Icon,
-          }) => {
-            const selected = platform === defaultPaymentPlatform;
-            const id = `payment-platform-${platform}`;
+        {platforms.map(({ platform, label, iconClassName, icon: Icon }) => {
+          const selected = platform === defaultPaymentPlatform;
+          const id = `payment-platform-${platform}`;
 
-            return (
-              <FieldLabel
-                key={platform}
-                htmlFor={id}
-                className={cn(
-                  "w-full cursor-pointer rounded-lg border bg-card p-0 text-foreground transition-colors hover:bg-accent/60",
-                  selected && selectedCardClassName,
-                )}
+          return (
+            <FieldLabel
+              key={platform}
+              htmlFor={id}
+              className={cn(
+                "w-full cursor-pointer rounded-lg border bg-card p-0 text-foreground transition-colors hover:bg-accent/60",
+                selected && "border-primary bg-accent/60 hover:bg-accent/60",
+              )}
+            >
+              <UiField
+                orientation="horizontal"
+                className="min-h-16 items-center gap-3 px-4 py-3"
               >
-                <UiField
-                  orientation="horizontal"
-                  className="min-h-[76px] items-center gap-3 px-4 py-3"
-                >
-                  <span
-                    className={cn(
-                      "flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground",
-                      selected && selectedIconClassName,
-                    )}
-                  >
-                    <Icon data-icon="inline-start" />
-                  </span>
-                  <FieldContent>
-                    <FieldTitle className="text-base">{label}</FieldTitle>
-                  </FieldContent>
-                  <RadioGroupItem
-                    id={id}
-                    value={platform}
-                    className={cn("ml-auto", selectedRadioClassName)}
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary">
+                  <Icon
+                    aria-hidden="true"
+                    className={cn("size-5 shrink-0", iconClassName)}
                   />
-                </UiField>
-              </FieldLabel>
-            );
-          },
-        )}
+                </span>
+                <span className="min-w-0 flex-1 text-base font-medium leading-snug">
+                  {label}
+                </span>
+                <RadioGroupItem id={id} value={platform} className="ml-auto" />
+              </UiField>
+            </FieldLabel>
+          );
+        })}
       </RadioGroup>
     </FieldSet>
   );

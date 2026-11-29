@@ -81,7 +81,7 @@ export function DesktopNav() {
             <Link
               href={item.href}
               prefetch
-              replace
+              replace={routeToMainTab(pathname) !== null}
               aria-label={item.label}
               title={item.label}
               aria-current={isActive ? "page" : undefined}
@@ -93,13 +93,20 @@ export function DesktopNav() {
           </Button>
         );
       })}
-      <div className="mt-auto pt-6">
+      <div className="mt-auto flex flex-col gap-1.5 pt-6">
         <AdminEntry />
         <Button
           className="min-h-11 w-full px-2 lg:justify-start lg:px-3"
           asChild
         >
-          <Link href="/publish/spot" aria-label="上架现货" title="上架现货">
+          <Link
+            href="/publish/spot"
+            aria-label="上架现货"
+            title="上架现货"
+            aria-current={
+              pathname.startsWith("/publish/spot") ? "page" : undefined
+            }
+          >
             <RiAddLine className="size-5" />
             <span className="hidden lg:inline">上架现货</span>
           </Link>

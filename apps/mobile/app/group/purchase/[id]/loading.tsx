@@ -5,15 +5,18 @@ import { MobileFixedFooter } from "@/components/mobile-fixed-footer";
 export default function PurchaseTaskLoading() {
   return (
     <div
-      className="flex flex-1 flex-col gap-5 py-5"
+      className="flex flex-1 flex-col gap-5 pt-4 pb-0"
       role="status"
       aria-label="采购任务加载中"
     >
-      <section className="flex items-center justify-between gap-3">
+      <section
+        className="flex items-center justify-between gap-3"
+        aria-hidden="true"
+      >
         <Skeleton className="h-7 w-2/3" />
-        <Skeleton className="h-6 w-16 shrink-0 rounded-full" />
+        <Skeleton className="h-6 w-16 shrink-0 rounded-md" />
       </section>
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3" aria-hidden="true">
         <Skeleton className="h-5 w-24" />
         {Array.from({ length: 3 }).map((_, index) => (
           <div
@@ -31,7 +34,7 @@ export default function PurchaseTaskLoading() {
         ))}
       </section>
       <MobileFixedFooter>
-        <Skeleton className="h-12 w-full rounded-md" />
+        <Skeleton aria-hidden="true" className="h-11 w-full rounded-lg" />
       </MobileFixedFooter>
     </div>
   );

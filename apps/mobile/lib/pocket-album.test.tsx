@@ -92,14 +92,14 @@ describe("Pocket album access and pagination", () => {
       { pocketId: "12" },
       {},
     );
-    expect(container.querySelectorAll("a")).toHaveLength(1);
+    expect(container.querySelectorAll("figure")).toHaveLength(1);
     expect(button("刷新合照")).toBeDefined();
     await act(async () => button("撤回相册访问同意").click());
     expect(setPocketAlbumAccess).toHaveBeenLastCalledWith(
       { pocketId: "12", accepted: false, requestId: expect.any(String) },
       {},
     );
-    expect(container.querySelectorAll("a")).toHaveLength(0);
+    expect(container.querySelectorAll("figure")).toHaveLength(0);
     expect(button("同意并查看合照")).toBeDefined();
     expect(ensureAgreement).not.toHaveBeenCalled();
   });
@@ -139,7 +139,11 @@ describe("Pocket album access and pagination", () => {
       {},
     );
     expect(
-      Array.from(container.querySelectorAll("a")).map((link) => link.href),
+      Array.from(container.querySelectorAll("figure")).map((figure) =>
+        new URL(
+          figure.querySelector<HTMLImageElement>("img:not([aria-hidden])")!.src,
+        ).searchParams.get("url"),
+      ),
     ).toEqual(["https://example.com/25.jpg", "https://example.com/26.jpg"]);
   });
 
@@ -149,7 +153,7 @@ describe("Pocket album access and pagination", () => {
     listPocketAlbum.mockRejectedValueOnce(new Error("network offline"));
     await act(async () => button("刷新合照").click());
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
-    expect(container.querySelectorAll("a")).toHaveLength(1);
+    expect(container.querySelectorAll("figure")).toHaveLength(1);
     expect(button("刷新合照").disabled).toBe(false);
     listPocketAlbum.mockResolvedValueOnce({ photos: [], nextPageToken: "" });
     await act(async () => button("刷新合照").click());
@@ -171,11 +175,11 @@ describe("Pocket album access and pagination", () => {
     await mount();
     await act(async () => button("同意并查看合照").click());
     expect(setPocketAlbumAccess).toHaveBeenCalledOnce();
-    expect(container.querySelectorAll("a")).toHaveLength(0);
+    expect(container.querySelectorAll("figure")).toHaveLength(0);
     await act(async () => button("重新加载").click());
     expect(setPocketAlbumAccess).toHaveBeenCalledOnce();
     expect(listPocketAlbum).toHaveBeenCalledTimes(2);
-    expect(container.querySelectorAll("a")).toHaveLength(1);
+    expect(container.querySelectorAll("figure")).toHaveLength(1);
   });
 
   it("retries only the failed next page and keeps its token and loaded photos", async () => {
@@ -187,7 +191,7 @@ describe("Pocket album access and pagination", () => {
     await act(async () => button("查看合照").click());
     listPocketAlbum.mockRejectedValueOnce(new Error("network offline"));
     await act(async () => button("更多合照").click());
-    expect(container.querySelectorAll("a")).toHaveLength(1);
+    expect(container.querySelectorAll("figure")).toHaveLength(1);
     listPocketAlbum.mockResolvedValueOnce({
       photos: [photo("26")],
       nextPageToken: "",
@@ -197,7 +201,7 @@ describe("Pocket album access and pagination", () => {
       { pocketId: "12", pageToken: "next-1" },
       {},
     );
-    expect(container.querySelectorAll("a")).toHaveLength(2);
+    expect(container.querySelectorAll("figure")).toHaveLength(2);
     expect(container.textContent).not.toContain("更多合照");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
@@ -225,6 +229,6 @@ describe("Pocket album access and pagination", () => {
     await act(async () => resolveConsent());
     expect(listPocketAlbum).not.toHaveBeenCalled();
     expect(button("同意并查看合照")).toBeDefined();
-    expect(container.querySelectorAll("a")).toHaveLength(0);
+    expect(container.querySelectorAll("figure")).toHaveLength(0);
   });
 });

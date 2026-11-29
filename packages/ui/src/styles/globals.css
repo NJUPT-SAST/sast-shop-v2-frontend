@@ -331,4 +331,69 @@
     animation: none !important;
     transition: none !important;
   }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+html[data-checklist-transition="active"] {
+  view-transition-name: none;
+}
+
+[data-checklist-transitioning="true"] [data-checklist-item] {
+  view-transition-name: var(--checklist-vt-name);
+  view-transition-class: checklist-card;
+}
+
+[data-checklist-transitioning="true"]
+  [data-checklist-item][data-checklist-active="true"] {
+  view-transition-class: checklist-card checklist-card-active;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(.checklist-card) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-group(.checklist-card-active) {
+  z-index: 2;
+}
+
+::view-transition-image-pair(.checklist-card) {
+  isolation: auto;
+  overflow: clip;
+  border-radius: var(--radius-lg);
+}
+
+::view-transition-old(.checklist-card) {
+  animation: none;
+  opacity: 0;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(.checklist-card) {
+  animation: none;
+  opacity: 1;
+  mix-blend-mode: normal;
+  width: 100%;
+  height: auto;
+}
+
+.sticky-subcategory-bar {
+  container-type: scroll-state;
+  container-name: subcategory-tabs;
+}
+
+@container subcategory-tabs scroll-state(stuck: top) {
+  .sticky-subcategory-bar-inner {
+    border-bottom-color: color-mix(in srgb, var(--border) 85%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
 }

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "@/components/mobile-link";
 import { RiArrowRightSLine } from "@remixicon/react";
 import { isLarkClientEnvironment } from "@sast-shop/api";
+import { isFeishuAppLinkUrl } from "@sast-shop/domain";
 import { Button } from "@workspace/ui/components/button";
 import { Separator } from "@workspace/ui/components/separator";
 import { BrandIllustration } from "./brand-illustration";
@@ -25,11 +26,10 @@ export function ProfileManagementClient({
       <div
         role="group"
         aria-label="常用功能"
-        className="grid grid-cols-4 gap-1 rounded-2xl border bg-card p-2"
+        className="grid grid-cols-4 gap-1 rounded-xl border bg-card p-2"
       >
         <ProfileTileLink
           title="我的上架"
-          ariaLabel="我上架的商品"
           icon={<ListedGoodsIcon />}
           href="/profile/goods"
         />
@@ -50,7 +50,7 @@ export function ProfileManagementClient({
         />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border bg-card">
+      <div className="overflow-hidden rounded-xl border bg-card">
         <div role="group" aria-label="支付设置">
           <ProfileMenuButton
             title="默认支付方式"
@@ -80,20 +80,17 @@ export function ProfileManagementClient({
 
 function ProfileTileLink({
   title,
-  ariaLabel,
   icon,
   href,
 }: {
   title: string;
-  ariaLabel?: string;
   icon: ReactNode;
   href: string;
 }) {
   return (
     <Link
       href={href}
-      aria-label={ariaLabel}
-      className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center transition-colors hover:bg-accent/50 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-center transition-colors hover:bg-accent/50 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex size-9 items-center justify-center">{icon}</span>
       <span className="text-xs font-medium leading-4">{title}</span>
@@ -114,7 +111,7 @@ function ProfileTileButton({
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center transition-colors hover:bg-accent/50 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-center transition-colors hover:bg-accent/50 active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex size-9 items-center justify-center">{icon}</span>
       <span className="text-xs font-medium leading-4">{title}</span>
@@ -148,7 +145,9 @@ function ProfileMenuLink({
             return;
           event.preventDefault();
           window.location.assign(
-            `https://applink.feishu.cn/client/web_url/open?mode=window&url=${encodeURIComponent(href)}`,
+            isFeishuAppLinkUrl(href)
+              ? href
+              : `https://applink.feishu.cn/client/web_url/open?mode=window&url=${encodeURIComponent(href)}`,
           );
         }}
       >

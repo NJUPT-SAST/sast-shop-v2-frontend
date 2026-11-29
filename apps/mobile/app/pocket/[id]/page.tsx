@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { randomUUID } from "node:crypto";
 import { PocketDetailPage } from "@/components/pocket/pocket-detail";
 export default async function PocketPage({
   params,
@@ -18,7 +17,6 @@ export default async function PocketPage({
     <PocketDetailPage
       key={id}
       pocketId={id}
-      refreshKey={randomUUID()}
       initialPaymentOpen={query.payment === "1"}
       paymentRound={typeof query.round === "string" ? query.round : undefined}
     />

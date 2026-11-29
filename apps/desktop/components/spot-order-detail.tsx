@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  RiAlipayFill,
   RiAlipayLine,
   RiArrowLeftLine,
   RiCheckboxCircleLine,
   RiCloseCircleLine,
+  RiWechatPayFill,
   RiWechatPayLine,
 } from "@remixicon/react";
 import {
@@ -56,6 +58,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { QRCodeCanvas } from "qrcode.react";
 import { toast } from "sonner";
 
+import { getStatusBadgeVariant } from "@/lib/order-filters";
 import {
   getSpotOrderStatusLabel,
   reconcileSpotOrderUpdate,
@@ -118,6 +121,11 @@ function SpotOrderDetailContent({
   const canSupplementSerialNumber =
     actions.canSupplementSerialNumber && !bill?.serialNumber;
   const timeline = buildSpotOrderTimeline(resolvedOrder);
+  const counterparty =
+    view === "seller" ? resolvedOrder.bill?.payer : resolvedOrder.seller;
+  const showCounterparty = Boolean(
+    counterparty?.name && counterparty.name !== resolvedOrder.store?.name,
+  );
 
   async function mutate(action: Exclude<ConfirmationAction, null>) {
     if (pendingRef.current || lifecycleUnverified) return;
@@ -239,6 +247,7 @@ function SpotOrderDetailContent({
         }),
       );
       setUnverifiedSupplementVersion(null);
+      setSerialNumber("");
       setSupplementOpen(false);
       toast.success("支付流水号已补充");
       router.refresh();
@@ -257,6 +266,7 @@ function SpotOrderDetailContent({
         setSupplementOpen(false);
         if (latestBill.serialNumber === submittedSerialNumber) {
           setUnverifiedSupplementVersion(null);
+          setSerialNumber("");
           toast.info("已读取最新支付流水号");
         } else {
           toast.error(
@@ -285,7 +295,7 @@ function SpotOrderDetailContent({
         <div className="min-w-0">
           <Button variant="ghost" asChild className="-ml-3 mb-2">
             <Link href={returnTo}>
-              <RiArrowLeftLine />
+              <RiArrowLeftLine data-icon="inline-start" aria-hidden="true" />
               返回订单
             </Link>
           </Button>
@@ -294,13 +304,8 @@ function SpotOrderDetailContent({
               订单详情
             </h1>
             <Badge
-              variant={
-                resolvedOrder.status === "completed"
-                  ? "success"
-                  : resolvedOrder.status === "cancelled"
-                    ? "neutral"
-                    : "payment"
-              }
+              variant={getStatusBadgeVariant(resolvedOrder.status)}
+              className="shrink-0"
             >
               {getSpotOrderStatusLabel(
                 view,
@@ -332,7 +337,6 @@ function SpotOrderDetailContent({
           {actions.canCancel ? (
             <Button
               variant="destructive-text"
-              size="touch"
               onClick={() => setConfirmation("cancel")}
               disabled={lifecycleUnverified}
             >
@@ -344,30 +348,53 @@ function SpotOrderDetailContent({
 
       {timeline.length > 0 ? (
         <Card>
-          <CardContent className="flex gap-0 overflow-x-auto p-5">
-            {timeline.map((node, index) => (
-              <div
-                key={`${node.label}-${node.timestamp}`}
-                className="relative flex min-w-44 flex-1 items-center gap-3 pr-4 last:pr-0"
-              >
-                <span className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground">
-                  {node.kind === "cancelled" ? (
-                    <RiCloseCircleLine className="size-4" />
-                  ) : (
-                    <RiCheckboxCircleLine className="size-4" />
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{node.label}</p>
-                  <p className="truncate text-xs text-muted-foreground tabular-nums">
-                    {formatDate(node.timestamp)}
-                  </p>
+          <CardContent className="overflow-x-auto p-5">
+            <div
+              className="grid gap-0"
+              style={{
+                gridTemplateColumns: `repeat(${timeline.length}, minmax(8rem, 1fr))`,
+              }}
+            >
+              {timeline.map((node, index) => (
+                <div
+                  key={`${node.label}-${node.timestamp}`}
+                  className="relative flex min-w-0 flex-col items-center gap-2 px-2 text-center"
+                >
+                  <span
+                    className={cn(
+                      "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground",
+                      node.kind === "cancelled" &&
+                        "border-destructive bg-destructive text-destructive-foreground",
+                    )}
+                  >
+                    {node.kind === "cancelled" ? (
+                      <RiCloseCircleLine className="size-4" aria-hidden="true" />
+                    ) : (
+                      <RiCheckboxCircleLine
+                        className="size-4"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{node.label}</p>
+                    <p className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                      {formatDate(node.timestamp)}
+                    </p>
+                  </div>
+                  {index < timeline.length - 1 ? (
+                    <span
+                      className={cn(
+                        "absolute left-1/2 right-[-50%] top-4 h-px",
+                        timeline[index + 1]?.kind === "cancelled"
+                          ? "bg-destructive"
+                          : "bg-primary",
+                      )}
+                    />
+                  ) : null}
                 </div>
-                {index < timeline.length - 1 ? (
-                  <span className="absolute left-8 right-0 top-4 h-px bg-primary" />
-                ) : null}
-              </div>
-            ))}
+              ))}
+            </div>
           </CardContent>
         </Card>
       ) : null}
@@ -397,12 +424,12 @@ function SpotOrderDetailContent({
                     {resolvedOrder.productDescription}
                   </p>
                 ) : null}
-                <p className="mt-4 text-sm">
+                <p className="mt-4 text-sm tabular-nums">
                   {formatPrice(resolvedOrder.unitPriceCents)} ×{" "}
                   {resolvedOrder.quantity}
                 </p>
               </div>
-              <p className="shrink-0 text-xl font-semibold">
+              <p className="shrink-0 text-xl font-semibold tabular-nums">
                 {formatPrice(resolvedOrder.totalAmountCents)}
               </p>
             </div>
@@ -420,11 +447,24 @@ function SpotOrderDetailContent({
                   <dd>{resolvedOrder.store.address}</dd>
                 </>
               ) : null}
-              {resolvedOrder.seller?.name &&
-              resolvedOrder.seller.name !== resolvedOrder.store?.name ? (
+              {showCounterparty && counterparty ? (
                 <>
-                  <dt className="text-muted-foreground">卖家</dt>
-                  <dd>{resolvedOrder.seller.name}</dd>
+                  <dt className="text-muted-foreground">
+                    {view === "seller" ? "买家" : "卖家"}
+                  </dt>
+                  <dd className="flex min-w-0 items-center gap-2">
+                    <Avatar className="size-6" aria-hidden="true">
+                      <AvatarImage
+                        src={counterparty.avatarUrl || undefined}
+                        alt=""
+                      />
+                      <AvatarFallback className="text-xs">
+                        {Array.from(counterparty.name.trim())[0] ||
+                          (view === "seller" ? "买" : "卖")}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0 truncate">{counterparty.name}</span>
+                  </dd>
                 </>
               ) : null}
             </dl>
@@ -432,25 +472,35 @@ function SpotOrderDetailContent({
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>支付信息</CardTitle>
+          <CardHeader className="flex-row items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1.5">
+              <CardTitle>支付信息</CardTitle>
+              {bill ? (
+                <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+                  <span className="truncate font-mono tabular-nums">
+                    {bill.billNo || bill.id}
+                  </span>
+                  <CopyButton
+                    value={bill.billNo || String(bill.id)}
+                    label="账单号"
+                  />
+                </div>
+              ) : null}
+            </div>
             {bill ? (
-              <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-                <span className="truncate font-mono tabular-nums">
-                  {bill.billNo || bill.id}
-                </span>
-                <CopyButton
-                  value={bill.billNo || String(bill.id)}
-                  label="账单号"
-                />
-              </div>
+              <Badge
+                variant={getBillBadgeVariant(bill.status)}
+                className="shrink-0"
+              >
+                {getBillStatusLabel(bill.status)}
+              </Badge>
             ) : null}
           </CardHeader>
           <CardContent className="space-y-3">
             {bill ? (
               <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
                 <dt className="text-muted-foreground">应付金额</dt>
-                <dd className="font-semibold">
+                <dd className="font-semibold tabular-nums">
                   {formatPrice(bill.amountCents)}
                 </dd>
                 {bill.payee?.name ? (
@@ -506,7 +556,9 @@ function SpotOrderDetailContent({
                 {bill.serialNumber ? (
                   <>
                     <dt className="text-muted-foreground">流水号</dt>
-                    <dd className="break-all">{bill.serialNumber}</dd>
+                    <dd className="break-all font-mono tabular-nums">
+                      {bill.serialNumber}
+                    </dd>
                   </>
                 ) : null}
               </dl>
@@ -517,6 +569,13 @@ function SpotOrderDetailContent({
                   : "账单尚未生成。"}
               </p>
             )}
+            {bill?.status === "submitted" ? (
+              <p className="border-t pt-3 text-sm text-muted-foreground">
+                {view === "seller"
+                  ? "买家已提交付款信息，请核对到账后确认收款"
+                  : "付款信息已提交，等待卖家核对到账"}
+              </p>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               {actions.canPay ? (
                 <Button
@@ -531,7 +590,6 @@ function SpotOrderDetailContent({
               {canSupplementSerialNumber ? (
                 <Button
                   variant="plain"
-                  size="touch"
                   className="h-auto min-h-0 px-0 py-0 text-sm leading-5"
                   onClick={() => setSupplementOpen(true)}
                   disabled={supplementUnverified}
@@ -605,7 +663,7 @@ function SpotOrderDetailContent({
           !open && !pendingRef.current && setConfirmation(null)
         }
       >
-        <DialogContent>
+        <DialogContent showCloseButton={!pending}>
           <DialogHeader>
             <DialogTitle>
               {confirmation === "cancel"
@@ -616,10 +674,14 @@ function SpotOrderDetailContent({
             </DialogTitle>
             <DialogDescription>
               {confirmation === "cancel"
-                ? "取消后订单将停止处理，关联账单也会关闭。"
+                ? bill?.status === "submitted"
+                  ? "你已提交付款信息。取消订单不会自动退款，请先与卖家协商退款后再确认取消。"
+                  : "取消后订单与关联账单将关闭，且无法恢复。确认继续吗？"
                 : confirmation === "complete"
                   ? "确认已经收到商品且无误吗？确认后订单将完成。"
-                  : "请核对收款方、金额和付款标识码，确认实际款项已经到账。"}
+                  : bill?.verifyCode
+                    ? `请核对付款标识码 ${bill.verifyCode} 和到账金额 ${formatPrice(bill.amountCents)}，确认实际到账后再继续。`
+                    : `请核对到账金额 ${formatPrice(bill?.amountCents ?? resolvedOrder.totalAmountCents)}，确认实际到账后再继续。`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -637,7 +699,7 @@ function SpotOrderDetailContent({
               onClick={() => confirmation && mutate(confirmation)}
               disabled={pending || lifecycleUnverified}
             >
-              {pending ? <Spinner /> : null}
+              {pending ? <Spinner data-icon="inline-start" /> : null}
               {confirmation === "cancel"
                 ? "取消订单"
                 : confirmation === "complete"
@@ -650,36 +712,53 @@ function SpotOrderDetailContent({
 
       <Dialog
         open={supplementOpen}
-        onOpenChange={(open) => !pendingRef.current && setSupplementOpen(open)}
+        onOpenChange={(open) => {
+          if (pendingRef.current) return;
+          if (!open) setSerialNumber("");
+          setSupplementOpen(open);
+        }}
       >
-        <DialogContent>
+        <DialogContent showCloseButton={!pending}>
           <DialogHeader>
             <DialogTitle>补充支付流水号</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="sr-only">
               忘记备注付款标识码时，可补充交易单号协助核款
             </DialogDescription>
           </DialogHeader>
-          <Input
-            aria-label="支付流水号"
-            value={serialNumber}
-            onChange={(event) => setSerialNumber(event.target.value)}
-            placeholder="请输入交易单号或流水号"
-          />
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => !pendingRef.current && setSupplementOpen(false)}
-              disabled={pending}
-            >
-              取消
-            </Button>
-            <Button
-              onClick={supplement}
-              disabled={pending || !serialNumber.trim()}
-            >
-              {pending ? <Spinner /> : null}提交
-            </Button>
-          </DialogFooter>
+          <form
+            className="space-y-6"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void supplement();
+            }}
+          >
+            <Input
+              aria-label="支付流水号"
+              value={serialNumber}
+              onChange={(event) => setSerialNumber(event.target.value)}
+              placeholder="请输入交易单号或流水号"
+              className="font-mono tabular-nums"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  if (pendingRef.current) return;
+                  setSerialNumber("");
+                  setSupplementOpen(false);
+                }}
+                disabled={pending}
+              >
+                取消
+              </Button>
+              <Button type="submit" disabled={pending || !serialNumber.trim()}>
+                {pending ? <Spinner data-icon="inline-start" /> : null}提交
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>
@@ -822,7 +901,10 @@ function PaymentDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="flex max-h-[min(90dvh,48rem)] flex-col sm:max-w-2xl">
+      <DialogContent
+        className="flex max-h-[min(90dvh,48rem)] flex-col sm:max-w-2xl"
+        showCloseButton={!paying}
+      >
         <DialogHeader className="shrink-0">
           <DialogTitle>扫码支付</DialogTitle>
           <DialogDescription className="sr-only">
@@ -872,7 +954,7 @@ function PaymentDialog({
                     aria-hidden="true"
                     className="size-4 text-[#07c160]"
                   />
-                  微信
+                  微信支付
                 </TabsTrigger>
                 <TabsTrigger value="alipay" disabled={!currentCodes.alipay}>
                   <RiAlipayLine
@@ -883,16 +965,36 @@ function PaymentDialog({
                 </TabsTrigger>
               </TabsList>
             </Tabs>
-            <div
-              className={cn(
-                "flex min-h-52 items-center justify-center rounded-xl p-3",
-                content ? "bg-white" : "bg-muted",
-              )}
-            >
+            <div className="flex min-h-56 items-center justify-center rounded-xl bg-muted p-4">
               {loading ? (
                 <Spinner className="text-primary" />
               ) : content ? (
-                <QRCodeCanvas value={content} size={192} level="M" />
+                <div className="relative inline-flex items-center justify-center overflow-hidden rounded-lg bg-white p-2 shadow-sm ring-1 ring-border">
+                  <QRCodeCanvas
+                    value={content}
+                    size={192}
+                    level="H"
+                    marginSize={2}
+                    title={
+                      channel === "wechat" ? "微信支付收款码" : "支付宝收款码"
+                    }
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute left-1/2 top-1/2 flex size-[38px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md bg-white shadow-sm ring-1",
+                      channel === "wechat"
+                        ? "text-[#07c160] ring-[#07c160]/15"
+                        : "text-[#1677ff] ring-[#1677ff]/15",
+                    )}
+                  >
+                    {channel === "wechat" ? (
+                      <RiWechatPayFill className="size-6" />
+                    ) : (
+                      <RiAlipayFill className="size-6" />
+                    )}
+                  </span>
+                </div>
               ) : qrError ? (
                 <Button
                   variant="outline"
@@ -918,12 +1020,28 @@ function PaymentDialog({
             onClick={submitPayment}
             disabled={paying || !content || !bill?.updatedAt || unverified}
           >
-            {paying ? <Spinner /> : null}我已支付
+            {paying ? <Spinner data-icon="inline-start" /> : null}我已支付
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+function getBillStatusLabel(status: PaymentBill["status"]): string {
+  if (status === "unpaid") return "待支付";
+  if (status === "submitted") return "待确认收款";
+  if (status === "completed") return "已完成";
+  if (status === "closed") return "已关闭";
+  return "状态异常";
+}
+
+function getBillBadgeVariant(status: PaymentBill["status"]) {
+  if (status === "unpaid") return "payment" as const;
+  if (status === "submitted") return "review" as const;
+  if (status === "completed") return "success" as const;
+  if (status === "closed") return "neutral" as const;
+  return "neutral" as const;
 }
 
 function buildSpotOrderTimeline(order: SpotOrder) {

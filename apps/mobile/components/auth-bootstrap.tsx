@@ -309,15 +309,15 @@ export function AuthBootstrap({
 
   if (unsupported) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-muted/40 px-6 pt-[calc(2.5rem+var(--mobile-safe-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
-        <section className="flex w-full max-w-sm flex-col items-center text-center">
-          <h1 className="text-xl font-semibold">请在飞书中打开应用</h1>
+      <main className="flex h-dvh flex-col overflow-y-auto bg-muted/40 px-6 pt-[calc(2.5rem+var(--mobile-safe-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+        <section className="mx-auto my-auto flex w-full max-w-sm flex-col items-center text-center">
           <BrandIllustration
             name="feishu-required"
             size={176}
-            className="mt-6 size-40 sm:size-44"
+            className="size-36 sm:size-44"
           />
-          <p className="mt-4 text-sm leading-6 text-muted-foreground">
+          <h1 className="mt-6 text-xl font-semibold">请在飞书中打开应用</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {appId.trim()
               ? "通过飞书打开 SAST 商城，继续访问当前页面"
               : "应用暂时无法打开，请联系管理员"}
@@ -344,8 +344,8 @@ export function AuthBootstrap({
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-muted/40 px-6 pt-[calc(2.5rem+var(--mobile-safe-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
-      <section className="flex w-full max-w-sm flex-col items-center text-center">
+    <main className="flex h-dvh flex-col overflow-y-auto bg-muted/40 px-6 pt-[calc(2.5rem+var(--mobile-safe-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+      <section className="mx-auto my-auto flex w-full max-w-sm flex-col items-center text-center">
         <BrandIllustration
           name="login"
           size={176}
@@ -364,7 +364,7 @@ export function AuthBootstrap({
               aria-hidden="true"
             />
           )}
-          <p>
+          <p className="tabular-nums">
             {state === "error"
               ? error
               : state === "checking"
@@ -374,7 +374,7 @@ export function AuthBootstrap({
         </div>
         {state === "error" && (
           <Button
-            className="mt-5"
+            className="mt-5 tabular-nums"
             disabled={retryAfter > 0}
             onClick={() => void authenticate()}
           >

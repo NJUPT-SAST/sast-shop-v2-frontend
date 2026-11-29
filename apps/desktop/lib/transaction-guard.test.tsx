@@ -94,9 +94,10 @@ vi.mock("@workspace/ui/hooks/use-infinite-page", () => ({
   useInfinitePage: ({
     initialPage,
   }: {
-    initialPage: { items: ListSpotGoodsResult["goods"] };
+    initialPage: { items: ListSpotGoodsResult["goods"]; currentPage?: number };
   }) => ({
     items: initialPage.items,
+    currentPage: initialPage.currentPage ?? 1,
     loadingMore: false,
     loadMoreError: null,
     hasMore: false,

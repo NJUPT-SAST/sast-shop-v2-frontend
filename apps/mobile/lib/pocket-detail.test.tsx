@@ -792,7 +792,7 @@ describe("Pocket payment drawers", () => {
     expect(button("确认已到账").disabled).toBe(true);
     expect(
       dialog().querySelector("footer")?.querySelectorAll("button"),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     await act(async () => consent().click());
     expect(button("确认已到账").disabled).toBe(false);
     await click("未收到，退回待付");

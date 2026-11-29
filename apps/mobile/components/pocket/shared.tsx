@@ -10,7 +10,11 @@ import {
   type ReactNode,
 } from "react";
 import type { ServiceOptions, PocketJob, PocketUser } from "@sast-shop/api";
-import { RiInformationLine, RiUser3Line } from "@remixicon/react";
+import {
+  RiErrorWarningLine,
+  RiInformationLine,
+  RiUser3Line,
+} from "@remixicon/react";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import {
   Avatar,
@@ -217,6 +221,35 @@ export function PocketNotice({ children }: { children: ReactNode }) {
   );
 }
 
+export function PocketInlineError({
+  message,
+  retry,
+}: {
+  message?: string;
+  retry?: () => void;
+}) {
+  if (!message) return null;
+  return (
+    <Alert variant="destructive">
+      <RiErrorWarningLine className="size-4" aria-hidden="true" />
+      <AlertDescription className="flex flex-col gap-2 leading-6">
+        <span>{message}</span>
+        {retry ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="min-h-9 self-start text-foreground"
+            onClick={retry}
+          >
+            重新加载
+          </Button>
+        ) : null}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 export function PocketError({
   message,
   retry,
@@ -234,9 +267,9 @@ export function PocketError({
 export function PocketLoading() {
   return (
     <div role="status" aria-label="正在加载" className="flex flex-col gap-3">
-      <Skeleton className="h-24 w-full rounded-lg" />
-      <Skeleton className="h-14 w-full rounded-lg" />
-      <Skeleton className="h-14 w-full rounded-lg" />
+      <Skeleton className="h-24 w-full rounded-lg" aria-hidden="true" />
+      <Skeleton className="h-14 w-full rounded-lg" aria-hidden="true" />
+      <Skeleton className="h-14 w-full rounded-lg" aria-hidden="true" />
     </div>
   );
 }
@@ -281,7 +314,9 @@ export function PocketPerson({
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <p className="break-words text-sm font-medium">{user.name}</p>
+        <p className="break-words text-sm font-medium">
+          {user.name || "未提供姓名"}
+        </p>
         {detail ? (
           <div className="mt-1 text-xs leading-5 text-muted-foreground">
             {detail}
@@ -344,13 +379,13 @@ export function PocketJobProgress({
           </span>
         </div>
         {job.failedItems > 0 ? (
-          <p className="text-muted-foreground">
+          <p className="tabular-nums text-muted-foreground">
             {job.failedItems} 项未完成
             {job.kind === "recognize" ? "，可重试或搜索姓名补选" : "，请重试"}
           </p>
         ) : null}
         {job.errorCode ? (
-          <p className="break-all text-xs text-muted-foreground">
+          <p className="break-words text-xs text-muted-foreground">
             {pocketJobError(job.errorCode)}
           </p>
         ) : null}

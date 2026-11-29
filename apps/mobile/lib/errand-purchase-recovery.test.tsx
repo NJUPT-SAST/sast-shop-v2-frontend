@@ -1178,6 +1178,77 @@ describe("distribution requester actions", () => {
     );
   });
 
+  it("keeps requester checkboxes enabled immediately after transitioning from pending_distributing to distributing", async () => {
+    transitionToDistributing.mockResolvedValueOnce(undefined);
+    saveDistributingAssignment.mockResolvedValueOnce({
+      assignmentUpdatedAt: "2026-07-18T02:00:01Z",
+    });
+    await render(distributionView(distributingDetail, "pending_distributing"));
+
+    await click("确认开始分发");
+    await click("确认开始");
+    expect(transitionToDistributing).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    await render(
+      distributionView(
+        {
+          ...distributingDetail,
+          taskUpdatedAt: "2026-07-18T02:00:01Z",
+        },
+        "distributing",
+      ),
+    );
+    await expandDistributionItem();
+
+    const checkbox = getAction("李同学全部分发");
+    expect(checkbox).not.toBeNull();
+    expect(checkbox?.disabled).toBe(false);
+    expect(getAction("李同学不分发")?.disabled).toBe(false);
+
+    await act(async () => checkbox!.click());
+    expect(saveDistributingAssignment).toHaveBeenCalledTimes(1);
+    expect(getAction("李同学撤销分发结果")?.getAttribute("aria-checked")).toBe(
+      "true",
+    );
+  });
+
+  it("animates card section moves via view transitions and announces the move once", async () => {
+    const startViewTransition = vi.fn((cb: () => void) => {
+      cb();
+      return {
+        ready: Promise.resolve(),
+        finished: Promise.resolve(),
+      };
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      writable: true,
+      value: startViewTransition,
+    });
+    try {
+      saveDistributingAssignment
+        .mockResolvedValueOnce({ assignmentUpdatedAt: "2026-07-18T02:00:01Z" })
+        .mockResolvedValueOnce({ assignmentUpdatedAt: "2026-07-18T02:00:02Z" });
+      await render(distributionView());
+      await expandDistributionItem();
+
+      await act(async () => getAction("李同学全部分发")!.click());
+      expect(startViewTransition).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('[role="status"]')?.textContent).toBe(
+        "已将矿泉水移至已分发",
+      );
+
+      await act(async () => getAction("李同学撤销分发结果")!.click());
+      expect(startViewTransition).toHaveBeenCalledTimes(2);
+      expect(container.querySelector('[role="status"]')?.textContent).toBe(
+        "已将矿泉水移回待分发",
+      );
+    } finally {
+      Reflect.deleteProperty(document, "startViewTransition");
+    }
+  });
+
   it("hides requester actions before the distribution phase", async () => {
     await render(distributionView(distributingDetail, "pending_distributing"));
     await expandDistributionItem();

@@ -43,7 +43,7 @@ export function ErrandFlowGuide({ className }: { className?: string }) {
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="size-6 rounded-full text-muted-foreground hover:text-foreground"
+            className="relative size-6 rounded-full text-muted-foreground hover:text-foreground after:absolute after:-inset-2.5 md:after:inset-0"
             aria-label="查看拼团跑腿流程说明"
             title="流程说明"
             onClick={() => setOpen(true)}
@@ -88,15 +88,18 @@ export function ErrandFlowGuide({ className }: { className?: string }) {
       </div>
 
       <ResponsiveDialog open={open} onOpenChange={setOpen}>
-        <ResponsiveDialogContent className="px-4 pb-6 sm:max-w-lg sm:px-6">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="md:flex md:max-h-[85dvh] md:max-w-lg md:flex-col md:overflow-hidden">
+          <ResponsiveDialogHeader className="shrink-0">
             <ResponsiveDialogTitle>拼团跑腿流程</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               下单标价仅供参考，最终金额以团长实际采购单价和分发数量为准
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
 
-          <div className="grid gap-3 pt-1">
+          <div
+            data-vaul-no-drag
+            className="app-scrollbar grid min-h-0 flex-1 gap-3 overflow-y-auto px-4 pt-1 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:px-0 md:pb-0"
+          >
             <div className="rounded-lg border bg-secondary/40 p-3.5">
               <div className="flex items-center gap-2 font-medium text-foreground">
                 <RiShoppingBag3Line

@@ -314,19 +314,19 @@ export function AuthBootstrap({
     return (
       <main className="flex min-h-dvh items-center justify-center bg-muted/40 px-6 py-10">
         <section className="flex w-full max-w-sm flex-col items-center text-center">
-          <h1 className="text-xl font-semibold">请在飞书中打开应用</h1>
           <BrandIllustration
             name="feishu-required"
             size={176}
-            className="mt-6 size-40 sm:size-44"
+            className="size-36 sm:size-44"
           />
-          <p className="mt-4 text-sm leading-6 text-muted-foreground">
+          <h1 className="mt-6 text-xl font-semibold">请在飞书中打开应用</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {appId.trim()
               ? "通过飞书打开 SAST 商城，继续访问当前页面"
               : "应用暂时无法打开，请联系管理员"}
           </p>
           {feishuAppLink && (
-            <Button asChild className="mt-5" size="touch">
+            <Button asChild className="mt-5">
               <a href={feishuAppLink}>在飞书中打开</a>
             </Button>
           )}
@@ -367,7 +367,7 @@ export function AuthBootstrap({
               aria-hidden="true"
             />
           )}
-          <p>
+          <p className="tabular-nums">
             {state === "error"
               ? error
               : state === "checking"
@@ -377,7 +377,7 @@ export function AuthBootstrap({
         </div>
         {state === "error" && (
           <Button
-            className="mt-5"
+            className="mt-5 tabular-nums"
             disabled={retryAfter > 0}
             onClick={() => {
               startedRef.current = true;

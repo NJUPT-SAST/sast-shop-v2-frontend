@@ -16,7 +16,7 @@ export function DesktopShell({ children }: { children: ReactNode }) {
   const isStoreProductRoute = /^\/group\/shop\/[^/]+\/?$/.test(pathname);
 
   useEffect(() => {
-    if (pathname === "/" && scrollContainerRef.current) {
+    if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
   }, [pathname, activeTab]);
@@ -72,7 +72,8 @@ export function DesktopShell({ children }: { children: ReactNode }) {
         >
           <main
             id="desktop-main-content"
-            className="mx-auto w-full max-w-7xl px-5 pt-6 pb-10 xl:px-8"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-7xl px-5 pt-6 pb-10 outline-none xl:px-8"
           >
             {children}
           </main>

@@ -191,6 +191,7 @@ export function SpotMarketplace({
   const {
     items: loadedGoods,
     setItems: setLoadedGoods,
+    currentPage,
     loadingMore,
     loadMoreError,
     hasMore,
@@ -779,18 +780,15 @@ export function SpotMarketplace({
           loading={loadingMore}
           error={loadMoreError}
           hasItems={totalCount > 0}
+          showEndMessage={currentPage > 1}
           onLoadMore={() => void loadMore()}
           loadingFallback={<SpotGoodsLoadingSkeletons />}
           endMessageClassName="pt-6"
-          endMessage={
-            keyword
-              ? `搜索完成，共找到 ${totalCount} 件商品`
-              : `已经到底，共 ${loadedGoods.length} 件商品`
-          }
         />
       ) : null}
 
       <ResponsiveDialog
+        forceDrawer
         open={detailOpen}
         dismissible={!submitting && !editorBusy}
         onOpenChange={(open) => {
@@ -798,9 +796,32 @@ export function SpotMarketplace({
         }}
       >
         {selectedBrief ? (
-          <ResponsiveDialogContent className="max-h-[88dvh] overflow-hidden px-4 pb-0 md:pb-4">
-            <ResponsiveDialogHeader className="px-0 text-left">
-              <div className="flex items-center justify-between gap-2">
+          <ResponsiveDialogContent>
+            <ResponsiveDialogHeader>
+              {!editingOwnGoods && isOwnGoods && rawDetail ? (
+                <div className="grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center gap-1">
+                  <span aria-hidden="true" />
+                  <ResponsiveDialogTitle className="min-w-0 truncate">
+                    {selectedBrief.title}
+                  </ResponsiveDialogTitle>
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="relative h-8 shrink-0 rounded-full px-2.5 text-xs after:absolute after:-inset-x-1 after:-inset-y-1.5"
+                      disabled={submitting}
+                      onClick={() => setEditingOwnGoods(true)}
+                    >
+                      <RiEditLine
+                        data-icon="inline-start"
+                        aria-hidden="true"
+                      />
+                      编辑商品
+                    </Button>
+                  </div>
+                </div>
+              ) : (
                 <ResponsiveDialogTitle className="min-w-0 truncate">
                   {editingOwnGoods
                     ? confirmingDelist
@@ -808,20 +829,7 @@ export function SpotMarketplace({
                       : "管理上架商品"
                     : selectedBrief.title}
                 </ResponsiveDialogTitle>
-                {!editingOwnGoods && isOwnGoods && rawDetail ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 shrink-0 rounded-full px-3 text-xs"
-                    disabled={submitting}
-                    onClick={() => setEditingOwnGoods(true)}
-                  >
-                    <RiEditLine data-icon="inline-start" aria-hidden="true" />
-                    编辑商品
-                  </Button>
-                ) : null}
-              </div>
+              )}
               <ResponsiveDialogDescription className="sr-only">
                 {editingOwnGoods
                   ? "调整商品售价、库存、下架或前往商品模板编辑"
@@ -830,58 +838,60 @@ export function SpotMarketplace({
             </ResponsiveDialogHeader>
 
             {detailStatus === "loading" ? (
-              <div className="flex min-h-64 items-center justify-center">
+              <div className="flex min-h-64 items-center justify-center px-4">
                 <Spinner className="size-6" />
               </div>
             ) : detailStatus === "error" || !selectedProduct ? (
               <LoadFailure
-                className="min-h-56"
+                className="min-h-56 px-4"
                 surface="plain"
                 title="商品详情加载失败"
                 onRetry={() => void openDetail(selectedBrief)}
               />
             ) : editingOwnGoods && rawDetail ? (
-              <div className="app-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2">
+              <>
                 {!confirmingDelist ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="touch"
-                    className="h-auto w-full min-w-0 justify-start gap-3 rounded-xl border bg-secondary/40 px-3 py-2.5 text-left"
-                    aria-label="编辑商品模板"
-                    title="前往商品模板编辑"
-                    disabled={editorBusy}
-                    onClick={() => {
-                      if (editorBusy) return;
-                      closeDetail();
-                      void waitForDrawerHistoryCleanup().then(() => {
-                        router.push(
-                          `/group/templates?store=${encodeURIComponent(rawDetail.product.storeId)}&edit=${encodeURIComponent(rawDetail.product.id)}`,
-                        );
-                      });
-                    }}
-                  >
-                    <ManagedImage
-                      fit="contain"
-                      soldOut={rawDetail.stock === 0}
-                      src={rawDetail.product.mainImageUrl}
-                      alt=""
-                      className="size-12 shrink-0 rounded-lg"
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate font-medium leading-5">
-                        {rawDetail.product.title}
+                  <div className="shrink-0 px-4 pb-3">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="touch"
+                      className="h-auto w-full min-w-0 justify-start gap-3 rounded-xl border bg-secondary/40 px-3 py-2.5 text-left"
+                      aria-label="编辑商品模板"
+                      title="前往商品模板编辑"
+                      disabled={editorBusy}
+                      onClick={() => {
+                        if (editorBusy) return;
+                        closeDetail();
+                        void waitForDrawerHistoryCleanup().then(() => {
+                          router.push(
+                            `/group/templates?store=${encodeURIComponent(rawDetail.product.storeId)}&edit=${encodeURIComponent(rawDetail.product.id)}`,
+                          );
+                        });
+                      }}
+                    >
+                      <ManagedImage
+                        fit="contain"
+                        soldOut={rawDetail.stock === 0}
+                        src={rawDetail.product.mainImageUrl}
+                        alt=""
+                        className="size-12 shrink-0 rounded-lg"
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate font-medium leading-5">
+                          {rawDetail.product.title}
+                        </span>
+                        <span className="truncate text-xs leading-4 text-muted-foreground">
+                          {rawDetail.product.description ||
+                            "点击修改商品模板信息"}
+                        </span>
                       </span>
-                      <span className="truncate text-xs leading-4 text-muted-foreground">
-                        {rawDetail.product.description ||
-                          "点击修改商品模板信息"}
-                      </span>
-                    </span>
-                    <RiEditLine
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  </Button>
+                      <RiEditLine
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  </div>
                 ) : null}
                 <SpotGoodsEditor
                   key={rawDetail.id}
@@ -891,10 +901,13 @@ export function SpotMarketplace({
                   onBusyChange={setEditorBusy}
                   onUpdated={handleOwnGoodsUpdated}
                 />
-              </div>
+              </>
             ) : (
               <>
-                <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
+                <div
+                  data-vaul-no-drag
+                  className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4"
+                >
                   <div className="flex flex-col gap-4 pb-2">
                     <ManagedImage
                       preview
@@ -924,6 +937,7 @@ export function SpotMarketplace({
                         ) : null}
                       </div>
                       <Badge
+                        className="tabular-nums"
                         variant={
                           selectedProduct.stock <= 0
                             ? "neutral"
@@ -962,7 +976,7 @@ export function SpotMarketplace({
                   </div>
                 </div>
 
-                <ResponsiveDialogFooter className="flex-row items-center gap-3">
+                <ResponsiveDialogFooter className="flex-row items-center gap-3 border-t">
                   {!isOutOfStock ? (
                     <QuantityStepper
                       label="购买数量"
@@ -973,14 +987,14 @@ export function SpotMarketplace({
                   ) : null}
                   <Button
                     type="button"
-                    className="h-11 flex-1 rounded-xl"
+                    className="h-auto min-h-11 flex-1 tabular-nums"
                     disabled={!detailOpen || isOutOfStock || submitting}
                     onClick={() => {
                       void startCheckout();
                     }}
                   >
                     {submitting ? (
-                      <Spinner />
+                      <Spinner data-icon="inline-start" />
                     ) : (
                       <RiCheckboxCircleLine
                         data-icon="inline-start"
@@ -1003,6 +1017,7 @@ export function SpotMarketplace({
       </ResponsiveDialog>
 
       <ResponsiveDialog
+        forceDrawer
         open={selfPurchaseOrderId !== null}
         onOpenChange={(open) => {
           if (!open) setSelfPurchaseOrderId(null);
@@ -1039,6 +1054,7 @@ export function SpotMarketplace({
 
       <PaymentDialog
         open={checkoutDraft !== null}
+        dismissible={!submitting}
         onOpenChange={(open) => {
           if (!open) closeCheckout();
         }}

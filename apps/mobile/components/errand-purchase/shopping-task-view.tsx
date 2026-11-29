@@ -2,7 +2,7 @@
 
 import { waitForDrawerHistoryCleanup } from "@workspace/ui/lib/drawer-history";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useMobileRouter as useRouter } from "@/components/mobile-navigation-feedback";
 import { RiEditLine } from "@remixicon/react";
 import {
@@ -18,6 +18,11 @@ import {
   type ShoppingTaskItem,
 } from "@sast-shop/api";
 import { formatPrice } from "@sast-shop/domain";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
@@ -38,6 +43,7 @@ import {
   ResponsiveDialogTitle,
 } from "@workspace/ui/components/responsive-dialog";
 import { Spinner } from "@workspace/ui/components/spinner";
+import { useChecklistTransition } from "@workspace/ui/hooks/use-checklist-transition";
 import { toast } from "sonner";
 
 import { ManagedImage } from "@/components/managed-image";
@@ -150,6 +156,12 @@ function ShoppingTaskViewContent({
   const [dialog, setDialog] = useState<DialogState>({ type: "none" });
   const [submitting, setSubmitting] = useState(false);
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
+  const {
+    containerRef: checklistContainerRef,
+    announcement: checklistAnnouncement,
+    getItemProps,
+    runTransition,
+  } = useChecklistTransition();
 
   const serviceOptions = {
     dataSource,
@@ -202,37 +214,28 @@ function ShoppingTaskViewContent({
         },
         serviceOptions,
       );
-      updateItem({
+      const updatedItem: ShoppingTaskItem = {
         ...item,
         purchasedQuantity: purchasedQuantity === -1 ? null : purchasedQuantity,
         nonPurchaseReason:
           purchasedQuantity === 0 ? (nonPurchaseReason ?? null) : null,
         updatedAt: result.itemUpdatedAt,
-      });
+      };
+      let refreshed: ShoppingTaskDetail | null = null;
       if (dataSource === "local") {
         try {
-          const refreshed = await getShoppingTaskDetail(
+          refreshed = await getShoppingTaskDetail(
             detail.taskId,
             serviceOptions,
           );
           if (
             (refreshed.lifecycleRound ?? "1") !== (detail.lifecycleRound ?? "1")
           ) {
+            updateItem(updatedItem);
+            setDialog({ type: "none" });
             router.refresh();
             return;
           }
-          if (compareUpdatedAt(refreshed.taskUpdatedAt, taskVersion) >= 0) {
-            setItems((current) =>
-              mergeShoppingTaskItems(
-                current,
-                refreshed.taskItems,
-                compareUpdatedAt(refreshed.taskUpdatedAt, taskVersion) > 0,
-              ),
-            );
-          }
-          setTaskVersion((current) =>
-            latestUpdatedAt(current, refreshed.taskUpdatedAt),
-          );
         } catch {
           toast.warning("结果已保存，但状态刷新失败，请重新进入任务");
         }
@@ -240,7 +243,44 @@ function ShoppingTaskViewContent({
       if (!result.itemUpdatedAt && dataSource !== "local") {
         toast.warning("结果已保存，但商品状态待核实，请重新进入任务");
       }
-      setDialog({ type: "none" });
+      const wasProcessed = isPurchased(item);
+      const willBeProcessed = isPurchased(updatedItem);
+      const commitItem = () => {
+        setPendingItemId(null);
+        setItems((current) => {
+          const locallyUpdated = current.map((candidate) =>
+            candidate.id === updatedItem.id ? updatedItem : candidate,
+          );
+          if (
+            refreshed &&
+            compareUpdatedAt(refreshed.taskUpdatedAt, taskVersion) >= 0
+          ) {
+            return mergeShoppingTaskItems(
+              locallyUpdated,
+              refreshed.taskItems,
+              compareUpdatedAt(refreshed.taskUpdatedAt, taskVersion) > 0,
+            );
+          }
+          return locallyUpdated;
+        });
+        if (refreshed) {
+          setTaskVersion((current) =>
+            latestUpdatedAt(current, refreshed.taskUpdatedAt),
+          );
+        }
+        setDialog({ type: "none" });
+      };
+      if (wasProcessed !== willBeProcessed) {
+        runTransition(commitItem, {
+          activeItemId: item.id,
+          itemCount: items.length,
+          announcement: willBeProcessed
+            ? `已将${item.productTitle}移至已记录`
+            : `已将${item.productTitle}移回待采购`,
+        });
+      } else {
+        commitItem();
+      }
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "保存失败，请稍后再试",
@@ -336,7 +376,7 @@ function ShoppingTaskViewContent({
   };
 
   return (
-    <div className="flex flex-1 flex-col gap-5 py-5">
+    <div className="flex flex-1 flex-col gap-5 pt-4 pb-0">
       <MobileHeaderActions>
         <Button
           type="button"
@@ -358,67 +398,84 @@ function ShoppingTaskViewContent({
       </section>
 
       {taskNeedsVerification || itemNeedsVerification ? (
-        <p
-          role="status"
-          className="rounded-lg border px-3 py-2 text-sm text-muted-foreground"
-        >
-          任务状态待核实，请重新进入任务查看最新结果后再操作。
-        </p>
+        <Alert role="status">
+          <AlertTitle>任务状态待核实</AlertTitle>
+          <AlertDescription>
+            请重新进入任务查看最新结果后再操作。
+          </AlertDescription>
+        </Alert>
       ) : null}
 
-      {unprocessed.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-sm font-semibold">待采购</h2>
-            <span className="text-xs text-muted-foreground">
-              {unprocessed.length} 种商品
-            </span>
-          </div>
-          <div className="flex flex-col gap-3">
-            {unprocessed.map((item) => (
-              <ShoppingItemCard
-                key={item.id}
-                item={item}
-                disabled={actionsDisabled || !item.updatedAt}
-                saving={pendingItemId === item.id}
-                onRecordedChange={() =>
-                  void handleSave(item, item.requiredQuantity)
-                }
-                onEdit={() => setDialog({ type: "edit", item })}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+      <div ref={checklistContainerRef} className="flex flex-col gap-5">
+        <p role="status" className="sr-only">
+          {checklistAnnouncement}
+        </p>
+        {unprocessed.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-sm font-semibold">待采购</h2>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {unprocessed.length} 种商品
+              </span>
+            </div>
+            <div className="flex flex-col gap-3">
+              {unprocessed.map((item) => (
+                <ShoppingItemCard
+                  key={item.id}
+                  item={item}
+                  disabled={actionsDisabled || !item.updatedAt}
+                  dimmed={
+                    !item.updatedAt ||
+                    taskNeedsVerification ||
+                    itemNeedsVerification
+                  }
+                  saving={pendingItemId === item.id}
+                  transitionProps={getItemProps(item.id)}
+                  onRecordedChange={() =>
+                    void handleSave(item, item.requiredQuantity)
+                  }
+                  onEdit={() => setDialog({ type: "edit", item })}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
-      {processed.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-sm font-semibold">已记录</h2>
-            <span className="text-xs text-muted-foreground">
-              {processed.length} 种商品
-            </span>
-          </div>
-          <div className="flex flex-col gap-3">
-            {processed.map((item) => (
-              <ShoppingItemCard
-                key={item.id}
-                item={item}
-                disabled={actionsDisabled || !item.updatedAt}
-                saving={pendingItemId === item.id}
-                onRecordedChange={() => void handleSave(item, -1)}
-                onEdit={() => setDialog({ type: "edit", item })}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+        {processed.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-sm font-semibold">已记录</h2>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {processed.length} 种商品
+              </span>
+            </div>
+            <div className="flex flex-col gap-3">
+              {processed.map((item) => (
+                <ShoppingItemCard
+                  key={item.id}
+                  item={item}
+                  disabled={actionsDisabled || !item.updatedAt}
+                  dimmed={
+                    !item.updatedAt ||
+                    taskNeedsVerification ||
+                    itemNeedsVerification
+                  }
+                  saving={pendingItemId === item.id}
+                  transitionProps={getItemProps(item.id)}
+                  onRecordedChange={() => void handleSave(item, -1)}
+                  onEdit={() => setDialog({ type: "edit", item })}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
 
       <MobileFixedFooter>
         <Button
           type="button"
           disabled={!allDone || actionsDisabled}
-          className="h-12 w-full"
+          className="h-12 w-full tabular-nums"
           onClick={() => setDialog({ type: "confirm_complete" })}
         >
           {pendingItemId !== null
@@ -440,35 +497,39 @@ function ShoppingTaskViewContent({
       />
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={!submitting}
         open={dialog.type === "confirm_complete"}
         onOpenChange={(open) => {
           if (!open && !submitting) setDialog({ type: "none" });
         }}
       >
-        <ResponsiveDialogContent className="px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>确认完成采购</ResponsiveDialogTitle>
             <ResponsiveDialogDescription className="sr-only">
               确认采购结果
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <Card>
-            <CardContent className="flex flex-col gap-2 p-3 text-sm">
-              <div className="flex items-center justify-between py-1">
-                <span className="text-muted-foreground">商品费合计</span>
-                <span className="font-medium">
+          <div data-vaul-no-drag className="px-4">
+            <Card>
+              <CardContent className="flex flex-col gap-2 p-3 text-sm">
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-muted-foreground">商品费合计</span>
+                  <span className="font-medium tabular-nums">
+                    {totalProductCents === null
+                      ? "待核算"
+                      : formatPrice(totalProductCents)}
+                  </span>
+                </div>
+                <p className="text-xs leading-5 text-muted-foreground">
                   {totalProductCents === null
-                    ? "待核算"
-                    : formatPrice(totalProductCents)}
-                </span>
-              </div>
-              <p className="text-xs leading-5 text-muted-foreground">
-                {totalProductCents === null
-                  ? "部分商品尚未记录实际单价，商品费将在后续核算。"
-                  : "跑腿费与包装费将在生成收款账单后计算。"}
-              </p>
-            </CardContent>
-          </Card>
+                    ? "部分商品尚未记录实际单价，商品费将在后续核算。"
+                    : "跑腿费与包装费将在生成收款账单后计算。"}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
           <ResponsiveDialogFooter>
             <Button
               type="button"
@@ -490,13 +551,15 @@ function ShoppingTaskViewContent({
       </ResponsiveDialog>
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={!submitting}
         open={dialog.type === "confirm_cancel"}
         onOpenChange={(open) => {
           if (!open && !submitting) setDialog({ type: "none" });
         }}
       >
-        <ResponsiveDialogContent className="px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>取消采购</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               确认取消此次采购任务？相关需求会回到待接单状态。
@@ -529,13 +592,20 @@ function ShoppingTaskViewContent({
 function ShoppingItemCard({
   item,
   disabled,
+  dimmed,
   saving,
+  transitionProps,
   onRecordedChange,
   onEdit,
 }: {
   item: ShoppingTaskItem;
   disabled: boolean;
+  dimmed: boolean;
   saving: boolean;
+  transitionProps: {
+    "data-checklist-item": string;
+    style: CSSProperties;
+  };
   onRecordedChange: () => void;
   onEdit: () => void;
 }) {
@@ -549,13 +619,14 @@ function ShoppingItemCard({
         : `需 ${item.requiredQuantity} 件`;
 
   return (
-    <Item variant="outline" className="gap-1 p-2">
+    <Item variant="outline" className="gap-1 p-2" {...transitionProps}>
       <FieldLabel
         htmlFor={checkboxId}
         className="size-11 shrink-0 cursor-pointer justify-center"
       >
         <Checkbox
           id={checkboxId}
+          className={dimmed ? undefined : "disabled:opacity-100"}
           checked={
             item.purchasedQuantity === item.requiredQuantity
               ? true
@@ -574,13 +645,14 @@ function ShoppingItemCard({
       </FieldLabel>
       <button
         type="button"
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+        className={`flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${dimmed ? "disabled:opacity-50" : ""}`}
         disabled={disabled}
         aria-label={`${recorded ? "修改" : "记录"}${item.productTitle}的采购结果`}
         onClick={onEdit}
       >
         <ManagedImage
           fit="contain"
+          loading="eager"
           src={item.productImageUrl}
           alt=""
           className="size-12 shrink-0 rounded-lg"
@@ -594,26 +666,26 @@ function ShoppingItemCard({
               {item.productDescription}
             </ItemDescription>
           ) : null}
-          <ItemDescription className="text-xs">{resultText}</ItemDescription>
+          <ItemDescription className="text-xs tabular-nums">
+            {resultText}
+          </ItemDescription>
           {item.deadline ? (
-            <ItemDescription className="text-xs">
+            <ItemDescription className="text-xs tabular-nums">
               截止时间 {formatDeadline(item.deadline)}
             </ItemDescription>
           ) : null}
-          {saving ? (
-            <span
-              role="status"
-              className="flex items-center gap-1.5 text-xs text-muted-foreground"
-            >
-              <Spinner className="size-3" aria-hidden="true" />
-              保存中，请稍候
-            </span>
-          ) : null}
         </ItemContent>
-        <RiEditLine
-          className="size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
+        {saving ? (
+          <span role="status" className="shrink-0 text-muted-foreground">
+            <Spinner className="size-4" aria-hidden="true" />
+            <span className="sr-only">保存中，请稍候</span>
+          </span>
+        ) : (
+          <RiEditLine
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
       </button>
     </Item>
   );

@@ -293,7 +293,7 @@ function StoreEditor({
         if (!lock.current && !pendingPatch.current) onOpenChange(next);
       }}
     >
-      <DrawerContent className="max-h-[88dvh] overflow-clip">
+      <DrawerContent>
         <DrawerHeader>
           <DrawerTitle>编辑店铺</DrawerTitle>
           <DrawerDescription className="sr-only">
@@ -302,6 +302,7 @@ function StoreEditor({
         </DrawerHeader>
         {loading ? (
           <div
+            data-vaul-no-drag
             role="status"
             aria-label="正在加载店铺资料"
             className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-4"
@@ -328,7 +329,7 @@ function StoreEditor({
             </FieldGroup>
           </div>
         ) : loadError ? (
-          <div className="px-4 pb-4">
+          <div data-vaul-no-drag className="px-4 pb-4">
             <LoadFailure
               variant="compact"
               title="店铺资料加载失败"
@@ -338,6 +339,7 @@ function StoreEditor({
         ) : baseline ? (
           <form
             id="mobile-store-edit-form"
+            data-vaul-no-drag
             className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-4"
             noValidate
             onSubmit={handleSubmit}
@@ -477,16 +479,23 @@ function StoreEditor({
               {saving ? <Spinner data-icon="inline-start" /> : null}
               {saving ? "正在核实" : "重新核实"}
             </Button>
-          ) : (
+          ) : !loadError ? (
             <Button
               type="submit"
               form="mobile-store-edit-form"
               disabled={disabled || !dirty}
             >
-              <RiCheckboxCircleLine data-icon="inline-start" />
+              {saving ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <RiCheckboxCircleLine
+                  data-icon="inline-start"
+                  aria-hidden="true"
+                />
+              )}
               {saving ? "正在保存" : "保存修改"}
             </Button>
-          )}
+          ) : null}
         </DrawerFooter>
       </DrawerContent>
     </Drawer>

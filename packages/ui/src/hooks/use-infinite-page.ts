@@ -30,6 +30,7 @@ export function useInfinitePage<T>({
 }): {
   items: T[];
   setItems: Dispatch<SetStateAction<T[]>>;
+  currentPage: number;
   loadingMore: boolean;
   loadMoreError: boolean;
   hasMore: boolean;
@@ -111,6 +112,7 @@ export function useInfinitePage<T>({
   return {
     items: state.items,
     setItems,
+    currentPage: state.currentPage,
     loadingMore: state.loadingMore,
     loadMoreError: state.loadMoreError,
     hasMore: state.hasMore,

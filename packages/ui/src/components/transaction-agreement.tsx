@@ -261,7 +261,7 @@ export function TransactionAgreementProvider({
         >
           <Header className={cn("shrink-0", desktop && "px-6 py-5")}>
             <Title>{transactionAgreementContent.title}</Title>
-            <Description className={desktop ? undefined : "text-center"}>
+            <Description>
               {mode === "consent"
                 ? transactionAgreementContent.consentDescription
                 : transactionAgreementContent.viewDescription}

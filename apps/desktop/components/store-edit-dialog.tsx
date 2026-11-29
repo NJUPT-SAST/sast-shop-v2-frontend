@@ -336,16 +336,16 @@ function StoreEditor({
               <Field className="sm:row-span-2">
                 <Skeleton className="h-5 w-20" />
                 <div className="flex flex-col items-start gap-3">
-                  <Skeleton className="size-16 shrink-0 rounded-lg" />
+                  <Skeleton className="size-24 shrink-0 rounded-lg" />
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <Skeleton className="h-11 w-28" />
-                    <Skeleton className="size-11" />
+                    <Skeleton className="h-9 w-24" />
+                    <Skeleton className="size-9" />
                   </div>
                 </div>
               </Field>
               <Field>
                 <Skeleton className="h-5 w-20" />
-                <Skeleton className="h-11 w-full" />
+                <Skeleton className="h-9 w-full" />
               </Field>
               <Field>
                 <Skeleton className="h-5 w-20" />
@@ -506,16 +506,23 @@ function StoreEditor({
               {saving ? <Spinner data-icon="inline-start" /> : null}
               {saving ? "正在核实" : "重新核实"}
             </Button>
-          ) : (
+          ) : !loadError ? (
             <Button
               type="submit"
               form="desktop-store-edit-form"
               disabled={disabled || !dirty}
             >
-              <RiCheckboxCircleLine data-icon="inline-start" />
+              {saving ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <RiCheckboxCircleLine
+                  data-icon="inline-start"
+                  aria-hidden="true"
+                />
+              )}
               {saving ? "正在保存" : "保存修改"}
             </Button>
-          )}
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

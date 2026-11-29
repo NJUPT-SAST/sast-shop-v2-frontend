@@ -40,6 +40,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@workspace/ui/components/collapsible";
 import { CopyButton } from "@workspace/ui/components/copy-button";
 import {
   ResponsiveDialog,
@@ -218,7 +223,7 @@ function BuyerErrandOrderDetailViewContent({
           </Button>
         ) : null}
       </MobileHeaderActions>
-      <div className="flex min-w-0 flex-1 flex-col gap-2 py-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 pt-3 pb-0">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex min-w-0 items-center justify-between gap-3">
             <h1 className="text-lg font-semibold">跑腿订单详情</h1>
@@ -318,7 +323,7 @@ function BuyerErrandOrderDetailViewContent({
           !paymentVersionUnverified ? (
             <Button
               type="button"
-              className="flex-1"
+              className="flex-1 tabular-nums"
               onClick={() => setPaymentOpen(true)}
             >
               去支付 {formatPrice(payableBill.amountCents)}
@@ -328,13 +333,15 @@ function BuyerErrandOrderDetailViewContent({
       ) : null}
 
       <ResponsiveDialog
+        forceDrawer
         open={cancelOpen}
+        dismissible={!cancelling}
         onOpenChange={(next) => {
           if (!cancellingRef.current) setCancelOpen(next);
         }}
       >
-        <ResponsiveDialogContent className="px-4 pb-0 md:pb-6">
-          <ResponsiveDialogHeader className="px-0">
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>撤回跑腿需求？</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               撤回后该需求将从跑腿大厅移除，团长将无法接单，此操作不可撤销。
@@ -426,7 +433,7 @@ function StatusNotice({
   if (status === "open") {
     return (
       <Alert>
-        <RiTimeLine />
+        <RiTimeLine aria-hidden="true" />
         <AlertTitle>等待团长接单</AlertTitle>
         <AlertDescription>
           尚未接单的商品会继续保留在跑腿大厅；接单后可在此查看采购进度。
@@ -438,7 +445,7 @@ function StatusNotice({
   if (paymentState === "self_purchase") {
     return (
       <Alert>
-        <RiInformationLine />
+        <RiInformationLine aria-hidden="true" />
         <AlertTitle>无需支付</AlertTitle>
         <AlertDescription>团长自购，当前订单无需支付。</AlertDescription>
       </Alert>
@@ -448,7 +455,7 @@ function StatusNotice({
   if (paymentState === "unavailable") {
     return (
       <Alert variant="destructive">
-        <RiErrorWarningLine />
+        <RiErrorWarningLine aria-hidden="true" />
         <AlertTitle>支付信息暂不可用</AlertTitle>
         <AlertDescription>
           账单缺少收款人或版本信息，为避免付错款，当前不能发起支付。
@@ -603,8 +610,9 @@ function AmountSummaryCard({ order }: { order: BuyerErrandOrderDetail }) {
               </dd>
             </>
           ) : null}
-          <dt className="pt-2 font-medium">合计</dt>
-          <dd className="pt-2 text-right text-base font-semibold tabular-nums text-primary">
+          <Separator className="col-span-2 my-1" />
+          <dt className="font-medium">合计</dt>
+          <dd className="text-right text-base font-semibold tabular-nums text-primary">
             {formatPrice(amount.totalAmountCents)}
           </dd>
         </dl>
@@ -625,83 +633,80 @@ function OrderTimelinePanel({
   const timeline = buildBuyerErrandOrderTimeline(order);
 
   return (
-    <section className="overflow-hidden rounded-lg border bg-card">
-      <Button
-        type="button"
-        variant="ghost"
-        className="h-12 w-full justify-between rounded-none px-3 hover:bg-muted/50 aria-expanded:bg-transparent aria-expanded:text-foreground"
-        aria-expanded={open}
-        aria-controls="buyer-errand-order-timeline"
-        onClick={() => onOpenChange(!open)}
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <RiTimeLine data-icon="inline-start" />
-          <span className="truncate">订单节点</span>
-        </span>
-        <RiArrowDownSLine
-          aria-hidden="true"
-          className={`size-5 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${
-            open ? "rotate-180" : ""
-          }`}
-        />
-      </Button>
-      <div
-        id="buyer-errand-order-timeline"
-        aria-hidden={!open}
-        className={`grid transition-[grid-template-rows,opacity,visibility] duration-250 ease-out motion-reduce:transition-none ${
-          open
-            ? "visible grid-rows-[1fr] opacity-100"
-            : "invisible grid-rows-[0fr] opacity-0"
-        }`}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <div className="border-t px-3 pt-2">
-            {timeline.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
-                <RiFileList3Line className="size-4" aria-hidden="true" />
-                <p>暂无订单节点</p>
-              </div>
-            ) : (
-              timeline.map((item, index) => {
-                const isCancelledNode =
-                  order.status === "cancelled" && index === timeline.length - 1;
-                return (
-                  <div
-                    key={`${item.label}-${item.timestamp}`}
-                    className="flex gap-3"
-                  >
-                    <div className="flex flex-col items-center">
-                      <span
-                        className={
-                          isCancelledNode
-                            ? "flex size-7 items-center justify-center rounded-full bg-destructive/10 text-destructive"
-                            : "flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary"
-                        }
-                      >
-                        {isCancelledNode ? (
-                          <RiCloseCircleLine className="size-4" />
-                        ) : (
-                          <RiCheckboxCircleLine className="size-4" />
-                        )}
-                      </span>
-                      {index < timeline.length - 1 ? (
-                        <span className="min-h-8 w-px flex-1 bg-border" />
-                      ) : null}
-                    </div>
-                    <div className="min-w-0 pb-3">
-                      <p className="font-medium">{item.label}</p>
-                      <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                        {formatDateTime(item.timestamp)}
-                      </p>
-                    </div>
+    <Collapsible
+      open={open}
+      onOpenChange={onOpenChange}
+      className="overflow-hidden rounded-lg border bg-card"
+    >
+      <CollapsibleTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          className="group h-12 w-full justify-between rounded-none px-3 hover:bg-muted/50 aria-expanded:bg-transparent aria-expanded:text-foreground"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <RiTimeLine data-icon="inline-start" aria-hidden="true" />
+            <span className="truncate">订单节点</span>
+          </span>
+          <RiArrowDownSLine
+            aria-hidden="true"
+            className="size-5 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none group-data-[state=open]:rotate-180"
+          />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="border-t px-3 pt-2">
+          {timeline.length === 0 ? (
+            <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
+              <RiFileList3Line className="size-4" aria-hidden="true" />
+              <p>暂无订单节点</p>
+            </div>
+          ) : (
+            timeline.map((item, index) => {
+              const isCancelledNode =
+                order.status === "cancelled" && index === timeline.length - 1;
+              return (
+                <div
+                  key={`${item.label}-${item.timestamp}`}
+                  className="flex gap-3"
+                >
+                  <div className="flex flex-col items-center">
+                    <span
+                      className={
+                        isCancelledNode
+                          ? "flex size-7 items-center justify-center rounded-full bg-destructive/10 text-destructive"
+                          : "flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary"
+                      }
+                    >
+                      {isCancelledNode ? (
+                        <RiCloseCircleLine
+                          className="size-4"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <RiCheckboxCircleLine
+                          className="size-4"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                    {index < timeline.length - 1 ? (
+                      <span className="min-h-8 w-px flex-1 bg-border" />
+                    ) : null}
                   </div>
-                );
-              })
-            )}
-          </div>
+                  <div className="min-w-0 pb-3">
+                    <p className="font-medium">{item.label}</p>
+                    <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                      {formatDateTime(item.timestamp)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
-      </div>
-    </section>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -723,7 +728,7 @@ function formatDateTime(value: string): string {
 }
 
 function getAvatarFallback(name: string): string {
-  return name.trim().slice(0, 1) || "团";
+  return Array.from(name.trim())[0] || "团";
 }
 
 export function BuyerErrandOrderDetailView(

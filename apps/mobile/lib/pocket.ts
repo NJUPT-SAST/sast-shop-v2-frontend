@@ -3,6 +3,7 @@ import {
   FeatureUnavailableError,
   ResourceNotFoundError,
 } from "@sast-shop/api";
+import type { BadgeProps } from "@workspace/ui/components/badge";
 
 /** Parse decimal yuan without floating point rounding or silently rounding user input. */
 export function parsePocketAmount(value: string): number {
@@ -44,6 +45,20 @@ export function pocketStatusLabel(status: string): string {
   return labels[status] ?? "状态待更新";
 }
 
+export function pocketStatusBadgeVariant(
+  status: string,
+): BadgeProps["variant"] {
+  const variants: Record<string, BadgeProps["variant"]> = {
+    settled: "success",
+    collecting: "payment",
+    draft: "neutral",
+    publishing: "info",
+    cancelling: "warning",
+    cancelled: "danger",
+  };
+  return variants[status] ?? "neutral";
+}
+
 export function pocketPaymentLabel(status: string): string {
   const labels: Record<string, string> = {
     unpaid: "待付款",
@@ -52,6 +67,19 @@ export function pocketPaymentLabel(status: string): string {
     closed: "已关闭",
   };
   return labels[status] ?? "等待创建账单";
+}
+
+export function pocketPaymentBadgeVariant(
+  status: string,
+): BadgeProps["variant"] {
+  const variants: Record<string, BadgeProps["variant"]> = {
+    completed: "success",
+    submitted: "review",
+    unpaid: "payment",
+    cancelled: "neutral",
+    closed: "neutral",
+  };
+  return variants[status] ?? "neutral";
 }
 
 export function pocketJobLabel(status: string): string {

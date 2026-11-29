@@ -49,6 +49,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@workspace/ui/components/responsive-dialog";
+import { useChecklistTransition } from "@workspace/ui/hooks/use-checklist-transition";
 import { cn } from "@workspace/ui/lib/utils";
 import { toast } from "sonner";
 
@@ -145,7 +146,7 @@ function PaymentItemBreakdown({
         </dd>
       </dl>
       {item.nonPurchaseReason ? (
-        <p className="mt-3 rounded-md bg-warning/10 px-3 py-2 text-xs text-warning-foreground">
+        <p className="mt-3 rounded-md border border-[var(--badge-warning-border)] bg-[var(--badge-warning)] px-3 py-2 text-xs text-[var(--badge-warning-foreground)]">
           未采购原因：{item.nonPurchaseReason}
         </p>
       ) : null}
@@ -231,6 +232,12 @@ function CollectingPaymentViewContent({
   const [dialog, setDialog] = useState<DialogState>({ type: "none" });
   const [submitting, setSubmitting] = useState(false);
   const [confirmingBillId, setConfirmingBillId] = useState<string | null>(null);
+  const {
+    containerRef: checklistContainerRef,
+    announcement: checklistAnnouncement,
+    getItemProps,
+    runTransition,
+  } = useChecklistTransition();
   const billToConfirm =
     dialog.type === "confirm_bill"
       ? (bills.find(
@@ -313,8 +320,18 @@ function CollectingPaymentViewContent({
         },
         serviceOptions,
       );
-      updateBill(bill, "confirmed", updatedBill.updatedAt);
-      setDialog({ type: "none" });
+      runTransition(
+        () => {
+          setConfirmingBillId(null);
+          updateBill(bill, "confirmed", updatedBill.updatedAt);
+          setDialog({ type: "none" });
+        },
+        {
+          activeItemId: collectingBillKey(bill),
+          itemCount: bills.length,
+          announcement: `已将${bill.requesterName}的账单移至已收款`,
+        },
+      );
       toast.success("已确认到账");
     } catch (error) {
       toast.error(
@@ -406,7 +423,7 @@ function CollectingPaymentViewContent({
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline gap-2">
           <h2 className="text-sm font-semibold">{title}</h2>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs tabular-nums text-muted-foreground">
             {list.length} 位买家
           </span>
         </div>
@@ -423,6 +440,7 @@ function CollectingPaymentViewContent({
                   setExpandedBillKey(open ? expandKey : null)
                 }
                 className="rounded-lg border bg-card overflow-hidden"
+                {...getItemProps(expandKey)}
               >
                 <CollapsibleTrigger
                   type="button"
@@ -435,7 +453,7 @@ function CollectingPaymentViewContent({
                       alt={bill.requesterName}
                     />
                     <AvatarFallback className="text-sm">
-                      {bill.requesterName[0]}
+                      {Array.from(bill.requesterName)[0] || "?"}
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
@@ -449,7 +467,7 @@ function CollectingPaymentViewContent({
                     </p>
                     {bill.paymentStatus === "pending_confirmation" &&
                     bill.verifyCode ? (
-                      <p className="mt-0.5 font-mono text-xs font-semibold tracking-widest">
+                      <p className="mt-0.5 font-mono text-xs font-semibold tabular-nums tracking-widest">
                         标识码 {bill.verifyCode}
                       </p>
                     ) : null}
@@ -564,7 +582,7 @@ function CollectingPaymentViewContent({
   };
 
   return (
-    <div className="flex flex-1 flex-col gap-5 py-5">
+    <div className="flex flex-1 flex-col gap-5 pt-4 pb-0">
       <section className="flex flex-col gap-0.5">
         <h1 className="text-lg font-semibold leading-7">支付核对</h1>
         {resolvedStoreName ? (
@@ -606,9 +624,14 @@ function CollectingPaymentViewContent({
         </Alert>
       ) : null}
 
-      {renderBillSection(pendingConfirmation, "待确认")}
-      {renderBillSection(unpaid, "未支付")}
-      {renderBillSection(confirmed, "已收款")}
+      <div ref={checklistContainerRef} className="flex flex-col gap-5">
+        <p role="status" className="sr-only">
+          {checklistAnnouncement}
+        </p>
+        {renderBillSection(pendingConfirmation, "待确认")}
+        {renderBillSection(unpaid, "未支付")}
+        {renderBillSection(confirmed, "已收款")}
+      </div>
 
       {abnormalBills.length ? (
         <Alert>
@@ -679,22 +702,27 @@ function CollectingPaymentViewContent({
       ) : null}
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={confirmingBillId === null}
         open={billToConfirm !== null}
         onOpenChange={(open) => {
           if (!open && !confirmingRef.current) setDialog({ type: "none" });
         }}
       >
         <ResponsiveDialogContent
-          className="max-h-[88dvh] overflow-clip px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm"
+          className="sm:mx-auto sm:max-w-sm"
           showCloseButton={confirmingBillId === null}
         >
-          <ResponsiveDialogHeader className="px-0 text-left">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>确认这笔款项已到账？</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               这是不可逆的财务确认，请与实际收款记录逐项核对。
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="min-h-0 overflow-y-auto">
+          <div
+            data-vaul-no-drag
+            className="min-h-0 flex-1 overflow-y-auto px-4 pb-2"
+          >
             {billToConfirm ? (
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-lg border bg-muted/30 p-4 text-sm">
                 <dt className="text-muted-foreground">付款人</dt>
@@ -702,13 +730,13 @@ function CollectingPaymentViewContent({
                   {billToConfirm.requesterName}
                 </dd>
                 <dt className="text-muted-foreground">金额</dt>
-                <dd className="text-right font-semibold text-primary">
+                <dd className="text-right font-semibold tabular-nums text-primary">
                   {formatPrice(billToConfirm.totalAmountCents)}
                 </dd>
                 {billToConfirm.billNo ? (
                   <>
                     <dt className="text-muted-foreground">账单号</dt>
-                    <dd className="truncate text-right font-mono text-xs">
+                    <dd className="truncate text-right font-mono text-xs tabular-nums">
                       {billToConfirm.billNo}
                     </dd>
                   </>
@@ -722,7 +750,7 @@ function CollectingPaymentViewContent({
                 {billToConfirm.serialNumber ? (
                   <>
                     <dt className="text-muted-foreground">支付流水号</dt>
-                    <dd className="break-all text-right">
+                    <dd className="break-all text-right font-mono text-xs tabular-nums">
                       {billToConfirm.serialNumber}
                     </dd>
                   </>
@@ -733,7 +761,7 @@ function CollectingPaymentViewContent({
                       付款标识码
                       <PaymentCodeHelp presentation="drawer" />
                     </dt>
-                    <dd className="text-right font-mono font-semibold tracking-widest">
+                    <dd className="text-right font-mono font-semibold tabular-nums tracking-widest">
                       {billToConfirm.verifyCode}
                     </dd>
                   </>
@@ -769,15 +797,17 @@ function CollectingPaymentViewContent({
       </ResponsiveDialog>
 
       <ResponsiveDialog
+        forceDrawer
+        dismissible={!submitting}
         open={dialog.type === "confirm_complete"}
         onOpenChange={(open) => {
           if (!open && !submitting) setDialog({ type: "none" });
         }}
       >
-        <ResponsiveDialogContent className="px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-sm">
-          <ResponsiveDialogHeader className="px-0 text-left">
+        <ResponsiveDialogContent className="sm:mx-auto sm:max-w-sm">
+          <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>确认订单完成</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription>
+            <ResponsiveDialogDescription className="tabular-nums">
               {confirmedCount}/{totalCount} 人已确认到账。完成后不可继续修改。
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>

@@ -132,6 +132,7 @@ export function ErrandDemandHall({
   );
   const {
     items: demands,
+    currentPage,
     loadingMore,
     loadMoreError,
     hasMore,
@@ -227,9 +228,9 @@ export function ErrandDemandHall({
           loading={loadingMore}
           error={loadMoreError}
           hasItems={totalCount > 0}
+          showEndMessage={currentPage > 1}
           onLoadMore={() => void loadMore()}
           loadingFallback={<DemandLoadingSkeletons />}
-          endMessage={`已经到底，共 ${demands.length} 个店铺需求`}
           endMessageClassName="pt-6"
         />
       ) : null}
@@ -258,8 +259,8 @@ function DemandLoadingSkeletons({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex gap-2">
-              <Skeleton className="h-7 w-24 rounded-full" />
-              <Skeleton className="h-7 w-20 rounded-full" />
+              <Skeleton className="h-7 w-24 rounded-md" />
+              <Skeleton className="h-7 w-20 rounded-md" />
             </div>
             <div className="flex items-center gap-2">
               <Skeleton className="size-7 rounded-full" />
@@ -288,14 +289,14 @@ function DemandCard({ demand }: { demand: ErrandDemandStoreSummary }) {
       <CardHeader className="flex-row items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <RiStore2Line className="size-5" />
+            <RiStore2Line className="size-5" aria-hidden="true" />
           </span>
           <div className="min-w-0 space-y-1">
             <CardTitle className="truncate text-base leading-6">
               {demand.storeName}
             </CardTitle>
             {updatedLabel ? (
-              <p className="text-xs leading-5 text-muted-foreground">
+              <p className="text-xs leading-5 tabular-nums text-muted-foreground">
                 {updatedLabel}
               </p>
             ) : null}
@@ -304,7 +305,7 @@ function DemandCard({ demand }: { demand: ErrandDemandStoreSummary }) {
 
         <div className="shrink-0 text-right">
           <p className="text-xs leading-5 text-muted-foreground">预估合计</p>
-          <p className="text-lg font-semibold leading-6 text-primary">
+          <p className="text-lg font-semibold leading-6 tabular-nums text-primary">
             {formatErrandDisplayPrice(total)}
           </p>
         </div>
@@ -312,10 +313,10 @@ function DemandCard({ demand }: { demand: ErrandDemandStoreSummary }) {
 
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary" className="text-primary">
+          <Badge variant="secondary" className="tabular-nums text-primary">
             商品小计 {formatErrandDisplayPrice(goodsSubtotal)}
           </Badge>
-          <Badge variant="muted" className="text-service-fee">
+          <Badge variant="muted" className="tabular-nums text-service-fee">
             跑腿费 {formatErrandDisplayPrice(serviceFee)}
           </Badge>
         </div>
@@ -331,7 +332,10 @@ function DemandCard({ demand }: { demand: ErrandDemandStoreSummary }) {
           </div>
 
           {isValidRouteId(demand.storeId) ? (
-            <RiArrowRightSLine className="size-5 shrink-0 text-muted-foreground" />
+            <RiArrowRightSLine
+              className="size-5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
           ) : null}
         </div>
       </CardContent>
@@ -361,7 +365,7 @@ function ParticipantAvatars({ avatars }: { avatars: string[] }) {
   }
 
   return (
-    <div className="flex -space-x-2">
+    <div className="flex -space-x-2" aria-hidden="true">
       {visibleAvatars.map((avatar, index) => (
         <Avatar
           key={`${avatar}-${index}`}
@@ -369,10 +373,15 @@ function ParticipantAvatars({ avatars }: { avatars: string[] }) {
         >
           <AvatarImage src={sanitizeImageSrc(avatar) ?? undefined} alt="" />
           <AvatarFallback>
-            <RiUser3Line className="size-3.5" />
+            <RiUser3Line className="size-3.5" aria-hidden="true" />
           </AvatarFallback>
         </Avatar>
       ))}
+      {avatars.length > 3 ? (
+        <span className="flex size-7 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-medium tabular-nums text-muted-foreground">
+          +{avatars.length - 3}
+        </span>
+      ) : null}
     </div>
   );
 }

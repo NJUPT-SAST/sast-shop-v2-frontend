@@ -13,6 +13,7 @@ import {
   type AdminPreview,
   type AdminRecord,
 } from "@sast-shop/api";
+import { toDateTimeLocalValue } from "@sast-shop/domain";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
@@ -29,7 +30,9 @@ import {
   actionLabels,
   adminDate,
   adminFormFields,
+  adminMoney,
   isCorrectionAction,
+  isDestructiveAdminAction,
   restorationChoices,
 } from "@/lib/admin-fields";
 import {
@@ -41,6 +44,22 @@ import { AdminSelect, AdminError, AdminImpacts } from "./admin-common";
 import { AdminAssignmentsField } from "./admin-assignments-field";
 import { AdminCorrectionRecovery } from "./admin-correction-recovery";
 import { useAdminSession } from "./admin-session";
+
+function normalizeDateTimeLocal(value: string) {
+  if (!value) return "";
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : toDateTimeLocalValue(date);
+}
+
+function formatCentsPreview(raw: string | undefined) {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const cents = Number(trimmed);
+  if (!Number.isSafeInteger(cents)) return null;
+  return `= ${adminMoney(cents)}`;
+}
 
 export function AdminActionDialog({
   record,
@@ -57,13 +76,16 @@ export function AdminActionDialog({
   const definitions = adminFormFields(record.resource, action);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      definitions.map((field) => [
-        field.key,
-        field.type === "checkbox"
-          ? ""
-          : (record.fields.find((item) => item.key === field.key)?.value ??
-            (field.key === "theme_color" ? "#c9431f" : "")),
-      ]),
+      definitions.map((field) => {
+        if (field.type === "checkbox") return [field.key, ""];
+        const raw =
+          record.fields.find((item) => item.key === field.key)?.value ??
+          (field.key === "theme_color" ? "#c9431f" : "");
+        return [
+          field.key,
+          field.type === "datetime-local" ? normalizeDateTimeLocal(raw) : raw,
+        ];
+      }),
     ),
   );
   const [reason, setReason] = useState("");
@@ -80,9 +102,11 @@ export function AdminActionDialog({
   const [storageBlocked, setStorageBlocked] = useState(false);
   const lock = useRef(false);
   const alive = useRef(true);
+  const previewRef = useRef<HTMLElement>(null);
   const requestId = useRef<string | null>(null);
   const serverExecutionRequestId = useRef<string | undefined>(undefined);
   const correctionAction = isCorrectionAction(action);
+  const destructiveAction = isDestructiveAdminAction(action);
   const domain = adminDomainFor(record.resource);
   const activeCorrection =
     correction && ["executing", "retrying"].includes(correction.status);
@@ -94,6 +118,15 @@ export function AdminActionDialog({
       alive.current = false;
     };
   }, []);
+  useEffect(() => {
+    if (!preview || correction) return;
+    if (typeof previewRef.current?.scrollIntoView === "function") {
+      previewRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }, [preview, correction]);
   const reconcileRef = useRef(reconcile);
   useEffect(() => {
     reconcileRef.current = reconcile;
@@ -112,8 +145,8 @@ export function AdminActionDialog({
       action,
       updatedAt: record.updatedAt,
       round: record.round,
-      reason,
-      evidence,
+      reason: reason.trim(),
+      evidence: evidence.trim(),
       values: Object.fromEntries(
         Object.entries(values).map(([key, value]) => [
           key,
@@ -192,6 +225,10 @@ export function AdminActionDialog({
   }
   async function submit() {
     if (lock.current || immutable) return;
+    if (!reason.trim() || !evidence.trim()) {
+      setMessage("请填写有效的处理原因与核查依据");
+      return;
+    }
     lock.current = true;
     setBusy(true);
     setMessage("");
@@ -208,7 +245,9 @@ export function AdminActionDialog({
               ...Object.fromEntries(
                 result.restorationFields.map((field) => [
                   field.key,
-                  field.value,
+                  field.key === "deadline"
+                    ? normalizeDateTimeLocal(field.value)
+                    : field.value,
                 ]),
               ),
               ...current,
@@ -293,36 +332,46 @@ export function AdminActionDialog({
   const restoration = restorationFields.filter(
     (field) => !definitions.some((definition) => definition.key === field.key),
   );
+  const canDismiss = !(busy || uncertain || Boolean(activeCorrection));
+  const missingRestoration = Boolean(
+    preview && preview.restorationFields.length > 0,
+  );
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy && !uncertain && !activeCorrection) onClose();
+        if (!open && canDismiss) onClose();
       }}
     >
       <DialogContent
-        className="flex max-h-[90dvh] flex-col sm:max-w-2xl"
-        showCloseButton={!immutable}
+        className="flex max-h-[90dvh] flex-col gap-4 overflow-hidden sm:max-w-2xl"
+        showCloseButton={canDismiss}
       >
-        <DialogHeader>
+        <DialogHeader className="shrink-0 pr-8">
           <DialogTitle>
             {actionLabels[action] ?? action} · {record.title || "新记录"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {correctionAction
               ? "先核对整单影响，再依据核查结果执行；原业务编号保留，历史处理可追溯"
               : "填写处理原因和可核查的依据，提交后记录操作历史"}
           </DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
+        <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-0.5">
           {message ? <AdminError message={message} /> : null}
           {saved ? (
-            <p role="status" className="rounded-lg border bg-muted p-4 text-sm">
+            <p
+              role="status"
+              className="rounded-lg border border-[var(--badge-success-border)] bg-[var(--badge-success)] p-4 text-sm text-[var(--badge-success-foreground)]"
+            >
               操作已完成，列表与详情已刷新
             </p>
           ) : null}
           {uncertain ? (
-            <p role="status" className="rounded-lg border bg-muted p-4 text-sm">
+            <p
+              role="status"
+              className="rounded-lg border border-[var(--badge-warning-border)] bg-[var(--badge-warning)] p-4 text-sm text-[var(--badge-warning-foreground)]"
+            >
               请求结果尚未确认。请核实此次操作记录后继续，避免重复处理
             </p>
           ) : null}
@@ -335,71 +384,118 @@ export function AdminActionDialog({
                 void submit();
               }}
             >
-              {definitions.map((field) => (
-                <div key={field.key} className="space-y-2">
-                  <Label htmlFor={`admin-${field.key}`}>
-                    {field.label}
-                    {field.required ? " *" : ""}
-                  </Label>
-                  {field.key === "restore_assignments" ? (
-                    <AdminAssignmentsField
-                      value={values[field.key] ?? ""}
-                      disabled={immutable}
-                      onChange={(value) => updateValue(field.key, value)}
-                    />
-                  ) : field.type === "checkbox" ? (
-                    <Checkbox
-                      id={`admin-${field.key}`}
-                      checked={values[field.key] === "true"}
-                      disabled={immutable}
-                      onCheckedChange={(checked) =>
-                        updateValue(field.key, checked === true ? "true" : "")
-                      }
-                    />
-                  ) : field.choices ? (
-                    <AdminSelect
-                      id={`admin-${field.key}`}
-                      label={field.label}
-                      required={field.required}
-                      disabled={immutable}
-                      value={values[field.key] ?? ""}
-                      onChange={(value) => updateValue(field.key, value)}
-                      choices={field.choices}
-                      placeholder="请选择已核实的处理方式"
-                    />
-                  ) : field.type === "textarea" ? (
-                    <Textarea
-                      id={`admin-${field.key}`}
-                      value={values[field.key] ?? ""}
-                      disabled={immutable}
-                      required={field.required}
-                      onChange={(event) =>
-                        updateValue(field.key, event.target.value)
-                      }
-                    />
-                  ) : (
-                    <Input
-                      id={`admin-${field.key}`}
-                      type={field.type ?? "text"}
-                      min={field.min}
-                      step={field.type === "number" ? 1 : undefined}
-                      value={values[field.key] ?? ""}
-                      disabled={immutable}
-                      required={field.required}
-                      onChange={(event) =>
-                        updateValue(field.key, event.target.value)
-                      }
-                    />
-                  )}
-                  {field.help ? (
-                    <p className="text-xs text-muted-foreground">
-                      {field.help}
-                    </p>
-                  ) : null}
-                </div>
-              ))}
+              {definitions.map((field) => {
+                if (field.type === "checkbox") {
+                  return (
+                    <div
+                      key={field.key}
+                      className="flex items-start gap-2.5 rounded-lg border p-3"
+                    >
+                      <Checkbox
+                        id={`admin-${field.key}`}
+                        className="mt-0.5"
+                        checked={values[field.key] === "true"}
+                        disabled={immutable}
+                        onCheckedChange={(checked) =>
+                          updateValue(field.key, checked === true ? "true" : "")
+                        }
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <Label
+                          htmlFor={`admin-${field.key}`}
+                          className="cursor-pointer leading-5"
+                        >
+                          {field.label}
+                          {field.required ? " *" : ""}
+                        </Label>
+                        {field.help ? (
+                          <p className="text-xs text-muted-foreground">
+                            {field.help}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                }
+                const centsPreview = field.key.endsWith("_cents")
+                  ? formatCentsPreview(values[field.key])
+                  : null;
+                return (
+                  <div key={field.key} className="space-y-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <Label htmlFor={`admin-${field.key}`}>
+                        {field.label}
+                        {field.required ? " *" : ""}
+                      </Label>
+                      {centsPreview ? (
+                        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                          {centsPreview}
+                        </span>
+                      ) : null}
+                    </div>
+                    {field.key === "restore_assignments" ? (
+                      <AdminAssignmentsField
+                        value={values[field.key] ?? ""}
+                        disabled={immutable}
+                        onChange={(value) => updateValue(field.key, value)}
+                      />
+                    ) : field.choices ? (
+                      <AdminSelect
+                        id={`admin-${field.key}`}
+                        label={field.label}
+                        required={field.required}
+                        disabled={immutable}
+                        value={values[field.key] ?? ""}
+                        onChange={(value) => updateValue(field.key, value)}
+                        choices={field.choices}
+                        placeholder="请选择已核实的处理方式"
+                      />
+                    ) : field.type === "textarea" ? (
+                      <Textarea
+                        id={`admin-${field.key}`}
+                        value={values[field.key] ?? ""}
+                        disabled={immutable}
+                        required={field.required}
+                        onChange={(event) =>
+                          updateValue(field.key, event.target.value)
+                        }
+                      />
+                    ) : (
+                      <Input
+                        id={`admin-${field.key}`}
+                        type={field.type ?? "text"}
+                        min={field.min}
+                        step={field.type === "number" ? 1 : undefined}
+                        className={
+                          field.type === "number" ||
+                          field.key.endsWith("_id") ||
+                          field.key === "barcode"
+                            ? "font-mono tabular-nums"
+                            : undefined
+                        }
+                        value={values[field.key] ?? ""}
+                        disabled={immutable}
+                        required={field.required}
+                        onChange={(event) =>
+                          updateValue(field.key, event.target.value)
+                        }
+                      />
+                    )}
+                    {field.help ? (
+                      <p className="text-xs text-muted-foreground">
+                        {field.help}
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
               <div className="space-y-2">
-                <Label htmlFor="admin-reason">处理原因 *</Label>
+                <div className="flex items-baseline justify-between gap-2">
+                  <Label htmlFor="admin-reason">处理原因 *</Label>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {reason.length} / 1000
+                  </span>
+                </div>
                 <Textarea
                   id="admin-reason"
                   required
@@ -416,7 +512,12 @@ export function AdminActionDialog({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="admin-evidence">核查依据 *</Label>
+                <div className="flex items-baseline justify-between gap-2">
+                  <Label htmlFor="admin-evidence">核查依据 *</Label>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {evidence.length} / 4000
+                  </span>
+                </div>
                 <Textarea
                   id="admin-evidence"
                   required
@@ -437,58 +538,76 @@ export function AdminActionDialog({
                   <legend className="px-1 text-sm font-medium">
                     补充已核实的历史数据
                   </legend>
-                  {restoration.map((field) => (
-                    <div key={field.key} className="space-y-2">
-                      <Label htmlFor={`restore-${field.key}`}>
-                        {field.label}
-                      </Label>
-                      {field.key === "restore_assignments" ? (
-                        <AdminAssignmentsField
-                          value={values[field.key] ?? ""}
-                          disabled={immutable}
-                          onChange={(value) => updateValue(field.key, value)}
-                        />
-                      ) : restorationChoices(field.key) ? (
-                        <AdminSelect
-                          id={`restore-${field.key}`}
-                          label={field.label}
-                          value={values[field.key] ?? ""}
-                          disabled={immutable}
-                          choices={restorationChoices(field.key)!}
-                          onChange={(value) => updateValue(field.key, value)}
-                        />
-                      ) : (
-                        <Input
-                          id={`restore-${field.key}`}
-                          type={
-                            field.key === "deadline"
-                              ? "datetime-local"
-                              : field.key === "quantity" ||
-                                  field.key.endsWith("_cents")
-                                ? "number"
-                                : "text"
-                          }
-                          min={
-                            field.key === "quantity" ||
-                            field.key.endsWith("_cents")
-                              ? 1
-                              : undefined
-                          }
-                          step={
-                            field.key === "quantity" ||
-                            field.key.endsWith("_cents")
-                              ? 1
-                              : undefined
-                          }
-                          value={values[field.key] ?? ""}
-                          disabled={immutable}
-                          onChange={(event) =>
-                            updateValue(field.key, event.target.value)
-                          }
-                        />
-                      )}
-                    </div>
-                  ))}
+                  {restoration.map((field) => {
+                    const centsPreview = field.key.endsWith("_cents")
+                      ? formatCentsPreview(values[field.key])
+                      : null;
+                    return (
+                      <div key={field.key} className="space-y-2">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <Label htmlFor={`restore-${field.key}`}>
+                            {field.label}
+                          </Label>
+                          {centsPreview ? (
+                            <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                              {centsPreview}
+                            </span>
+                          ) : null}
+                        </div>
+                        {field.key === "restore_assignments" ? (
+                          <AdminAssignmentsField
+                            value={values[field.key] ?? ""}
+                            disabled={immutable}
+                            onChange={(value) => updateValue(field.key, value)}
+                          />
+                        ) : restorationChoices(field.key) ? (
+                          <AdminSelect
+                            id={`restore-${field.key}`}
+                            label={field.label}
+                            value={values[field.key] ?? ""}
+                            disabled={immutable}
+                            choices={restorationChoices(field.key)!}
+                            onChange={(value) => updateValue(field.key, value)}
+                          />
+                        ) : (
+                          <Input
+                            id={`restore-${field.key}`}
+                            type={
+                              field.key === "deadline"
+                                ? "datetime-local"
+                                : field.key === "quantity" ||
+                                    field.key.endsWith("_cents")
+                                  ? "number"
+                                  : "text"
+                            }
+                            min={
+                              field.key === "quantity" ||
+                              field.key.endsWith("_cents")
+                                ? 1
+                                : undefined
+                            }
+                            step={
+                              field.key === "quantity" ||
+                              field.key.endsWith("_cents")
+                                ? 1
+                                : undefined
+                            }
+                            className={
+                              field.key === "quantity" ||
+                              field.key.endsWith("_cents")
+                                ? "font-mono tabular-nums"
+                                : undefined
+                            }
+                            value={values[field.key] ?? ""}
+                            disabled={immutable}
+                            onChange={(event) =>
+                              updateValue(field.key, event.target.value)
+                            }
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
                   <p className="text-xs text-muted-foreground">
                     补充后请重新预览，再确认最终影响
                   </p>
@@ -497,16 +616,26 @@ export function AdminActionDialog({
             </form>
           ) : null}
           {preview && !correction ? (
-            <section className="space-y-3 rounded-lg border p-4">
-              <h3 className="font-medium">本次变更影响</h3>
-              <p className="text-xs text-muted-foreground">
-                有效至 {adminDate(preview.expiresAt)}
-              </p>
-              {preview.warnings.map((warning) => (
-                <p key={warning} className="text-sm text-destructive">
-                  {warning}
+            <section
+              ref={previewRef}
+              className="space-y-3 rounded-lg border p-4"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-medium">本次变更影响</h3>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  有效至 {adminDate(preview.expiresAt)}
                 </p>
-              ))}
+              </div>
+              {preview.warnings.length ? (
+                <div
+                  role="alert"
+                  className="space-y-1.5 rounded-lg border border-[var(--badge-danger-border)] bg-[var(--badge-danger)] p-3 text-sm text-[var(--badge-danger-foreground)]"
+                >
+                  {preview.warnings.map((warning) => (
+                    <p key={warning}>{warning}</p>
+                  ))}
+                </div>
+              ) : null}
               <AdminImpacts impacts={preview.impacts} />
             </section>
           ) : null}
@@ -519,12 +648,13 @@ export function AdminActionDialog({
             />
           ) : null}
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t pt-4">
-          <Button
-            variant="outline"
-            disabled={busy || uncertain || Boolean(activeCorrection)}
-            onClick={onClose}
-          >
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t pt-4">
+          {missingRestoration && !saved && !correction ? (
+            <p className="mr-auto text-xs text-muted-foreground">
+              请先补充历史数据并重新预览后再执行
+            </p>
+          ) : null}
+          <Button variant="outline" disabled={!canDismiss} onClick={onClose}>
             {saved ? "完成" : "关闭"}
           </Button>
           {uncertain || activeCorrection ? (
@@ -537,7 +667,13 @@ export function AdminActionDialog({
                 disabled={immutable}
                 type="submit"
                 form="admin-action-form"
-                variant={preview ? "outline" : "default"}
+                variant={
+                  preview
+                    ? "outline"
+                    : !correctionAction && destructiveAction
+                      ? "destructive"
+                      : "default"
+                }
               >
                 {busy
                   ? "处理中…"
@@ -547,7 +683,12 @@ export function AdminActionDialog({
               </Button>
               {preview ? (
                 <Button
-                  disabled={immutable || preview.restorationFields.length > 0}
+                  variant={
+                    destructiveAction || preview.warnings.length > 0
+                      ? "destructive"
+                      : "default"
+                  }
+                  disabled={immutable || missingRestoration}
                   onClick={() => void execute()}
                 >
                   按此预览执行

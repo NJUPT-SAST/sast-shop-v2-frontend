@@ -214,10 +214,29 @@ stubs:
           parentId: "7001"
           name: 瓶装饮品
           sortOrder: 0
+        - id: "7004"
+          storeId: "3001"
+          parentId: "7001"
+          name: 茶饮果味
+          sortOrder: 1
         - id: "7003"
           storeId: "3001"
           name: 零食
           sortOrder: 1
+        - id: "7005"
+          storeId: "3001"
+          parentId: "7003"
+          name: 烘焙简餐
+          sortOrder: 0
+        - id: "7006"
+          storeId: "3001"
+          parentId: "7003"
+          name: 饼干膨化
+          sortOrder: 1
+        - id: "7007"
+          storeId: "3001"
+          name: 文具日用
+          sortOrder: 2
       hasUncategorizedProducts: true
 
   - id: catalog-list-product-categories-3002
@@ -274,8 +293,188 @@ stubs:
           mainImageUrl: https://images.unsplash.com/photo-1564419320461-6870880221ad?auto=format&fit=crop&w=640&q=80
           barcode: "690000000001"
           updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4011"
+          title: 怡宝纯净水 555ml
+          description: 整箱拼单常备饮用水
+          priceCents: 200
+          storeId: "3001"
+          categoryId: "7002"
+          mainImageUrl: https://images.unsplash.com/photo-1564419320461-6870880221ad?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000011"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4012"
+          title: 百岁山天然矿泉水
+          description: 570ml 瓶装天然水
+          priceCents: 300
+          storeId: "3001"
+          categoryId: "7002"
+          mainImageUrl: https://images.unsplash.com/photo-1564419320461-6870880221ad?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000012"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4013"
+          title: 元气森林白桃气泡水
+          description: 480ml 0糖0脂0卡
+          priceCents: 550
+          storeId: "3001"
+          categoryId: "7002"
+          mainImageUrl: https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000013"
+          updatedAt: "2026-06-09T00:00:00Z"
       currentPage: 1
-      totalCount: 1
+      totalCount: 4
+
+  - id: catalog-get-product-template-list-category-tea
+    target: sast.sastshopv2.catalog.v1.ProductTemplateService/GetProductTemplateList
+    active_if: req.store_id == 3001 && req.category_filter_mode == 2 && req.category_id == 7004 && req.page == 1
+    priority: 200
+    content:
+      productTemplates:
+        - id: "4004"
+          title: 维他柠檬茶
+          description: 250ml 盒装饮料，适合会议间隙补给
+          priceCents: 350
+          storeId: "3001"
+          categoryId: "7004"
+          mainImageUrl: https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000004"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4014"
+          title: 东方树叶茉莉花茶
+          description: 500ml 无糖茶饮料
+          priceCents: 500
+          storeId: "3001"
+          categoryId: "7004"
+          mainImageUrl: https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000014"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4015"
+          title: 三得利乌龙茶无糖
+          description: 500ml 清爽解腻
+          priceCents: 500
+          storeId: "3001"
+          categoryId: "7004"
+          mainImageUrl: https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000015"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4016"
+          title: 美汁源果粒橙
+          description: 420ml 橙汁饮料
+          priceCents: 400
+          storeId: "3001"
+          categoryId: "7004"
+          mainImageUrl: https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000016"
+          updatedAt: "2026-06-09T00:00:00Z"
+      currentPage: 1
+      totalCount: 4
+
+  - id: catalog-get-product-template-list-category-bakery
+    target: sast.sastshopv2.catalog.v1.ProductTemplateService/GetProductTemplateList
+    active_if: req.store_id == 3001 && req.category_filter_mode == 2 && req.category_id in [7003, 7005] && req.page == 1
+    priority: 200
+    content:
+      productTemplates:
+        - id: "4002"
+          title: 经典火腿三明治
+          description: 冷藏即食，采购后请尽快分发
+          priceCents: 1200
+          storeId: "3001"
+          categoryId: "7005"
+          mainImageUrl: https://images.unsplash.com/photo-1528736235302-52922df5c122?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000002"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4017"
+          title: 岩烧乳酪吐司
+          description: 独立包装，适合早八或夜宵
+          priceCents: 980
+          storeId: "3001"
+          categoryId: "7005"
+          mainImageUrl: https://images.unsplash.com/photo-1528736235302-52922df5c122?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000017"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4018"
+          title: 抹茶红豆铜锣烧
+          description: 2枚装软糯糕点
+          priceCents: 850
+          storeId: "3001"
+          categoryId: "7005"
+          mainImageUrl: https://images.unsplash.com/photo-1528736235302-52922df5c122?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000018"
+          updatedAt: "2026-06-09T00:00:00Z"
+      currentPage: 1
+      totalCount: 3
+
+  - id: catalog-get-product-template-list-category-biscuits
+    target: sast.sastshopv2.catalog.v1.ProductTemplateService/GetProductTemplateList
+    active_if: req.store_id == 3001 && req.category_filter_mode == 2 && req.category_id == 7006 && req.page == 1
+    priority: 200
+    content:
+      productTemplates:
+        - id: "4005"
+          title: 奥利奥原味夹心饼干
+          description: 小包装零食，便于活动现场分发
+          priceCents: 650
+          storeId: "3001"
+          categoryId: "7006"
+          mainImageUrl: https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000005"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4019"
+          title: 乐事经典原味薯片
+          description: 70g 袋装休闲膨化零食
+          priceCents: 750
+          storeId: "3001"
+          categoryId: "7006"
+          mainImageUrl: https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000019"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4020"
+          title: 太平苏打饼干海苔味
+          description: 独立小袋装，加班熬夜垫肚
+          priceCents: 600
+          storeId: "3001"
+          categoryId: "7006"
+          mainImageUrl: https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000020"
+          updatedAt: "2026-06-09T00:00:00Z"
+      currentPage: 1
+      totalCount: 3
+
+  - id: catalog-get-product-template-list-category-stationery
+    target: sast.sastshopv2.catalog.v1.ProductTemplateService/GetProductTemplateList
+    active_if: req.store_id == 3001 && req.category_filter_mode == 2 && req.category_id == 7007 && req.page == 1
+    priority: 200
+    content:
+      productTemplates:
+        - id: "4006"
+          title: 得力黑色中性笔
+          description: 0.5mm 黑色笔芯，签到和记录常用
+          priceCents: 300
+          storeId: "3001"
+          categoryId: "7007"
+          mainImageUrl: https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000006"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4007"
+          title: 便利贴便签纸
+          description: 76mm 方形便签，适合 workshop 留言
+          priceCents: 500
+          storeId: "3001"
+          categoryId: "7007"
+          mainImageUrl: https://images.unsplash.com/photo-1586281380349-632531db7ed4?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000007"
+          updatedAt: "2026-06-09T00:00:00Z"
+        - id: "4008"
+          title: 一次性纸杯
+          description: 50 只装，活动饮水和茶歇备用
+          priceCents: 900
+          storeId: "3001"
+          categoryId: "7007"
+          mainImageUrl: https://images.unsplash.com/photo-1526318472351-c75fcf070305?auto=format&fit=crop&w=640&q=80
+          barcode: "690000000008"
+          updatedAt: "2026-06-09T00:00:00Z"
+      currentPage: 1
+      totalCount: 3
 
   - id: catalog-get-product-template-list-uncategorized
     target: sast.sastshopv2.catalog.v1.ProductTemplateService/GetProductTemplateList

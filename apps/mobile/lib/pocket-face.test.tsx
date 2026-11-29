@@ -131,7 +131,8 @@ afterEach(async () => {
 });
 
 it("permits local photo selection before consent without uploading or enrolling", async () => {
-  expect(enrollButton()).toBeUndefined();
+  expect(enrollButton()).toBeDefined();
+  expect(enrollButton()!.disabled).toBe(true);
   expect(consent().getAttribute("aria-checked")).toBe("false");
   expect(
     container.querySelector<HTMLInputElement>('input[type="file"][multiple]')!
@@ -146,7 +147,7 @@ it("permits local photo selection before consent without uploading or enrolling"
   expect(rpc.enrollPocketFace).not.toHaveBeenCalled();
 });
 
-it("hides enrollment when the selected photos are cleared", async () => {
+it("disables enrollment when the selected photos are cleared", async () => {
   await choose();
   await act(async () => consent().click());
   expect(enrollButton()!.disabled).toBe(false);
@@ -155,7 +156,7 @@ it("hides enrollment when the selected photos are cleared", async () => {
       .querySelector<HTMLButtonElement>('[aria-label="移除第 1 张照片"]')!
       .click(),
   );
-  expect(enrollButton()).toBeUndefined();
+  expect(enrollButton()!.disabled).toBe(true);
   expect(container.querySelector('[aria-label="待上传照片 1"]')).toBeNull();
   expect(rpc.uploadPocketPhoto).not.toHaveBeenCalled();
   expect(rpc.enrollPocketFace).not.toHaveBeenCalled();
@@ -216,7 +217,7 @@ it("uploads and enrolls only after consent, locking photo changes and repeated s
     enrolled.resolve({ profile, job: null });
     await enrolled.promise;
   });
-  expect(enrollButton()).toBeUndefined();
+  expect(enrollButton()!.disabled).toBe(true);
   expect(container.querySelector('[aria-label="待上传照片 1"]')).toBeNull();
   expect(consent().getAttribute("aria-checked")).toBe("false");
 });

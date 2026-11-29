@@ -30,7 +30,10 @@ export function AdminCorrectionRecovery({
   const { identity, options } = useAdminSession();
   const [current, setCurrent] = useState(correction);
   const [checked, setChecked] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busyMode, setBusyMode] = useState<"idle" | "check" | "execute">(
+    "idle",
+  );
+  const busy = busyMode !== "idle";
   const [uncertain, setUncertain] = useState(false);
   const [error, setError] = useState("");
   const [storageBlocked, setStorageBlocked] = useState(false);
@@ -70,7 +73,7 @@ export function AdminCorrectionRecovery({
     if (lock.current || (execute && (!checked || !canResume || uncertain)))
       return;
     lock.current = true;
-    setBusy(true);
+    setBusyMode(execute ? "execute" : "check");
     setError("");
     try {
       if (execute) {
@@ -105,7 +108,7 @@ export function AdminCorrectionRecovery({
         );
     } finally {
       lock.current = false;
-      if (mounted.current) setBusy(false);
+      if (mounted.current) setBusyMode("idle");
     }
   }
   return (
@@ -113,18 +116,22 @@ export function AdminCorrectionRecovery({
       <AdminCorrectionResult correction={current} />
       {error ? <AdminError message={error} /> : null}
       {uncertain ? (
-        <p role="status" className="text-sm">
+        <p
+          role="status"
+          className="rounded-lg border border-[var(--badge-warning-border)] bg-[var(--badge-warning)] p-3 text-sm text-[var(--badge-warning-foreground)]"
+        >
           结果尚未确认，请查询原处理记录后继续。
         </p>
       ) : null}
       {canResume && !uncertain ? (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border bg-section-highlight/50 p-3 text-sm">
           <Checkbox
+            className="mt-0.5"
             checked={checked}
             disabled={busy}
             onCheckedChange={(value) => setChecked(value === true)}
           />
-          已核对上述依据与处理步骤，继续同一次处理
+          <span>已核对上述依据与处理步骤，继续同一次处理</span>
         </label>
       ) : null}
       <div className="flex gap-2">
@@ -133,11 +140,11 @@ export function AdminCorrectionRecovery({
           disabled={busy}
           onClick={() => void run(false)}
         >
-          核实处理进度
+          {busyMode === "check" ? "核实中…" : "核实处理进度"}
         </Button>
         {canResume && !uncertain ? (
           <Button disabled={busy || !checked} onClick={() => void run(true)}>
-            继续此处理
+            {busyMode === "execute" ? "执行中…" : "继续此处理"}
           </Button>
         ) : null}
       </div>

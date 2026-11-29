@@ -294,7 +294,14 @@ describe("seller goods management", () => {
     );
     expect(container.textContent).toContain("矿泉水");
     expect(container.textContent).toContain("面包");
-    expect(container.textContent).toContain("已显示全部上架商品");
+    expect(container.textContent).toContain("已经到底了");
+  });
+
+  it("hides the end message when seller goods fit on a single page", async () => {
+    vi.mocked(listSellerSpotGoods).mockResolvedValueOnce(page([goods], 1, 1));
+    await render();
+    expect(container.textContent).toContain("矿泉水");
+    expect(container.textContent).not.toContain("已经到底");
   });
 
   it("allows sold-out goods to be opened and restocked", async () => {

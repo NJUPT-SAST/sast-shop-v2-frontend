@@ -243,14 +243,14 @@ export function ShopChannelComingSoon({
 
       {discussionGroupUrl ? (
         <ResponsiveDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-          <ResponsiveDialogContent className="px-4 pb-6 sm:max-w-sm sm:px-6">
-            <ResponsiveDialogHeader className="px-0 text-left">
+          <ResponsiveDialogContent className="md:max-w-sm">
+            <ResponsiveDialogHeader>
               <ResponsiveDialogTitle>加入 Shop 需求讨论群</ResponsiveDialogTitle>
               <ResponsiveDialogDescription>
                 确认打开飞书加入 Shop 需求讨论群吗
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
-            <ResponsiveDialogFooter className="flex-row items-center justify-end gap-2 px-0 pt-2">
+            <ResponsiveDialogFooter>
               <Button
                 type="button"
                 variant="outline"

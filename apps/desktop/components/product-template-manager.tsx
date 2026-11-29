@@ -9,9 +9,11 @@ import {
   useRef,
   useState,
 } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   RiAddLine,
+  RiArrowLeftLine,
   RiBarcodeLine,
   RiDeleteBinLine,
   RiEditLine,
@@ -58,6 +60,12 @@ import {
   FieldLabel,
 } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@workspace/ui/components/input-group";
 import { SearchInput } from "@workspace/ui/components/search-input";
 import {
   Select,
@@ -95,6 +103,7 @@ export function ProductTemplateManager({
   dataSource,
   connectBaseUrl,
   stores,
+  storesLoading = false,
   initialPage,
   selectedStoreId,
   requestedStoreId,
@@ -102,11 +111,13 @@ export function ProductTemplateManager({
   prefillBarcode,
   startCreating,
   error,
+  templatesLoading = false,
   onRetry,
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
   stores: Store[];
+  storesLoading?: boolean;
   initialPage: PageResult<ProductTemplate>;
   selectedStoreId: string | null;
   requestedStoreId?: string;
@@ -114,6 +125,7 @@ export function ProductTemplateManager({
   prefillBarcode: string;
   startCreating: boolean;
   error: string | null;
+  templatesLoading?: boolean;
   onRetry?: () => void;
 }) {
   const router = useRouter();
@@ -208,6 +220,7 @@ export function ProductTemplateManager({
   const searching =
     query !== debouncedKeyword ||
     (hasListQuery && !search.data && !search.error);
+  const listLoading = searching || (!hasListQuery && templatesLoading);
   const searchError =
     query === debouncedKeyword && hasListQuery && search.error
       ? "搜索暂不可用，请稍后重试"
@@ -252,6 +265,7 @@ export function ProductTemplateManager({
   const {
     items: templates,
     setItems: setTemplates,
+    currentPage,
     loadingMore,
     loadMoreError,
     hasMore,
@@ -292,7 +306,12 @@ export function ProductTemplateManager({
   >(undefined);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [categoryBusy, setCategoryBusy] = useState(false);
+  const [deleteCategoryTarget, setDeleteCategoryTarget] =
+    useState<ProductCategory | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<keyof TemplateDraft | null>(
+    null,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const createStoreReturnTo = buildCreateStoreReturnTo(
@@ -339,6 +358,7 @@ export function ProductTemplateManager({
       setEditLoadStatus("loading");
       setEditing(null);
       setFormError(null);
+      setErrorField(null);
       setDialogOpen(true);
       try {
         const template = await getProductTemplate(id, serviceOptions);
@@ -417,6 +437,7 @@ export function ProductTemplateManager({
       ),
     );
     setFormError(null);
+    setErrorField(null);
     setDialogOpen(true);
   }
 
@@ -434,6 +455,7 @@ export function ProductTemplateManager({
     uploadingRef.current = true;
     setUploading(true);
     setFormError(null);
+    setErrorField(null);
     try {
       const mainImageUrl = await uploadProductImage(file);
       if (!mounted.current || generation !== editGeneration.current) return;
@@ -458,12 +480,14 @@ export function ProductTemplateManager({
     const validation = validateDraft(draft);
     if (!validation.ok) {
       setFormError(validation.message);
+      setErrorField(validation.field);
       return;
     }
     const generation = editGeneration.current;
     submittingRef.current = true;
     setSubmitting(true);
     setFormError(null);
+    setErrorField(null);
     try {
       const payload = {
         storeId: draft.storeId,
@@ -549,25 +573,45 @@ export function ProductTemplateManager({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">商品模板</h1>
-        <div className="flex items-center gap-2">
-          <StoreCreateDialog
-            dataSource={dataSource}
-            connectBaseUrl={connectBaseUrl}
-            returnTo={createStoreReturnTo}
+      <div className="space-y-2">
+        <div>
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5 h-8 text-muted-foreground hover:text-foreground"
           >
-            <Button variant="outline">
-              <RiStore2Line data-icon="inline-start" />
-              创建店铺
-            </Button>
-          </StoreCreateDialog>
-          {selectedStoreId ? (
-            <Button ref={createButtonRef} type="button" onClick={openCreate}>
-              <RiAddLine data-icon="inline-start" />
-              新建模板
-            </Button>
-          ) : null}
+            <Link href="/group">
+              <RiArrowLeftLine data-icon="inline-start" aria-hidden="true" />
+              返回团购
+            </Link>
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h1 className="text-3xl font-semibold tracking-tight">商品模板</h1>
+          <div className="flex items-center gap-2">
+            <StoreCreateDialog
+              dataSource={dataSource}
+              connectBaseUrl={connectBaseUrl}
+              returnTo={createStoreReturnTo}
+            >
+              <Button variant="outline">
+                <RiStore2Line data-icon="inline-start" aria-hidden="true" />
+                创建店铺
+              </Button>
+            </StoreCreateDialog>
+            {selectedStoreId || storesLoading ? (
+              <Button
+                ref={createButtonRef}
+                type="button"
+                disabled={storesLoading}
+                onClick={openCreate}
+              >
+                <RiAddLine data-icon="inline-start" aria-hidden="true" />
+                新建模板
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -585,11 +629,12 @@ export function ProductTemplateManager({
 
       {!error ? (
         <>
-          {stores.length > 0 ? (
+          {stores.length > 0 || storesLoading ? (
             <search className="grid gap-4 md:grid-cols-[14rem_14rem_minmax(0,1fr)]">
               <Field>
                 <FieldLabel htmlFor="desktop-template-store">店铺</FieldLabel>
                 <Select
+                  disabled={storesLoading}
                   value={selectedStoreId ?? undefined}
                   onValueChange={(value) => {
                     rememberTemplateStoreId(value);
@@ -601,8 +646,10 @@ export function ProductTemplateManager({
                 >
                   <SelectTrigger id="desktop-template-store">
                     <span className="truncate">
-                      {stores.find((store) => store.id === selectedStoreId)
-                        ?.name ?? "选择店铺"}
+                      {storesLoading
+                        ? "加载店铺中…"
+                        : (stores.find((store) => store.id === selectedStoreId)
+                            ?.name ?? "选择店铺")}
                     </span>
                   </SelectTrigger>
                   <SelectContent>
@@ -621,6 +668,7 @@ export function ProductTemplateManager({
                   分类筛选
                 </FieldLabel>
                 <Select
+                  disabled={storesLoading || !selectedStoreId}
                   value={listFilter}
                   onValueChange={(value) => {
                     if (selectedStoreId && value)
@@ -645,6 +693,7 @@ export function ProductTemplateManager({
                 <FieldLabel htmlFor="desktop-template-search">搜索</FieldLabel>
                 <SearchInput
                   id="desktop-template-search"
+                  disabled={storesLoading}
                   value={keyword}
                   maxLength={200}
                   placeholder="商品名称、规格或条码"
@@ -661,6 +710,8 @@ export function ProductTemplateManager({
               description={searchError}
               onRetry={() => void search.refresh()}
             />
+          ) : listLoading ? (
+            <TemplateLoadingSkeletons />
           ) : selectedStoreId && templates.length > 0 ? (
             <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {templates.map((template) => (
@@ -728,13 +779,13 @@ export function ProductTemplateManager({
                 </Card>
               ))}
             </section>
-          ) : !searching && !loadingMore && !hasMore ? (
+          ) : !listLoading && !loadingMore && !hasMore ? (
             <Empty
               icon={
                 selectedStoreId ? (
-                  <RiBarcodeLine className="size-5" />
+                  <RiBarcodeLine className="size-5" aria-hidden="true" />
                 ) : (
-                  <RiStore2Line className="size-5" />
+                  <RiStore2Line className="size-5" aria-hidden="true" />
                 )
               }
               title={
@@ -754,13 +805,16 @@ export function ProductTemplateManager({
                     returnTo={createStoreReturnTo}
                   >
                     <Button>
-                      <RiStore2Line data-icon="inline-start" />
+                      <RiStore2Line
+                        data-icon="inline-start"
+                        aria-hidden="true"
+                      />
                       创建店铺
                     </Button>
                   </StoreCreateDialog>
                 ) : !keyword ? (
                   <Button type="button" variant="outline" onClick={openCreate}>
-                    <RiAddLine data-icon="inline-start" />
+                    <RiAddLine data-icon="inline-start" aria-hidden="true" />
                     新建模板
                   </Button>
                 ) : undefined
@@ -768,15 +822,15 @@ export function ProductTemplateManager({
             />
           ) : null}
 
-          {selectedStoreId && !searchError ? (
+          {selectedStoreId && !searchError && !listLoading ? (
             <InfiniteListStatus
               hasMore={hasMore}
-              loading={searching || loadingMore}
+              loading={loadingMore}
               error={loadMoreError}
               hasItems={totalCount > 0}
+              showEndMessage={currentPage > 1}
               onLoadMore={() => void loadMore()}
               loadingFallback={<TemplateLoadingSkeletons />}
-              endMessage={`已经到底，共 ${templates.length} 个商品模板`}
             />
           ) : null}
         </>
@@ -851,7 +905,7 @@ export function ProductTemplateManager({
             >
               <fieldset disabled={submitting || uploading} className="min-w-0">
                 <FieldGroup className="grid gap-5 sm:grid-cols-2">
-                  <Field>
+                  <Field data-invalid={errorField === "storeId"}>
                     <FieldLabel htmlFor="template-form-store">店铺</FieldLabel>
                     <Select
                       value={draft.storeId}
@@ -865,9 +919,16 @@ export function ProductTemplateManager({
                           categoryId: "",
                         }));
                         setCategoryRootId("");
+                        if (errorField === "storeId") {
+                          setErrorField(null);
+                          setFormError(null);
+                        }
                       }}
                     >
-                      <SelectTrigger id="template-form-store">
+                      <SelectTrigger
+                        id="template-form-store"
+                        aria-invalid={errorField === "storeId"}
+                      >
                         <span className="truncate">
                           {stores.find((store) => store.id === draft.storeId)
                             ?.name ??
@@ -890,7 +951,7 @@ export function ProductTemplateManager({
                       </FieldDescription>
                     ) : null}
                   </Field>
-                  <Field>
+                  <Field data-invalid={errorField === "barcode"}>
                     <FieldLabel htmlFor="template-form-barcode">
                       商品条码
                     </FieldLabel>
@@ -903,124 +964,155 @@ export function ProductTemplateManager({
                       autoCapitalize="none"
                       spellCheck={false}
                       enterKeyHint="next"
-                      onChange={(event) =>
+                      aria-invalid={errorField === "barcode"}
+                      onChange={(event) => {
                         setDraft((current) => ({
                           ...current,
                           barcode: event.target.value,
-                        }))
-                      }
+                        }));
+                        if (errorField === "barcode") {
+                          setErrorField(null);
+                          setFormError(null);
+                        }
+                      }}
                     />
                   </Field>
-                  <Field className="sm:col-span-2">
+                  <Field
+                    className="sm:col-span-2"
+                    data-invalid={errorField === "categoryId"}
+                  >
                     <FieldLabel htmlFor="template-form-category-root">
                       商品分类
                     </FieldLabel>
-                    <div className="grid grid-cols-2 gap-2">
-                      <Select
-                        value={categoryRootId}
-                        onValueChange={(rootId) => {
-                          if (
-                            !categories.some(
-                              (item) =>
-                                item.id === rootId && item.parentId === null,
-                            )
-                          )
-                            return;
-                          setCategoryRootId(rootId);
-                          const children = categories.filter(
-                            (category) => category.parentId === rootId,
-                          );
-                          setDraft((current) => ({
-                            ...current,
-                            categoryId: children.length ? "" : rootId,
-                          }));
-                        }}
-                      >
-                        <SelectTrigger id="template-form-category-root">
-                          <span className="truncate">
-                            {categories.find(
-                              (category) => category.id === categoryRootId,
-                            )?.name ?? "选择一级分类"}
-                          </span>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {categories
-                              .filter((category) => category.parentId === null)
-                              .map((category) => (
-                                <SelectItem
-                                  key={category.id}
-                                  value={category.id}
-                                >
-                                  {category.name}
-                                </SelectItem>
-                              ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                      <Select
-                        value={
-                          categories.find(
-                            (category) => category.id === draft.categoryId,
-                          )?.parentId
-                            ? draft.categoryId
-                            : ""
-                        }
-                        disabled={
-                          !categories.some(
-                            (category) => category.parentId === categoryRootId,
-                          )
-                        }
-                        onValueChange={(categoryId) => {
-                          if (
-                            !categories.some(
-                              (item) =>
-                                item.id === categoryId &&
-                                item.parentId === categoryRootId,
-                            )
-                          )
-                            return;
-                          setDraft((current) => ({ ...current, categoryId }));
-                        }}
-                      >
-                        <SelectTrigger aria-label="二级分类">
-                          <span className="truncate">
-                            {categories.find(
-                              (category) =>
-                                category.id === draft.categoryId &&
-                                category.parentId !== null,
-                            )?.name ?? "选择二级分类"}
-                          </span>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {categories
-                              .filter(
-                                (category) =>
-                                  category.parentId === categoryRootId,
+                    {(() => {
+                      const children = categories.filter(
+                        (category) => category.parentId === categoryRootId,
+                      );
+                      return (
+                        <div className="grid grid-cols-2 gap-2">
+                          <Select
+                            value={categoryRootId}
+                            onValueChange={(rootId) => {
+                              if (
+                                !categories.some(
+                                  (item) =>
+                                    item.id === rootId &&
+                                    item.parentId === null,
+                                )
                               )
-                              .map((category) => (
-                                <SelectItem
-                                  key={category.id}
-                                  value={category.id}
-                                >
-                                  {category.name}
-                                </SelectItem>
-                              ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    {formError && !draft.categoryId ? (
-                      <p role="alert" className="text-sm text-destructive">
-                        请选择商品分类
-                      </p>
+                                return;
+                              setCategoryRootId(rootId);
+                              const nextChildren = categories.filter(
+                                (category) => category.parentId === rootId,
+                              );
+                              setDraft((current) => ({
+                                ...current,
+                                categoryId: nextChildren.length ? "" : rootId,
+                              }));
+                              if (errorField === "categoryId") {
+                                setErrorField(null);
+                                setFormError(null);
+                              }
+                            }}
+                          >
+                            <SelectTrigger
+                              id="template-form-category-root"
+                              aria-invalid={errorField === "categoryId"}
+                            >
+                              <span className="truncate">
+                                {categories.find(
+                                  (category) => category.id === categoryRootId,
+                                )?.name ?? "选择一级分类"}
+                              </span>
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                {categories
+                                  .filter(
+                                    (category) => category.parentId === null,
+                                  )
+                                  .map((category) => (
+                                    <SelectItem
+                                      key={category.id}
+                                      value={category.id}
+                                    >
+                                      {category.name}
+                                    </SelectItem>
+                                  ))}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                          <Select
+                            value={
+                              categories.find(
+                                (category) => category.id === draft.categoryId,
+                              )?.parentId
+                                ? draft.categoryId
+                                : ""
+                            }
+                            disabled={children.length === 0}
+                            onValueChange={(categoryId) => {
+                              if (
+                                !categories.some(
+                                  (item) =>
+                                    item.id === categoryId &&
+                                    item.parentId === categoryRootId,
+                                )
+                              )
+                                return;
+                              setDraft((current) => ({
+                                ...current,
+                                categoryId,
+                              }));
+                              if (errorField === "categoryId") {
+                                setErrorField(null);
+                                setFormError(null);
+                              }
+                            }}
+                          >
+                            <SelectTrigger
+                              aria-label="二级分类"
+                              aria-invalid={
+                                errorField === "categoryId" &&
+                                children.length > 0
+                              }
+                            >
+                              <span className="truncate">
+                                {categories.find(
+                                  (category) =>
+                                    category.id === draft.categoryId &&
+                                    category.parentId !== null,
+                                )?.name ??
+                                  (children.length
+                                    ? "选择二级分类"
+                                    : "无二级分类")}
+                              </span>
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                {children.map((category) => (
+                                  <SelectItem
+                                    key={category.id}
+                                    value={category.id}
+                                  >
+                                    {category.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      );
+                    })()}
+                    {errorField === "categoryId" && formError ? (
+                      <FieldError>{formError}</FieldError>
                     ) : null}
                     <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
+                        disabled={categoryBusy}
                         onClick={() => {
                           setNewCategoryName("");
                           setCategoryCreateParentId(null);
@@ -1033,6 +1125,7 @@ export function ProductTemplateManager({
                           type="button"
                           size="sm"
                           variant="outline"
+                          disabled={categoryBusy}
                           onClick={() => {
                             setNewCategoryName("");
                             setCategoryCreateParentId(categoryRootId);
@@ -1048,41 +1141,13 @@ export function ProductTemplateManager({
                         <Button
                           type="button"
                           size="sm"
-                          variant="ghost"
+                          variant="destructive-text"
                           disabled={categoryBusy}
-                          onClick={async () => {
-                            if (!draft.storeId || !draft.categoryId) return;
-                            setCategoryBusy(true);
-                            try {
-                              await deleteProductCategory(
-                                {
-                                  storeId: draft.storeId,
-                                  categoryId: draft.categoryId,
-                                },
-                                serviceOptions,
-                              );
-                              const result = await listProductCategories(
-                                draft.storeId,
-                                serviceOptions,
-                              );
-                              setCategories(result.categories);
-                              if (
-                                selectedStoreId === draft.storeId &&
-                                listFilter === draft.categoryId
-                              ) {
-                                setListSelection(null);
-                              }
-                              void listCategories.refresh();
-                              setCategoryRootId("");
-                              setDraft((current) => ({
-                                ...current,
-                                categoryId: "",
-                              }));
-                            } catch (caught) {
-                              setFormError(readErrorMessage(caught));
-                            } finally {
-                              setCategoryBusy(false);
-                            }
+                          onClick={() => {
+                            const target = categories.find(
+                              (category) => category.id === draft.categoryId,
+                            );
+                            if (target) setDeleteCategoryTarget(target);
                           }}
                         >
                           删除所选分类
@@ -1090,9 +1155,10 @@ export function ProductTemplateManager({
                       ) : null}
                     </div>
                     {categoryCreateParentId !== undefined ? (
-                      <div className="flex gap-2">
+                      <div className="flex items-center gap-2">
                         <Input
                           aria-label="新分类名称"
+                          disabled={categoryBusy}
                           value={newCategoryName}
                           onChange={(event) =>
                             setNewCategoryName(event.target.value)
@@ -1133,9 +1199,14 @@ export function ProductTemplateManager({
                                 ...current,
                                 categoryId: category.id,
                               }));
+                              if (errorField === "categoryId") {
+                                setErrorField(null);
+                                setFormError(null);
+                              }
                               setCategoryCreateParentId(undefined);
                             } catch (caught) {
                               setFormError(readErrorMessage(caught));
+                              setErrorField(null);
                             } finally {
                               setCategoryBusy(false);
                             }
@@ -1147,6 +1218,7 @@ export function ProductTemplateManager({
                           type="button"
                           size="sm"
                           variant="ghost"
+                          disabled={categoryBusy}
                           onClick={() => setCategoryCreateParentId(undefined)}
                         >
                           取消
@@ -1154,41 +1226,60 @@ export function ProductTemplateManager({
                       </div>
                     ) : null}
                   </Field>
-                  <Field>
+                  <Field data-invalid={errorField === "title"}>
                     <FieldLabel htmlFor="template-form-title">
                       商品名称
                     </FieldLabel>
                     <Input
                       id="template-form-title"
                       enterKeyHint="next"
+                      aria-invalid={errorField === "title"}
                       value={draft.title}
-                      onChange={(event) =>
+                      onChange={(event) => {
                         setDraft((current) => ({
                           ...current,
                           title: event.target.value,
-                        }))
-                      }
+                        }));
+                        if (errorField === "title") {
+                          setErrorField(null);
+                          setFormError(null);
+                        }
+                      }}
                     />
                   </Field>
-                  <Field>
+                  <Field data-invalid={errorField === "price"}>
                     <FieldLabel htmlFor="template-form-price">
                       参考价
                     </FieldLabel>
-                    <Input
-                      id="template-form-price"
-                      type="text"
-                      inputMode="decimal"
-                      enterKeyHint="next"
-                      value={draft.price}
-                      onChange={(event) =>
-                        setDraft((current) => ({
-                          ...current,
-                          price: event.target.value,
-                        }))
-                      }
-                    />
+                    <InputGroup>
+                      <InputGroupAddon>
+                        <InputGroupText>¥</InputGroupText>
+                      </InputGroupAddon>
+                      <InputGroupInput
+                        id="template-form-price"
+                        type="text"
+                        inputMode="decimal"
+                        enterKeyHint="next"
+                        className="tabular-nums"
+                        aria-invalid={errorField === "price"}
+                        value={draft.price}
+                        onChange={(event) => {
+                          setDraft((current) => ({
+                            ...current,
+                            price: event.target.value,
+                          }));
+                          if (errorField === "price") {
+                            setErrorField(null);
+                            setFormError(null);
+                          }
+                        }}
+                      />
+                    </InputGroup>
                   </Field>
-                  <Field className="sm:col-span-2">
+                  <Field
+                    className="sm:col-span-2"
+                    data-invalid={errorField === "description"}
+                  >
                     <FieldLabel htmlFor="template-form-description">
                       商品规格
                     </FieldLabel>
@@ -1196,13 +1287,18 @@ export function ProductTemplateManager({
                       id="template-form-description"
                       rows={3}
                       maxLength={500}
+                      aria-invalid={errorField === "description"}
                       value={draft.description}
-                      onChange={(event) =>
+                      onChange={(event) => {
                         setDraft((current) => ({
                           ...current,
                           description: event.target.value,
-                        }))
-                      }
+                        }));
+                        if (errorField === "description") {
+                          setErrorField(null);
+                          setFormError(null);
+                        }
+                      }}
                     />
                   </Field>
                   <Field className="sm:col-span-2">
@@ -1268,7 +1364,7 @@ export function ProductTemplateManager({
                       </button>
                     )}
                   </Field>
-                  {formError ? (
+                  {formError && errorField !== "categoryId" ? (
                     <FieldError className="sm:col-span-2">
                       {formError}
                     </FieldError>
@@ -1300,12 +1396,83 @@ export function ProductTemplateManager({
       </Dialog>
 
       <Dialog
+        open={Boolean(deleteCategoryTarget)}
+        onOpenChange={(open) => {
+          if (!open && !categoryBusy) setDeleteCategoryTarget(null);
+        }}
+      >
+        <DialogContent showCloseButton={!categoryBusy} className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>删除商品分类？</DialogTitle>
+            <DialogDescription>
+              确定删除分类「{deleteCategoryTarget?.name ?? ""}」吗？删除后无法恢复。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={categoryBusy}
+              onClick={() => setDeleteCategoryTarget(null)}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={categoryBusy}
+              onClick={async () => {
+                if (!draft.storeId || !deleteCategoryTarget || categoryBusy)
+                  return;
+                const categoryId = deleteCategoryTarget.id;
+                setCategoryBusy(true);
+                try {
+                  await deleteProductCategory(
+                    { storeId: draft.storeId, categoryId },
+                    serviceOptions,
+                  );
+                  const result = await listProductCategories(
+                    draft.storeId,
+                    serviceOptions,
+                  );
+                  setCategories(result.categories);
+                  if (
+                    selectedStoreId === draft.storeId &&
+                    listFilter === categoryId
+                  ) {
+                    setListSelection(null);
+                  }
+                  void listCategories.refresh();
+                  setCategoryRootId("");
+                  setDraft((current) => ({
+                    ...current,
+                    categoryId: "",
+                  }));
+                  setDeleteCategoryTarget(null);
+                  toast.success("分类已删除");
+                } catch (caught) {
+                  toast.error(
+                    caught instanceof Error ? caught.message : "分类删除失败",
+                  );
+                } finally {
+                  setCategoryBusy(false);
+                }
+              }}
+            >
+              {categoryBusy ? <Spinner /> : null}
+              删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
         open={Boolean(deletingTemplate)}
         onOpenChange={(open) => {
           if (!open && !deletingRef.current) setDeletingTemplate(null);
         }}
       >
-        <DialogContent>
+        <DialogContent showCloseButton={!deleting}>
           <DialogHeader>
             <DialogTitle>删除商品模板？</DialogTitle>
             <DialogDescription>
@@ -1377,24 +1544,38 @@ function createDraft(storeId: string | null, barcode: string): TemplateDraft {
 
 function validateDraft(
   draft: TemplateDraft,
-): { ok: true; priceCents: number } | { ok: false; message: string } {
-  if (!draft.storeId) return { ok: false, message: "请选择店铺" };
-  if (!draft.categoryId) return { ok: false, message: "请选择商品分类" };
+):
+  | { ok: true; priceCents: number }
+  | { ok: false; field: keyof TemplateDraft; message: string } {
+  if (!draft.storeId)
+    return { ok: false, field: "storeId", message: "请选择店铺" };
+  if (!draft.categoryId)
+    return { ok: false, field: "categoryId", message: "请选择商品分类" };
   if (!/^\d{1,64}$/.test(draft.barcode.trim())) {
-    return { ok: false, message: "商品条码应为 1 至 64 位数字" };
+    return {
+      ok: false,
+      field: "barcode",
+      message: "商品条码应为 1 至 64 位数字",
+    };
   }
-  if (!draft.title.trim()) return { ok: false, message: "请输入商品名称" };
+  if (!draft.title.trim())
+    return { ok: false, field: "title", message: "请输入商品名称" };
   if (draft.title.trim().length > 100) {
-    return { ok: false, message: "商品名称不能超过 100 字" };
+    return { ok: false, field: "title", message: "商品名称不能超过 100 字" };
   }
   if (draft.description.trim().length > 500) {
-    return { ok: false, message: "商品规格不能超过 500 字" };
+    return {
+      ok: false,
+      field: "description",
+      message: "商品规格不能超过 500 字",
+    };
   }
   const priceCents = parseYuanToCents(draft.price);
   if (priceCents === null || priceCents < 1) {
-    return { ok: false, message: "参考价至少为 0.01 元" };
+    return { ok: false, field: "price", message: "参考价至少为 0.01 元" };
   }
-  if (priceCents > 2147483647) return { ok: false, message: "参考价过高" };
+  if (priceCents > 2147483647)
+    return { ok: false, field: "price", message: "参考价过高" };
   return { ok: true, priceCents };
 }
 

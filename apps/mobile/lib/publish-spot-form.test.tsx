@@ -307,7 +307,7 @@ describe("publish spot scan recovery", () => {
     });
     await click("上架商品");
 
-    expect(container.textContent).toContain("已上架矿泉水");
+    expect(container.textContent).toContain("已上架「矿泉水」");
     const manageLink = Array.from(container.querySelectorAll("a")).find(
       (element) => element.textContent === "查看我上架的商品",
     );

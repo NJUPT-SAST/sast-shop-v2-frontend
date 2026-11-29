@@ -18,11 +18,11 @@ export function TaskTerminalState({
     <Empty
       icon={
         completed ? (
-          <RiCheckboxCircleLine className="size-5" />
+          <RiCheckboxCircleLine className="size-5" aria-hidden="true" />
         ) : cancelled ? (
-          <RiCloseCircleLine className="size-5" />
+          <RiCloseCircleLine className="size-5" aria-hidden="true" />
         ) : (
-          <RiFileList3Line className="size-5" />
+          <RiFileList3Line className="size-5" aria-hidden="true" />
         )
       }
       title={

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   RiArrowLeftLine,
   RiCheckboxCircleLine,
+  RiErrorWarningLine,
   RiStore2Line,
   RiUser3Line,
 } from "@remixicon/react";
@@ -22,6 +23,11 @@ import {
   toggleRequesterSelection,
   type ErrandSelectionGroup,
 } from "@sast-shop/domain";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@workspace/ui/components/alert";
 import {
   Avatar,
   AvatarFallback,
@@ -174,15 +180,35 @@ function ErrandDemandDetailContent({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-center justify-between gap-4">
+      <section className="space-y-2">
+        <div>
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5 h-8 text-muted-foreground hover:text-foreground"
+          >
+            <Link href="/group/errand">
+              <RiArrowLeftLine data-icon="inline-start" aria-hidden="true" />
+              返回大厅
+            </Link>
+          </Button>
+        </div>
         <h1 className="text-3xl font-semibold tracking-tight">{storeName}</h1>
-        <Button asChild variant="outline">
-          <Link href="/group/errand">
-            <RiArrowLeftLine data-icon="inline-start" aria-hidden="true" />
-            返回大厅
-          </Link>
-        </Button>
       </section>
+
+      {needsVerification ? (
+        <Alert role="status">
+          <RiErrorWarningLine aria-hidden="true" />
+          <AlertTitle>接单结果待核实</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>请查看采购任务后重新进入此页面。</span>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/group">查看进行中的任务</Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       <section className="grid min-w-0 gap-4 xl:grid-cols-2">
         {details.map((group, index) => (
@@ -191,37 +217,28 @@ function ErrandDemandDetailContent({
             group={group}
             selectionGroup={groups[index]!}
             selectedIds={selectedIds}
+            disabled={submitting}
             onSelectedIdsChange={setSelectedIds}
           />
         ))}
       </section>
 
-      {needsVerification ? (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm"
-        >
-          <span>接单结果待核实。请查看采购任务后重新进入此页面。</span>
-          <Button asChild variant="outline">
-            <Link href="/group">查看进行中的任务</Link>
-          </Button>
-        </div>
-      ) : null}
-
       <Card className="sticky bottom-4 z-10 border-primary/20 bg-card/95 shadow-lg backdrop-blur-xl">
         <CardContent className="flex min-w-0 flex-wrap items-center justify-between gap-4 p-4">
           <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm tabular-nums text-muted-foreground">
               已选 {formatErrandDisplayCount(totals.selectedRowCount)} 行 ·{" "}
               {formatErrandDisplayCount(totals.selectedQuantity)} 件
             </p>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <span className="text-xl font-semibold text-primary">
+              <span className="text-xl font-semibold tabular-nums text-primary">
                 {formatPrice(totals.totalAmountCents)}
               </span>
-              <span className="text-sm text-muted-foreground">
-                商品 {formatPrice(totals.productAmountCents)} · 跑腿费{" "}
-                {formatPrice(totals.serviceFeeCents)}
+              <span className="text-sm tabular-nums text-muted-foreground">
+                商品 {formatPrice(totals.productAmountCents)} ·{" "}
+                <span className="text-service-fee">
+                  跑腿费 {formatPrice(totals.serviceFeeCents)}
+                </span>
               </span>
             </div>
           </div>
@@ -232,17 +249,22 @@ function ErrandDemandDetailContent({
             }
             onClick={() => setConfirmOpen(true)}
           >
-            <RiCheckboxCircleLine data-icon="inline-start" />
+            <RiCheckboxCircleLine data-icon="inline-start" aria-hidden="true" />
             确认接单
           </Button>
         </CardContent>
       </Card>
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent>
+      <Dialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (!submitting) setConfirmOpen(open);
+        }}
+      >
+        <DialogContent showCloseButton={!submitting}>
           <DialogHeader>
             <DialogTitle>确认领取这些需求？</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="tabular-nums">
               将创建包含 {formatErrandDisplayCount(totals.selectedRowCount)}{" "}
               行、
               {formatErrandDisplayCount(totals.selectedQuantity)}{" "}
@@ -251,7 +273,11 @@ function ErrandDemandDetailContent({
           </DialogHeader>
           <div className="grid gap-2 rounded-lg border bg-muted/30 p-4 text-sm">
             <AmountRow label="预计商品金额" value={totals.productAmountCents} />
-            <AmountRow label="跑腿费" value={totals.serviceFeeCents} />
+            <AmountRow
+              label="跑腿费"
+              value={totals.serviceFeeCents}
+              valueClassName="text-service-fee"
+            />
             <AmountRow
               label="预计合计"
               value={totals.totalAmountCents}
@@ -287,11 +313,13 @@ function DemandGroupCard({
   group,
   selectionGroup,
   selectedIds,
+  disabled: taskSubmitting = false,
   onSelectedIdsChange,
 }: {
   group: ErrandDemandDetailGroup;
   selectionGroup: ErrandSelectionGroup;
   selectedIds: Set<string>;
+  disabled?: boolean;
   onSelectedIdsChange: (ids: Set<string>) => void;
 }) {
   const selectableIds = selectionGroup.requesters
@@ -318,18 +346,23 @@ function DemandGroupCard({
         />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-start justify-between gap-3">
-            <CardTitle className="min-w-0 truncate text-base">
+            <CardTitle className="min-w-0 line-clamp-2 text-base">
               {title}
             </CardTitle>
             <label
               htmlFor={productCheckboxId}
-              className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground"
+              className={cn(
+                "flex shrink-0 items-center gap-2 text-sm text-muted-foreground",
+                selectableIds.length === 0 || taskSubmitting
+                  ? "cursor-not-allowed opacity-50"
+                  : "cursor-pointer",
+              )}
             >
               <Checkbox
                 id={productCheckboxId}
                 aria-label={`全选${title}的需求`}
                 checked={partiallySelected ? "indeterminate" : allSelected}
-                disabled={selectableIds.length === 0}
+                disabled={selectableIds.length === 0 || taskSubmitting}
                 onCheckedChange={() =>
                   onSelectedIdsChange(
                     toggleProductSelection(selectedIds, selectionGroup),
@@ -340,10 +373,10 @@ function DemandGroupCard({
             </label>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Badge variant="secondary">
+            <Badge variant="secondary" className="tabular-nums">
               {formatErrandDisplayCount(group.quantity)} 件需求
             </Badge>
-            <Badge variant="muted">
+            <Badge variant="muted" className="tabular-nums">
               估算单价 {formatPrice(group.estimatedUnitPriceCents)}
             </Badge>
           </div>
@@ -353,7 +386,7 @@ function DemandGroupCard({
         {group.requesters.map((requester, index) => {
           const id = requester.errandDemandItemId;
           const checkboxId = `errand-requester-${group.errandDemandId}-${product.id}-${index}`;
-          const disabled = !id || !requester.updatedAt;
+          const disabled = taskSubmitting || !id || !requester.updatedAt;
           const selected = selectedIds.has(id);
           const toggle = () => {
             if (!disabled) {
@@ -406,12 +439,12 @@ function DemandGroupCard({
                       {requester.requesterName}
                     </span>
                   ) : null}
-                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                  <span className="mt-0.5 block truncate text-xs tabular-nums text-muted-foreground">
                     {formatErrandDisplayCount(requester.quantity)} 件 · 截止{" "}
                     {formatDeadline(requester.deadline)}
                   </span>
                 </span>
-                <span className="shrink-0 text-sm font-medium">
+                <span className="shrink-0 text-sm font-medium tabular-nums text-service-fee">
                   跑腿费{" "}
                   {formatPrice(
                     requester.serviceFeePerUnitCents * requester.quantity,
@@ -430,16 +463,22 @@ function AmountRow({
   label,
   value,
   emphasized = false,
+  valueClassName,
 }: {
   label: string;
   value: number;
   emphasized?: boolean;
+  valueClassName?: string;
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <span className="text-muted-foreground">{label}</span>
       <span
-        className={emphasized ? "font-semibold text-primary" : "font-medium"}
+        className={cn(
+          "tabular-nums",
+          emphasized ? "font-semibold text-primary" : "font-medium",
+          valueClassName,
+        )}
       >
         {formatPrice(value)}
       </span>

@@ -26,6 +26,11 @@ import {
 } from "@sast-shop/api";
 import { formatPrice, parseYuanToCents } from "@sast-shop/domain";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@workspace/ui/components/alert";
+import {
   Avatar,
   AvatarFallback,
   AvatarImage,
@@ -51,7 +56,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog";
-import { Field, FieldLabel } from "@workspace/ui/components/field";
+import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import {
   InputGroup,
@@ -60,6 +65,8 @@ import {
   InputGroupText,
 } from "@workspace/ui/components/input-group";
 import { Spinner } from "@workspace/ui/components/spinner";
+import { useChecklistTransition } from "@workspace/ui/hooks/use-checklist-transition";
+import { cn } from "@workspace/ui/lib/utils";
 import { toast } from "sonner";
 
 import { buildErrandTaskPaymentHref } from "@/lib/errand-task-route";
@@ -200,6 +207,13 @@ function DistributingTaskViewContent({
   const [pending, setPending] = useState(false);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [priceItemId, setPriceItemId] = useState<string | null>(null);
+  const [priceSubmitted, setPriceSubmitted] = useState(false);
+  const {
+    containerRef: checklistContainerRef,
+    announcement: checklistAnnouncement,
+    getItemProps,
+    runTransition,
+  } = useChecklistTransition();
   const priceItem = items.find((item) => item.errandTaskItemId === priceItemId);
   const actionsDisabled =
     pending ||
@@ -241,6 +255,13 @@ function DistributingTaskViewContent({
   const allPricesSaved = items
     .filter((item) => (item.purchasedQuantity ?? 0) > 0)
     .every((item) => item.actualUnitPriceCents !== null);
+  const purchasedItemsCount = items.filter(
+    (item) => (item.purchasedQuantity ?? 0) > 0,
+  ).length;
+  const pricedItemsCount = items.filter(
+    (item) =>
+      (item.purchasedQuantity ?? 0) > 0 && item.actualUnitPriceCents !== null,
+  ).length;
 
   function updateRequesterAssignment(
     itemId: string,
@@ -301,7 +322,7 @@ function DistributingTaskViewContent({
     if (!currentItem || (currentItem.purchasedQuantity ?? 0) <= 0) return;
     const cents = parseCents(priceDrafts[item.errandTaskItemId] ?? "");
     if (cents === null) {
-      toast.error("请输入不超过两位小数的有效实际单价");
+      setPriceSubmitted(true);
       return;
     }
     const key = `price-${item.errandTaskItemId}`;
@@ -429,12 +450,8 @@ function DistributingTaskViewContent({
         },
         serviceOptions,
       );
-      updateRequesterAssignment(
-        currentItem.errandTaskItemId,
-        currentRequester.errandTaskAssignmentId,
-        quantity,
-        saved.assignmentUpdatedAt ?? currentRequester.assignmentUpdatedAt,
-      );
+      let refreshedDetail: DistributingTaskDetail | null = null;
+      let refreshFailed = false;
       try {
         const refreshed = await getDistributingTaskDetail(
           detail.taskId,
@@ -458,17 +475,60 @@ function DistributingTaskViewContent({
         ) {
           throw new Error("分发结果版本未更新");
         }
-        applyRefreshedDetail(refreshed);
+        refreshedDetail = refreshed;
       } catch {
-        toast.warning("结果已保存，但状态刷新失败，请重新进入任务");
-        setUnverifiedMutation({
-          kind: "assignment",
-          id: currentRequester.errandTaskAssignmentId,
-          updatedAt:
-            saved.assignmentUpdatedAt ?? currentRequester.assignmentUpdatedAt,
-          items: detail.items,
-          requireNewVersion: !saved.assignmentUpdatedAt,
+        refreshFailed = true;
+      }
+
+      const nextQuantity = quantity === -1 ? null : quantity;
+      const wasComplete = isDistributionItemComplete(currentItem);
+      const willBeComplete = isDistributionItemComplete({
+        ...currentItem,
+        requesters: currentItem.requesters.map((candidate) =>
+          candidate.errandTaskAssignmentId !==
+          currentRequester.errandTaskAssignmentId
+            ? candidate
+            : { ...candidate, distributedQuantity: nextQuantity },
+        ),
+      });
+      const commitAssignment = () => {
+        setPendingKeys((current) => {
+          const next = new Set(current);
+          next.delete(key);
+          return next;
         });
+        updateRequesterAssignment(
+          currentItem.errandTaskItemId,
+          currentRequester.errandTaskAssignmentId,
+          quantity,
+          saved.assignmentUpdatedAt ?? currentRequester.assignmentUpdatedAt,
+        );
+        if (refreshedDetail) {
+          applyRefreshedDetail(refreshedDetail);
+        } else if (refreshFailed) {
+          setUnverifiedMutation({
+            kind: "assignment",
+            id: currentRequester.errandTaskAssignmentId,
+            updatedAt:
+              saved.assignmentUpdatedAt ?? currentRequester.assignmentUpdatedAt,
+            items: detail.items,
+            requireNewVersion: !saved.assignmentUpdatedAt,
+          });
+        }
+      };
+      if (wasComplete !== willBeComplete) {
+        runTransition(commitAssignment, {
+          activeItemId: currentItem.errandTaskItemId,
+          itemCount: itemsRef.current.length,
+          announcement: willBeComplete
+            ? `已将${currentItem.title}移至已分发`
+            : `已将${currentItem.title}移回待分发`,
+        });
+      } else {
+        commitAssignment();
+      }
+      if (refreshFailed) {
+        toast.warning("结果已保存，但状态刷新失败，请重新进入任务");
         router.refresh();
       }
     } catch (error) {
@@ -576,64 +636,43 @@ function DistributingTaskViewContent({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Button asChild variant="ghost" className="-ml-3 mb-2">
+      <section className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+        <div className="min-w-0">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5 mb-1.5 text-muted-foreground"
+          >
             <Link href="/orders?type=errand&view=captain">
               <RiArrowLeftLine data-icon="inline-start" />
               返回任务列表
             </Link>
           </Button>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-semibold tracking-tight">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">
               {detail.storeName}
             </h1>
             <Badge variant={getStatusBadgeVariant(mode)}>
               {getStatusLabel(mode)}
             </Badge>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {mode === "pending_distributing"
+                ? `已核价 ${pricedItemsCount}/${purchasedItemsCount} 种`
+                : `已记录 ${processedCount}/${requesters.length} 位`}
+            </span>
           </div>
         </div>
-        <Button
-          variant="destructive-text"
-          size="touch"
-          disabled={actionsDisabled}
-          onClick={() => setConfirmation("cancel")}
-        >
-          取消采购任务
-        </Button>
-      </section>
-
-      {taskNeedsVerification || mutationNeedsVerification ? (
-        <p
-          role="status"
-          className="rounded-lg border px-4 py-3 text-sm text-muted-foreground"
-        >
-          任务状态待核实，请重新进入任务查看最新结果后再操作。
-        </p>
-      ) : null}
-
-      {mode === "pending_distributing" ? (
-        <Card>
-          <CardContent className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4">
-            <Field className="min-w-0 flex-1 basis-[28rem]">
-              <FieldLabel htmlFor="packaging-fee">包装费</FieldLabel>
-              <InputGroup className="max-w-64">
-                <InputGroupAddon>
-                  <InputGroupText>¥</InputGroupText>
-                </InputGroupAddon>
-                <InputGroupInput
-                  id="packaging-fee"
-                  value={packagingFee}
-                  onChange={(event) =>
-                    moneyPattern.test(event.target.value) &&
-                    setPackagingFee(event.target.value)
-                  }
-                />
-              </InputGroup>
-              <p className="text-xs text-muted-foreground">
-                由实际分到商品的买家均摊（不含团长），按分向上取整
-              </p>
-            </Field>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="destructive-text"
+            size="sm"
+            disabled={actionsDisabled}
+            onClick={() => setConfirmation("cancel")}
+          >
+            取消采购任务
+          </Button>
+          {mode === "pending_distributing" ? (
             <Button
               onClick={() => setConfirmation("start")}
               disabled={
@@ -645,17 +684,7 @@ function DistributingTaskViewContent({
               <RiCheckboxCircleLine data-icon="inline-start" />
               确认价格并开始分发
             </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-            <div>
-              <p className="text-sm text-muted-foreground">分发进度</p>
-              <p className="mt-1 text-lg font-semibold">
-                {processedCount} 位已记录 · 共 {requesters.length} 位
-              </p>
-            </div>
+          ) : (
             <Button
               disabled={!allProcessed || actionsDisabled}
               onClick={() => setConfirmation("finish")}
@@ -663,118 +692,195 @@ function DistributingTaskViewContent({
               <RiCheckboxCircleLine data-icon="inline-start" />
               完成分发并生成账单
             </Button>
-          </CardContent>
-        </Card>
-      )}
+          )}
+        </div>
+      </section>
 
-      {distributionGroups
-        .filter((group) => group.items.length > 0)
-        .map((group) => (
-          <section key={group.key} className="grid min-w-0 gap-4">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-lg font-semibold">{group.title}</h2>
-              <Badge variant="neutral" className="tabular-nums">
-                {group.items.length} 种
-              </Badge>
-            </div>
-            <div className="grid min-w-0 gap-4 2xl:grid-cols-2">
-              {group.items.map((item) => (
-                <Collapsible
-                  key={item.errandTaskItemId}
-                  open={expandedItemId === item.errandTaskItemId}
-                  onOpenChange={(open) =>
-                    setExpandedItemId(open ? item.errandTaskItemId : null)
+      {taskNeedsVerification || mutationNeedsVerification ? (
+        <Alert role="status">
+          <AlertTitle>任务状态待核实</AlertTitle>
+          <AlertDescription>
+            请重新进入任务查看最新结果后再操作。
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {mode === "pending_distributing" ? (
+        <div className="space-y-1.5 border-b pb-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Field
+              orientation="horizontal"
+              data-invalid={parseCents(packagingFee) === null}
+              className="w-auto items-center gap-2.5"
+            >
+              <FieldLabel
+                htmlFor="packaging-fee"
+                className="shrink-0 text-sm font-medium"
+              >
+                包装费
+              </FieldLabel>
+              <InputGroup className="w-40">
+                <InputGroupAddon>
+                  <InputGroupText>¥</InputGroupText>
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="packaging-fee"
+                  type="text"
+                  inputMode="decimal"
+                  className="tabular-nums"
+                  disabled={actionsDisabled}
+                  aria-invalid={parseCents(packagingFee) === null}
+                  aria-describedby={
+                    parseCents(packagingFee) === null
+                      ? "packaging-fee-error"
+                      : undefined
                   }
-                >
-                  <Card className="min-w-0 overflow-hidden">
-                    <CardHeader className="flex-row items-start gap-4">
-                      <ManagedImage
-                        src={item.imageUrl}
-                        alt={item.title}
-                        fit="contain"
-                        className="size-20 shrink-0 rounded-lg border"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <CardTitle className="truncate text-base">
-                          {item.title}
-                        </CardTitle>
-                        {item.description ? (
-                          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                            {item.description}
+                  value={packagingFee}
+                  onChange={(event) =>
+                    moneyPattern.test(event.target.value) &&
+                    setPackagingFee(event.target.value)
+                  }
+                />
+              </InputGroup>
+            </Field>
+            <p className="text-xs text-muted-foreground">
+              由实际分到商品的买家均摊（不含团长），按分向上取整
+            </p>
+          </div>
+          {parseCents(packagingFee) === null ? (
+            <FieldError id="packaging-fee-error">
+              请输入不超过两位小数且未超出金额上限的包装费
+            </FieldError>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div
+        ref={mode === "distributing" ? checklistContainerRef : undefined}
+        className="space-y-6"
+      >
+        {mode === "distributing" ? (
+          <p role="status" className="sr-only">
+            {checklistAnnouncement}
+          </p>
+        ) : null}
+        {distributionGroups
+          .filter((group) => group.items.length > 0)
+          .map((group) => (
+            <section key={group.key} className="grid min-w-0 gap-3">
+              <div className="flex items-baseline gap-2">
+                <h2 className="text-sm font-semibold">{group.title}</h2>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {group.items.length} 种
+                </span>
+              </div>
+              <div className="grid min-w-0 gap-3 2xl:grid-cols-2">
+                {group.items.map((item) => (
+                  <Collapsible
+                    key={item.errandTaskItemId}
+                    open={expandedItemId === item.errandTaskItemId}
+                    onOpenChange={(open) =>
+                      setExpandedItemId(open ? item.errandTaskItemId : null)
+                    }
+                    {...(mode === "distributing"
+                      ? getItemProps(item.errandTaskItemId)
+                      : {})}
+                  >
+                    <Card className="min-w-0 overflow-hidden">
+                      <CardHeader className="flex-row items-center gap-3.5 p-3.5">
+                        <ManagedImage
+                          src={item.imageUrl}
+                          alt={item.title}
+                          fit="contain"
+                          loading="eager"
+                          className="size-14 shrink-0 rounded-md border"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <CardTitle className="truncate text-sm font-medium leading-5">
+                            {item.title}
+                          </CardTitle>
+                          {item.description ? (
+                            <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                              {item.description}
+                            </p>
+                          ) : null}
+                          <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                            {mode === "pending_distributing"
+                              ? `参考价 ${formatPrice(item.originUnitPriceCents)}`
+                              : `实际 ${item.actualUnitPriceCents === null ? "待确认" : `${formatPrice(item.actualUnitPriceCents)}/件`}`}{" "}
+                            {"·"} 实购 {item.purchasedQuantity ?? 0} 件
                           </p>
-                        ) : null}
-                        <p className="mt-2 text-sm tabular-nums">
-                          {mode === "pending_distributing"
-                            ? `参考价 ${formatPrice(item.originUnitPriceCents)}`
-                            : `实际 ${item.actualUnitPriceCents === null ? "待确认" : `${formatPrice(item.actualUnitPriceCents)}/件`}`}{" "}
-                          {"·"} 实购 {item.purchasedQuantity ?? 0} 件
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {mode === "pending_distributing" ? (
-                          item.purchasedQuantity == null ||
-                          item.purchasedQuantity === 0 ? (
-                            <Badge variant="neutral">未采购</Badge>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {mode === "pending_distributing" ? (
+                            item.purchasedQuantity == null ||
+                            item.purchasedQuantity === 0 ? (
+                              <Badge variant="neutral">未采购</Badge>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant={
+                                  item.actualUnitPriceCents === null
+                                    ? "outline"
+                                    : "plain"
+                                }
+                                size="sm"
+                                className={cn(
+                                  "tabular-nums",
+                                  item.actualUnitPriceCents === null &&
+                                    "border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 hover:text-primary",
+                                )}
+                                aria-label={`修改${item.title}的单价`}
+                                disabled={actionsDisabled}
+                                onClick={() => {
+                                  setPriceDrafts((current) => ({
+                                    ...current,
+                                    [item.errandTaskItemId]:
+                                      item.actualUnitPriceCents === null
+                                        ? ""
+                                        : formatYuan(item.actualUnitPriceCents),
+                                  }));
+                                  setPriceSubmitted(false);
+                                  setPriceItemId(item.errandTaskItemId);
+                                }}
+                              >
+                                {item.actualUnitPriceCents === null
+                                  ? "填写单价"
+                                  : `实际 ${formatPrice(item.actualUnitPriceCents)}/件`}
+                                <RiEditLine
+                                  data-icon="inline-end"
+                                  aria-hidden="true"
+                                />
+                              </Button>
+                            )
                           ) : (
-                            <Button
-                              type="button"
-                              variant="plain"
-                              size="sm"
-                              className="tabular-nums"
-                              aria-label={`修改${item.title}的单价`}
-                              disabled={actionsDisabled}
-                              onClick={() => {
-                                setPriceDrafts((current) => ({
-                                  ...current,
-                                  [item.errandTaskItemId]:
-                                    item.actualUnitPriceCents === null
-                                      ? ""
-                                      : formatYuan(item.actualUnitPriceCents),
-                                }));
-                                setPriceItemId(item.errandTaskItemId);
-                              }}
-                            >
-                              {item.actualUnitPriceCents === null
-                                ? "填写单价"
-                                : `实际 ${formatPrice(item.actualUnitPriceCents)}/件`}
-                              <RiEditLine
-                                data-icon="inline-end"
-                                aria-hidden="true"
-                              />
-                            </Button>
-                          )
-                        ) : (
-                          <Badge
-                            variant={
-                              item.requesters.every(isRequesterProcessed)
-                                ? "success"
-                                : "neutral"
-                            }
-                            className="tabular-nums"
-                          >
-                            {item.requesters.filter(isRequesterProcessed).length}
-                            /{item.requesters.length} 已处理
-                          </Badge>
-                        )}
-                        {item.requesters.length > 0 ? (
-                          <CollapsibleTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              aria-controls={`distributing-item-${item.errandTaskItemId}`}
-                              aria-expanded={
-                                expandedItemId === item.errandTaskItemId
+                            <span className="text-xs tabular-nums text-muted-foreground">
+                              {
+                                item.requesters.filter(isRequesterProcessed)
+                                  .length
                               }
-                            >
-                              {expandedItemId === item.errandTaskItemId
-                                ? "收起"
-                                : "展开"}
-                            </Button>
-                          </CollapsibleTrigger>
-                        ) : null}
-                      </div>
-                    </CardHeader>
+                              /{item.requesters.length} 已处理
+                            </span>
+                          )}
+                          {item.requesters.length > 0 ? (
+                            <CollapsibleTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-controls={`distributing-item-${item.errandTaskItemId}`}
+                                aria-expanded={
+                                  expandedItemId === item.errandTaskItemId
+                                }
+                              >
+                                {expandedItemId === item.errandTaskItemId
+                                  ? "收起"
+                                  : "展开"}
+                              </Button>
+                            </CollapsibleTrigger>
+                          ) : null}
+                        </div>
+                      </CardHeader>
                     {item.requesters.length > 0 ? (
                       <CollapsibleContent
                         id={`distributing-item-${item.errandTaskItemId}`}
@@ -845,66 +951,103 @@ function DistributingTaskViewContent({
             </div>
           </section>
         ))}
+      </div>
 
       <Dialog
         open={priceItem !== undefined}
-        onOpenChange={(open) =>
-          !open && !pendingRef.current && setPriceItemId(null)
-        }
+        onOpenChange={(open) => {
+          if (!open && !pendingRef.current) {
+            setPriceItemId(null);
+            setPriceSubmitted(false);
+          }
+        }}
       >
-        <DialogContent>
+        <DialogContent showCloseButton={pendingKeys.size === 0}>
           <DialogHeader>
             <DialogTitle>修改单价</DialogTitle>
             <DialogDescription>
               {priceItem?.title} · 开始分发后无法修改
             </DialogDescription>
           </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor="actual-price">实际单价</FieldLabel>
-            <InputGroup>
-              <InputGroupAddon>
-                <InputGroupText>¥</InputGroupText>
-              </InputGroupAddon>
-              <InputGroupInput
-                id="actual-price"
-                autoFocus
-                inputMode="decimal"
-                value={
-                  priceItem
-                    ? (priceDrafts[priceItem.errandTaskItemId] ?? "")
-                    : ""
-                }
-                onChange={(event) => {
-                  if (priceItem && moneyPattern.test(event.target.value)) {
-                    setPriceDrafts((current) => ({
-                      ...current,
-                      [priceItem.errandTaskItemId]: event.target.value,
-                    }));
-                  }
+          {(() => {
+            const priceDraft = priceItem
+              ? (priceDrafts[priceItem.errandTaskItemId] ?? "")
+              : "";
+            const isPriceValid = parseCents(priceDraft) !== null;
+            const showPriceError =
+              !isPriceValid && (priceDraft.trim() !== "" || priceSubmitted);
+            return (
+              <form
+                noValidate
+                className="grid gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (priceItem) void savePrice(priceItem);
                 }}
-              />
-            </InputGroup>
-          </Field>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={pendingKeys.size > 0}
-              onClick={() => setPriceItemId(null)}
-            >
-              取消
-            </Button>
-            <Button
-              disabled={
-                !priceItem ||
-                actionsDisabled ||
-                parseCents(priceDrafts[priceItem.errandTaskItemId] ?? "") ===
-                  null
-              }
-              onClick={() => priceItem && void savePrice(priceItem)}
-            >
-              {pendingKeys.size > 0 ? <Spinner /> : null}保存单价
-            </Button>
-          </DialogFooter>
+              >
+                <Field data-invalid={showPriceError}>
+                  <FieldLabel htmlFor="actual-price">实际单价</FieldLabel>
+                  <InputGroup>
+                    <InputGroupAddon>
+                      <InputGroupText>¥</InputGroupText>
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id="actual-price"
+                      autoFocus
+                      type="text"
+                      inputMode="decimal"
+                      className="tabular-nums"
+                      disabled={pendingKeys.size > 0}
+                      aria-invalid={showPriceError}
+                      aria-describedby={
+                        showPriceError ? "actual-price-error" : undefined
+                      }
+                      value={priceDraft}
+                      onChange={(event) => {
+                        if (priceItem && moneyPattern.test(event.target.value)) {
+                          setPriceSubmitted(false);
+                          setPriceDrafts((current) => ({
+                            ...current,
+                            [priceItem.errandTaskItemId]: event.target.value,
+                          }));
+                        }
+                      }}
+                    />
+                  </InputGroup>
+                  {showPriceError ? (
+                    <FieldError id="actual-price-error">
+                      {priceDraft.trim() === ""
+                        ? "请输入实际单价"
+                        : "请输入不超过两位小数且未超出金额上限的单价"}
+                    </FieldError>
+                  ) : null}
+                </Field>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pendingKeys.size > 0}
+                    onClick={() => {
+                      setPriceItemId(null);
+                      setPriceSubmitted(false);
+                    }}
+                  >
+                    取消
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={
+                      !priceItem ||
+                      actionsDisabled ||
+                      (priceDraft.trim() !== "" && !isPriceValid)
+                    }
+                  >
+                    {pendingKeys.size > 0 ? <Spinner /> : null}保存单价
+                  </Button>
+                </DialogFooter>
+              </form>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 
@@ -957,91 +1100,96 @@ function RequesterRow({
 }) {
   const processed = isRequesterProcessed(requester);
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-lg border p-3">
-      <Avatar className="size-9">
-        <AvatarImage
-          src={requester.purchaserAvatarUrl}
-          alt={requester.purchaserName}
-        />
-        <AvatarFallback>
-          {requester.purchaserName.trim().slice(0, 1) || "用"}
-        </AvatarFallback>
-      </Avatar>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">
-          {requester.purchaserName}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          应分 {requester.quantity} 件 ·{" "}
-          {processed
-            ? requester.distributedQuantity === 0
-              ? "不分发"
-              : `已分 ${requester.distributedQuantity} 件`
-            : "待处理"}
-        </p>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border p-3">
+      <div className="flex min-w-[10rem] flex-1 items-center gap-3">
+        <Avatar className="size-9 shrink-0">
+          <AvatarImage
+            src={requester.purchaserAvatarUrl}
+            alt={requester.purchaserName}
+          />
+          <AvatarFallback>
+            {requester.purchaserName.trim().slice(0, 1) || "用"}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">
+            {requester.purchaserName}
+          </p>
+          <p className="text-xs tabular-nums text-muted-foreground">
+            应分 {requester.quantity} 件 ·{" "}
+            {processed
+              ? requester.distributedQuantity === 0
+                ? "不分发"
+                : `已分 ${requester.distributedQuantity} 件`
+              : "待处理"}
+          </p>
+        </div>
       </div>
-      <form
-        className="flex shrink-0 items-center gap-1.5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (draft.trim() !== "") onSave(Number(draft));
-        }}
-      >
-        {!processed && maxQuantity > 0 ? (
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+        <form
+          className="flex shrink-0 items-center gap-1.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (draft.trim() !== "") onSave(Number(draft));
+          }}
+        >
+          {!processed && maxQuantity > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => onSave(Math.min(requester.quantity, maxQuantity))}
+            >
+              全分
+            </Button>
+          ) : null}
+          {!processed ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => onSave(0)}
+            >
+              不分
+            </Button>
+          ) : null}
+          <Input
+            className="w-16 tabular-nums"
+            type="text"
+            inputMode="numeric"
+            value={draft}
+            disabled={busy}
+            onChange={(event) => onDraftChange(event.target.value)}
+            aria-label={`${requester.purchaserName}分发数量`}
+          />
+          <Button
+            size="sm"
+            type="submit"
+            disabled={
+              busy ||
+              draft.trim() === "" ||
+              !Number.isInteger(Number(draft)) ||
+              Number(draft) < 0 ||
+              Number(draft) > maxQuantity
+            }
+          >
+            {busy ? <Spinner /> : null}保存
+          </Button>
+        </form>
+        {processed ? (
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={busy}
-            onClick={() => onSave(Math.min(requester.quantity, maxQuantity))}
+            onClick={() => onSave(-1)}
           >
-            全分
+            撤销
           </Button>
         ) : null}
-        {!processed ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={() => onSave(0)}
-          >
-            不分
-          </Button>
-        ) : null}
-        <Input
-          className="w-20 tabular-nums"
-          type="text"
-          inputMode="numeric"
-          value={draft}
-          disabled={busy}
-          onChange={(event) => onDraftChange(event.target.value)}
-          aria-label={`${requester.purchaserName}分发数量`}
-        />
-        <Button
-          size="sm"
-          type="submit"
-          disabled={
-            busy ||
-            draft.trim() === "" ||
-            !Number.isInteger(Number(draft)) ||
-            Number(draft) < 0 ||
-            Number(draft) > maxQuantity
-          }
-        >
-          {busy ? <Spinner /> : null}保存
-        </Button>
-      </form>
-      {processed ? (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => onSave(-1)}
-        >
-          撤销
-        </Button>
-      ) : null}
+      </div>
     </div>
   );
 }
@@ -1070,7 +1218,7 @@ function ConfirmationDialog({
       open={open}
       onOpenChange={(next) => !next && !pending && onCancel()}
     >
-      <DialogContent>
+      <DialogContent showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -1110,7 +1258,7 @@ export function DistributingTaskView(
 ) {
   return (
     <DistributingTaskViewContent
-      key={`${props.detail.taskId}:${props.detail.lifecycleRound ?? "1"}`}
+      key={`${props.detail.taskId}:${props.detail.lifecycleRound ?? "1"}:${props.mode}`}
       {...props}
     />
   );

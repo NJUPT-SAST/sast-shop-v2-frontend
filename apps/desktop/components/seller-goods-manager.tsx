@@ -67,11 +67,17 @@ export function SellerGoodsManager({
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon-sm" asChild>
-            <Link href="/profile" aria-label="返回我的">
-              <RiArrowLeftLine aria-hidden="true" />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            asChild
+            className="-ml-2.5 mb-1.5 text-muted-foreground"
+          >
+            <Link href="/profile">
+              <RiArrowLeftLine data-icon="inline-start" aria-hidden="true" />
+              返回我的
             </Link>
           </Button>
           <h1 className="text-3xl font-semibold tracking-tight">
@@ -152,17 +158,24 @@ function SellerGoodsList({
     }),
     [],
   );
-  const { items, setItems, hasMore, loadingMore, loadMoreError, loadMore } =
-    useInfinitePage({
-      initialPage: resource.data ?? emptyPage,
-      loadPage,
-      getKey: getGoodsKey,
-      identity: JSON.stringify([
-        sellerId,
-        serviceOptions.dataSource,
-        serviceOptions.connectBaseUrl,
-      ]),
-    });
+  const {
+    items,
+    setItems,
+    currentPage,
+    hasMore,
+    loadingMore,
+    loadMoreError,
+    loadMore,
+  } = useInfinitePage({
+    initialPage: resource.data ?? emptyPage,
+    loadPage,
+    getKey: getGoodsKey,
+    identity: JSON.stringify([
+      sellerId,
+      serviceOptions.dataSource,
+      serviceOptions.connectBaseUrl,
+    ]),
+  });
   const [selected, setSelected] = useState<SpotGoods | null>(null);
   const [detail, setDetail] = useState<SpotGoods | null>(null);
   const [detailError, setDetailError] = useState(false);
@@ -244,6 +257,7 @@ function SellerGoodsList({
                     {formatPrice(goods.salePriceCents)}
                   </span>
                   <Badge
+                    className="tabular-nums"
                     variant={
                       goods.stock === -1
                         ? "neutral"
@@ -260,7 +274,10 @@ function SellerGoodsList({
                   </Badge>
                 </div>
               </div>
-              <RiArrowRightSLine className="size-5 shrink-0 text-muted-foreground" />
+              <RiArrowRightSLine
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
             </button>
           ))}
         </div>
@@ -280,9 +297,9 @@ function SellerGoodsList({
           loading={loadingMore}
           error={loadMoreError}
           hasItems={items.length > 0}
+          showEndMessage={currentPage > 1}
           onLoadMore={() => void loadMore()}
           loadingFallback={<LoadingGoods />}
-          endMessage="已显示全部上架商品"
           endMessageClassName="pt-6"
         />
       ) : null}
@@ -427,14 +444,14 @@ function GoodsEditorSkeleton() {
         {Array.from({ length: 2 }, (_, index) => (
           <div key={index} className="flex flex-col gap-3">
             <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-9 w-full" />
             {index === 1 ? <Skeleton className="h-3 w-2/3" /> : null}
           </div>
         ))}
       </div>
       <DialogFooter className="shrink-0 border-t pt-4">
-        <Skeleton className="h-11 w-16" />
-        <Skeleton className="h-11 w-28" />
+        <Skeleton className="h-9 w-16" />
+        <Skeleton className="h-9 w-28" />
       </DialogFooter>
     </>
   );

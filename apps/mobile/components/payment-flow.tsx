@@ -73,6 +73,14 @@ export function SupplementSerialNumberDialog({
   const billVersion = `${billId}:${lifecycleRound ?? "1"}:${billUpdatedAt}`;
   const unverified = unverifiedBillVersion === billVersion;
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen && submittingRef.current) return;
+    if (!nextOpen) {
+      setSerialNumber("");
+    }
+    onOpenChange(nextOpen);
+  }
+
   async function handleSubmit() {
     if (submittingRef.current || unverified) return;
 
@@ -102,6 +110,7 @@ export function SupplementSerialNumberDialog({
         { dataSource, connectBaseUrl },
       );
       toast.success("流水号已补充");
+      setSerialNumber("");
       onOpenChange(false);
       onSuccess(updatedBill);
     } catch (error) {
@@ -119,6 +128,7 @@ export function SupplementSerialNumberDialog({
 
       onOpenChange(false);
       if (latestBill.serialNumber === trimmed) {
+        setSerialNumber("");
         onSuccess(latestBill);
         toast.info("已读取最新支付流水号");
       } else {
@@ -136,45 +146,62 @@ export function SupplementSerialNumberDialog({
   }
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="px-4 pb-0 md:pb-6">
-        <ResponsiveDialogHeader className="px-0">
+    <ResponsiveDialog
+      forceDrawer
+      open={open}
+      onOpenChange={handleOpenChange}
+      dismissible={!submitting}
+    >
+      <ResponsiveDialogContent>
+        <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>补充支付流水号</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>
+          <ResponsiveDialogDescription className="sr-only">
             忘记备注付款标识码时，可补充交易单号协助核款
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
-        <FieldGroup className="pb-2">
-          <Field>
-            <FieldLabel htmlFor="serial-number" className="sr-only">
-              支付流水号
-            </FieldLabel>
-            <Input
-              id="serial-number"
-              value={serialNumber}
-              onChange={(event) => setSerialNumber(event.target.value)}
-              placeholder="请输入交易单号或流水号"
-            />
-          </Field>
-        </FieldGroup>
-        <ResponsiveDialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={submitting}
-            onClick={() => onOpenChange(false)}
-          >
-            取消
-          </Button>
-          <Button
-            type="button"
-            disabled={submitting || unverified}
-            onClick={handleSubmit}
-          >
-            {submitting ? <Spinner data-icon="inline-start" /> : null}
-            {submitting ? "提交中" : "确认提交"}
-          </Button>
-        </ResponsiveDialogFooter>
+        <form
+          data-vaul-no-drag
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSubmit();
+          }}
+        >
+          <FieldGroup className="px-4 pb-3">
+            <Field>
+              <FieldLabel htmlFor="serial-number" className="sr-only">
+                支付流水号
+              </FieldLabel>
+              <Input
+                id="serial-number"
+                value={serialNumber}
+                onChange={(event) => setSerialNumber(event.target.value)}
+                placeholder="请输入交易单号或流水号"
+                className="font-mono tabular-nums"
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="done"
+              />
+            </Field>
+          </FieldGroup>
+          <ResponsiveDialogFooter className="border-t">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting}
+              onClick={() => handleOpenChange(false)}
+            >
+              取消
+            </Button>
+            <Button
+              type="submit"
+              disabled={submitting || unverified || !serialNumber.trim()}
+            >
+              {submitting ? <Spinner data-icon="inline-start" /> : null}
+              {submitting ? "提交中" : "确认提交"}
+            </Button>
+          </ResponsiveDialogFooter>
+        </form>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );
@@ -263,15 +290,30 @@ export function PaymentSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, dataSource, connectBaseUrl, payeeId, paymentVersion]);
 
-  const defaultPlatform: PaymentPlatform =
+  const loadedQrCodes =
+    qrVersion === `${payeeId}:${paymentVersion}` ? qrCodes : {};
+  const preferredPlatform: PaymentPlatform =
     bill.channel ?? readDefaultPaymentPlatform();
+  const availablePlatforms = (["wechat", "alipay"] as const).filter((item) =>
+    Boolean(loadedQrCodes[item]),
+  );
+  const defaultPlatform: PaymentPlatform = loadedQrCodes[preferredPlatform]
+    ? preferredPlatform
+    : (availablePlatforms[0] ?? preferredPlatform);
+
+  function closeDialog() {
+    loadCounterRef.current += 1;
+    setQrCodes({});
+    setQrVersion(null);
+    setDialogStatus("loading");
+    onOpenChange(false);
+  }
 
   function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen && submittingRef.current) return;
     if (!nextOpen) {
-      loadCounterRef.current += 1;
-      setQrCodes({});
-      setQrVersion(null);
-      setDialogStatus("loading");
+      closeDialog();
+      return;
     }
 
     onOpenChange(nextOpen);
@@ -280,7 +322,7 @@ export function PaymentSection({
   async function handlePay(platform: PaymentPlatform) {
     if (submittingRef.current || paymentVersionUnverified) return;
     if (
-      !(await ensureAgreement(() => handleOpenChange(false))) ||
+      !(await ensureAgreement(() => closeDialog())) ||
       submittingRef.current
     )
       return;
@@ -308,7 +350,7 @@ export function PaymentSection({
         latestBill = await getBill(bill.id, { dataSource, connectBaseUrl });
       } catch {
         setUnverifiedPaymentVersion(paymentVersion);
-        handleOpenChange(false);
+        closeDialog();
         onBillRefresh(null);
         toast.error("无法确认支付结果，正在刷新订单，请核对后再操作");
         return;
@@ -323,7 +365,7 @@ export function PaymentSection({
         onSuccess(latestBill);
       } else {
         setUnverifiedPaymentVersion(null);
-        handleOpenChange(false);
+        closeDialog();
         onBillRefresh(latestBill);
         toast.error(
           latestBill.status === "unpaid"
@@ -343,11 +385,12 @@ export function PaymentSection({
     <PaymentDialog
       open={open}
       onOpenChange={handleOpenChange}
+      dismissible={!submitting}
       amountCents={bill.amountCents}
       payeeName={bill.payee.name}
       payeeAvatarUrl={bill.payee.avatarUrl}
       verifyCode={bill.verifyCode}
-      qrCodes={qrVersion === `${payeeId}:${paymentVersion}` ? qrCodes : {}}
+      qrCodes={loadedQrCodes}
       defaultPlatform={defaultPlatform}
       status={
         paymentVersionUnverified

@@ -8,9 +8,11 @@ import { PaymentBillCard } from "../payment-bill-card";
 import { PaymentDialog, type PaymentDialogStatus } from "../payment-dialog";
 import { MobileFixedFooter } from "../mobile-fixed-footer";
 import { pocketStatusLabel } from "@/lib/pocket";
+import { readDefaultPaymentPlatform } from "@/lib/payment-preferences";
 import {
   PocketError,
   PocketLoading,
+  PocketNotice,
   usePocketAction,
   usePocketOptions,
   usePocketPolling,
@@ -21,11 +23,13 @@ function PocketPaymentContent({
   pocketId,
   initiallyOpen = false,
   lifecycleRound,
+  hideCancelledAlert = false,
   onChanged,
 }: {
   pocketId: string;
   initiallyOpen?: boolean;
   lifecycleRound?: string;
+  hideCancelledAlert?: boolean;
   onChanged?: () => void;
 }) {
   const activePocketId = useRef<string | null>(null);
@@ -97,6 +101,10 @@ function PocketPaymentContent({
           : bill?.status === "completed"
             ? "已确认到账，本次分摊已完成"
             : "账单或收款码尚未准备好，请刷新重试");
+  const suppressDialog = Boolean(
+    bill?.status === "completed" || cancelled || payment?.isOwner,
+  );
+  const dialogOpen = open && !suppressDialog;
   const dialogStatus: PaymentDialogStatus =
     result.error || action.pending || cancelled || payment?.isOwner
       ? "error"
@@ -120,12 +128,16 @@ function PocketPaymentContent({
       {!payment && !result.error ? <PocketLoading /> : null}
       {bill && !payment?.isOwner ? <PaymentBillCard bill={bill} /> : null}
       {cancelled ? (
-        <Alert>
-          <AlertDescription>
-            活动{pocketStatusLabel(payment!.pocket.status)}
-            ，请勿转账；已付款请联系收款人核对
-          </AlertDescription>
-        </Alert>
+        hideCancelledAlert ? null : (
+          <Alert>
+            <AlertDescription>
+              活动{pocketStatusLabel(payment!.pocket.status)}
+              ，请勿转账；已付款请联系收款人核对
+            </AlertDescription>
+          </Alert>
+        )
+      ) : payment?.isOwner ? (
+        <PocketNotice>你是收款人，无需向自己转账</PocketNotice>
       ) : result.error && payment ? (
         <p role="status" className="text-sm leading-6 text-muted-foreground">
           暂时无法核实最新账单状态，请重新加载后再付款
@@ -149,7 +161,7 @@ function PocketPaymentContent({
       ) : null}
       <PaymentDialog
         key={`${pocketId}:${lifecycleRound ?? "1"}:${bill?.id ?? "loading"}:${bill?.updatedAt ?? ""}`}
-        open={open}
+        open={dialogOpen}
         onOpenChange={changeOpen}
         amountCents={bill?.amountCents ?? 0}
         payeeName={payment?.payee?.name ?? bill?.payee?.name ?? null}
@@ -158,7 +170,7 @@ function PocketPaymentContent({
         }
         verifyCode={bill?.verifyCode ?? ""}
         qrCodes={qrCodes}
-        defaultPlatform="wechat"
+        defaultPlatform={readDefaultPaymentPlatform()}
         allowedPlatforms={qrCodes.alipay ? ["wechat", "alipay"] : ["wechat"]}
         dismissible={!action.busy}
         status={dialogStatus}
@@ -205,9 +217,9 @@ export function PocketPaymentSection(
       : BigInt(currentRound) > 1n);
   if (staleLink && reviewedRound !== currentRound) {
     return (
-      <Alert>
-        <AlertDescription className="flex flex-col gap-3">
-          <p>
+      <Alert className="border-[var(--badge-warning-border)] bg-[var(--badge-warning)] text-[var(--badge-warning-foreground)]">
+        <AlertDescription className="flex flex-col gap-3 leading-6 text-current">
+          <p className="tabular-nums">
             此付款入口未对应当前处理轮次。活动已重新处理，现在是第{" "}
             {currentRound}{" "}
             轮。请先核对上方活动、金额及之前的转账记录，再查看本轮账单；请勿重复付款。
@@ -215,6 +227,7 @@ export function PocketPaymentSection(
           <Button
             variant="outline"
             size="touch"
+            className="text-foreground"
             onClick={() => setReviewedRound(currentRound)}
           >
             已核对，查看本轮账单

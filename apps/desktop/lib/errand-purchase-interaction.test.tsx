@@ -303,6 +303,67 @@ describe("desktop errand purchase interactions", () => {
     );
   });
 
+  it("uses view transitions and announces section changes when toggling a shopping card", async () => {
+    const startViewTransition = vi.fn((cb: () => void) => {
+      cb();
+      return {
+        ready: Promise.resolve(),
+        finished: Promise.resolve(),
+      };
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      writable: true,
+      value: startViewTransition,
+    });
+    try {
+      const first = shoppingDetail();
+      saveShoppingTaskItem
+        .mockResolvedValueOnce({ itemUpdatedAt: newVersion })
+        .mockResolvedValueOnce({ itemUpdatedAt: "2026-10-05T08:00:00.000000003Z" });
+      getShoppingTaskDetail
+        .mockResolvedValueOnce({
+          ...first,
+          taskUpdatedAt: newVersion,
+          taskItems: [
+            { ...first.taskItems[0]!, purchasedQuantity: 2, updatedAt: newVersion },
+          ],
+        })
+        .mockResolvedValueOnce({
+          ...first,
+          taskUpdatedAt: "2026-10-05T08:00:00.000000003Z",
+          taskItems: [
+            {
+              ...first.taskItems[0]!,
+              purchasedQuantity: null,
+              updatedAt: "2026-10-05T08:00:00.000000003Z",
+            },
+          ],
+        });
+      await render(
+        <ShoppingTaskView
+          dataSource="local"
+          detail={first}
+          taskUpdatedAt={oldVersion}
+        />,
+      );
+
+      await click("将矿泉水记为全部购买");
+      expect(startViewTransition).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('[role="status"]')?.textContent).toBe(
+        "已将矿泉水移至已处理",
+      );
+
+      await click("将矿泉水恢复为待采购");
+      expect(startViewTransition).toHaveBeenCalledTimes(2);
+      expect(container.querySelector('[role="status"]')?.textContent).toBe(
+        "已将矿泉水移回待处理",
+      );
+    } finally {
+      Reflect.deleteProperty(document, "startViewTransition");
+    }
+  });
+
   it("locks shopping writes after an ambiguous response until fresh detail arrives", async () => {
     const first = shoppingDetail();
     saveShoppingTaskItem.mockRejectedValueOnce(new Error("网络中断"));
@@ -470,6 +531,33 @@ describe("desktop errand purchase interactions", () => {
     });
     expect(saveDistributingAssignment).toHaveBeenCalledTimes(1);
     await act(async () => finishSave({ assignmentUpdatedAt: newVersion }));
+  });
+
+  it("remounts cleanly into distributing mode without leaving actions disabled", async () => {
+    const initial = distributingDetail();
+    transitionToDistributing.mockResolvedValueOnce(undefined);
+    await render(
+      <DistributingTaskView
+        dataSource="local"
+        detail={initial}
+        mode="pending_distributing"
+      />,
+    );
+
+    await click("确认价格并开始分发");
+    await click("开始分发");
+    expect(transitionToDistributing).toHaveBeenCalledTimes(1);
+
+    await render(
+      <DistributingTaskView
+        dataSource="local"
+        detail={initial}
+        mode="distributing"
+      />,
+    );
+    await click("展开");
+    expect(button("不分").disabled).toBe(false);
+    expect(button("撤销").disabled).toBe(false);
   });
 
   it("locks a bill after an ambiguous confirmation and accepts a newer bill version", async () => {

@@ -30,6 +30,7 @@ vi.mock("../components/brand-illustration", () => ({
 vi.mock("@workspace/ui/hooks/use-infinite-page", () => ({
   useInfinitePage: ({ initialPage }: { initialPage: PageResult<unknown> }) => ({
     items: initialPage.items,
+    currentPage: initialPage.currentPage,
     loadingMore: false,
     loadMoreError: null,
     hasMore: initialPage.hasMore,
@@ -152,7 +153,7 @@ async function renderOrders(taskPage: PageResult<ErrandTaskBrief>) {
 }
 
 describe("orders view tail status", () => {
-  it("counts only cards visible under the selected status", async () => {
+  it("hides the end message when only a single page is loaded", async () => {
     await renderOrders({
       items: tasks,
       currentPage: 1,
@@ -165,15 +166,31 @@ describe("orders view tail status", () => {
       container.querySelectorAll('[aria-label="订单列表"] > *'),
     ).toHaveLength(1);
     expect(container.textContent).toContain("店铺 1");
-    expect(container.textContent).toContain("已经到底，共 1 笔订单");
-    expect(container.textContent).not.toContain("已经到底，共 6 笔订单");
+    expect(container.textContent).not.toContain("已经到底");
+  });
+
+  it("shows a compact end message without counts after loading more than one page", async () => {
+    await renderOrders({
+      items: tasks,
+      currentPage: 2,
+      pageSize: 3,
+      totalCount: 6,
+      hasMore: false,
+    });
+
+    expect(
+      container.querySelectorAll('[aria-label="订单列表"] > *'),
+    ).toHaveLength(1);
+    expect(container.textContent).toContain("已经到底了");
+    expect(container.textContent).not.toContain("共 1 笔订单");
+    expect(container.textContent).not.toContain("共 6 笔订单");
   });
 
   it("shows the empty state without an end message when no loaded order matches", async () => {
     await renderOrders({
       items: tasks.slice(1),
-      currentPage: 1,
-      pageSize: 10,
+      currentPage: 2,
+      pageSize: 5,
       totalCount: 5,
       hasMore: false,
     });

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Children,
   createContext,
   useContext,
   useMemo,
@@ -52,8 +53,9 @@ export function MobileHeaderActionSlot() {
 
 export function MobileHeaderActions({ children }: { children: ReactNode }) {
   const context = useContext(HeaderActionsContext);
+  const hasChildren = Children.toArray(children).length > 0;
 
-  return context?.host
+  return context?.host && hasChildren
     ? createPortal(
         <div
           data-slot="mobile-header-action"

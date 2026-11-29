@@ -515,7 +515,8 @@ describe("new spot order payment recovery", () => {
       expect.objectContaining({ keyword: "苹果", page: 2 }),
     );
     expect(container.textContent).toContain("苹果汁");
-    expect(container.textContent).toContain("搜索完成，共找到 2 件商品");
+    expect(container.textContent).toContain("已经到底了");
+    expect(container.textContent).not.toContain("共找到");
     listSpotGoods.mockResolvedValueOnce({
       goods: [{ ...match, product: { ...product, title: "苹果新品" } }],
       currentPage: 1,
@@ -537,6 +538,7 @@ describe("new spot order payment recovery", () => {
     );
     expect(container.textContent).toContain("苹果新品");
     expect(container.textContent).not.toContain("苹果汁");
+    expect(container.textContent).not.toContain("已经到底");
     await act(async () => {
       setValue.call(input, "");
       input.dispatchEvent(new Event("input", { bubbles: true }));

@@ -11,7 +11,6 @@ import {
 } from "@sast-shop/api";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import { LoadFailure } from "@workspace/ui/components/load-failure";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { ProductTemplateManager } from "./product-template-manager";
 import {
   readTemplateStoreId,
@@ -51,32 +50,35 @@ export function CachedProductTemplates({
     refreshKey,
     load: () => listStores({ dataSource, connectBaseUrl }),
   });
-  if (!storesResource.data) {
-    if (storesResource.error)
-      return (
-        <LoadFailure
-          title="商品模板加载失败"
-          description="商品模板暂不可用，请稍后再试"
-          onRetry={() => void storesResource.refresh()}
-        />
-      );
-    return <TemplatesPageSkeleton />;
+  if (!storesResource.data && storesResource.error) {
+    return (
+      <LoadFailure
+        title="商品模板加载失败"
+        description="商品模板暂不可用，请稍后再试"
+        onRetry={() => void storesResource.refresh()}
+      />
+    );
   }
-  const selectedStoreId = resolveTemplateStoreId(
-    {
-      stores: storesResource.data,
-      requestedStoreId,
-      fallbackStoreId: storesResource.data[0]?.id ?? null,
-    },
-    { getItem: () => rememberedStoreId },
-  );
+  const stores = storesResource.data ?? [];
+  const storesLoading = !storesResource.data;
+  const selectedStoreId = storesResource.data
+    ? resolveTemplateStoreId(
+        {
+          stores: storesResource.data,
+          requestedStoreId,
+          fallbackStoreId: storesResource.data[0]?.id ?? null,
+        },
+        { getItem: () => rememberedStoreId },
+      )
+    : null;
   return (
     <>
       <CachedTemplateList
         dataSource={dataSource}
         connectBaseUrl={connectBaseUrl}
         refreshKey={refreshKey}
-        stores={storesResource.data}
+        stores={stores}
+        storesLoading={storesLoading}
         selectedStoreId={selectedStoreId}
         requestedStoreId={requestedStoreId}
         requestedTemplateId={requestedTemplateId}
@@ -100,6 +102,7 @@ function CachedTemplateList({
   connectBaseUrl,
   refreshKey,
   stores,
+  storesLoading,
   selectedStoreId,
   requestedStoreId,
   requestedTemplateId,
@@ -110,6 +113,7 @@ function CachedTemplateList({
   connectBaseUrl: string;
   refreshKey?: string;
   stores: Store[];
+  storesLoading: boolean;
   selectedStoreId: string | null;
   requestedStoreId?: string;
   requestedTemplateId?: string;
@@ -136,36 +140,31 @@ function CachedTemplateList({
           })
         : Promise.resolve(emptyTemplatePage),
   });
-  if (!data) {
-    if (error)
-      return (
-        <LoadFailure
-          title="商品模板加载失败"
-          description="商品模板暂不可用，请稍后再试"
-          onRetry={() => void refresh()}
-        />
-      );
-    return <TemplatesPageSkeleton />;
-  }
   return (
     <>
       <ProductTemplateManager
-        key={[selectedStoreId ?? "none", startCreating, prefillBarcode].join(
-          ":",
-        )}
+        key={[
+          startCreating,
+          prefillBarcode,
+          startCreating ? selectedStoreId : "list",
+        ].join(":")}
         dataSource={dataSource}
         connectBaseUrl={connectBaseUrl}
         stores={stores}
-        initialPage={data}
+        storesLoading={storesLoading}
+        initialPage={data ?? emptyTemplatePage}
         selectedStoreId={selectedStoreId}
         requestedStoreId={requestedStoreId}
         requestedTemplateId={requestedTemplateId}
         prefillBarcode={prefillBarcode}
         startCreating={startCreating}
-        error={null}
+        templatesLoading={
+          storesLoading || Boolean(selectedStoreId && !data && !error)
+        }
+        error={error && !data ? "商品模板暂不可用，请稍后再试" : null}
         onRetry={() => void refresh()}
       />
-      {error ? (
+      {error && data ? (
         <LoadFailure
           variant="compact"
           title="模板更新失败"
@@ -174,66 +173,5 @@ function CachedTemplateList({
         />
       ) : null}
     </>
-  );
-}
-
-function TemplatesPageSkeleton() {
-  return (
-    <div className="space-y-6" role="status" aria-label="正在加载商品模板">
-      <div
-        aria-hidden="true"
-        className="flex flex-wrap items-center justify-between gap-4"
-      >
-        <Skeleton className="h-9 w-28" />
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-9 w-24 rounded-md" />
-          <Skeleton className="h-9 w-24 rounded-md" />
-        </div>
-      </div>
-      <div
-        aria-hidden="true"
-        className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3"
-      >
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-9 w-full rounded-md" />
-        </div>
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-9 w-full rounded-md" />
-        </div>
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-12" />
-          <Skeleton className="h-9 w-full rounded-full" />
-        </div>
-      </div>
-      <div
-        aria-hidden="true"
-        className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3"
-      >
-        {Array.from({ length: 6 }, (_, index) => (
-          <div
-            key={index}
-            className="flex gap-3.5 rounded-xl border bg-card p-4"
-          >
-            <Skeleton className="size-16 shrink-0 rounded-lg" />
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <Skeleton className="h-5 w-3/5" />
-                <div className="flex gap-1.5">
-                  <Skeleton className="size-7 rounded-md" />
-                  <Skeleton className="size-7 rounded-md" />
-                </div>
-              </div>
-              <Skeleton className="h-4 w-4/5" />
-              <div className="flex items-center justify-between gap-2 pt-0.5">
-                <Skeleton className="h-4 w-14" />
-                <Skeleton className="h-4 w-28" />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

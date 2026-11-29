@@ -30,6 +30,7 @@ import {
   ResponsiveDialogTitle,
 } from "@workspace/ui/components/responsive-dialog";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Spinner } from "@workspace/ui/components/spinner";
 import {
   Tabs,
   TabsContent,
@@ -272,15 +273,18 @@ function PaymentDialogBody({
   }
 
   return (
-    <ResponsiveDialogContent className="max-h-[min(92dvh,calc(100dvh-var(--mobile-safe-top)-0.5rem))] overflow-hidden px-4 pb-0 md:pb-4 sm:mx-auto sm:max-w-md">
-      <ResponsiveDialogHeader className="px-0 py-2.5">
+    <ResponsiveDialogContent className="max-h-[min(92dvh,calc(100dvh-var(--mobile-safe-top,env(safe-area-inset-top,0px))-0.5rem))] overflow-hidden">
+      <ResponsiveDialogHeader className="py-2.5">
         <ResponsiveDialogTitle className="text-lg">支付</ResponsiveDialogTitle>
         <ResponsiveDialogDescription className="sr-only">
           支付状态
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
 
-      <div className="flex min-h-0 flex-col overflow-y-auto py-1">
+      <div
+        data-vaul-no-drag
+        className="app-scrollbar flex min-h-0 flex-col overflow-y-auto overscroll-contain px-4 py-1"
+      >
         {status === "loading" ? <PaymentDialogSkeleton /> : null}
         {status === "error" ? (
           onRetry ? (
@@ -302,7 +306,12 @@ function PaymentDialogBody({
         ) : null}
         {status === "submitted" ? (
           <Empty
-            icon={<RiCheckboxCircleLine className="size-5 text-primary" />}
+            icon={
+              <RiCheckboxCircleLine
+                className="size-5 text-primary"
+                aria-hidden="true"
+              />
+            }
             title="已提交支付确认"
             description="账单已进入待确认收款状态，请等待收款人核验。"
           />
@@ -404,14 +413,18 @@ function PaymentDialogBody({
                               disabled={submitting}
                               onClick={openAlipay}
                             >
-                              <RiAlipayLine data-icon="inline-start" />
+                              <RiAlipayLine
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                                className="text-[#1677ff]"
+                              />
                               打开支付宝付款
                             </Button>
-                            <p className="text-center text-xs text-muted-foreground">
-                              {attemptedAlipayContent === panelQrCodeContent
-                                ? "已尝试打开支付宝，未跳转可保存收款码后扫码"
-                                : "跳转后核对收款人，并填写金额和付款标识码"}
-                            </p>
+                            {attemptedAlipayContent === panelQrCodeContent ? (
+                              <p className="text-center text-xs text-muted-foreground">
+                                已尝试打开支付宝，未跳转可保存收款码后扫码
+                              </p>
+                            ) : null}
                           </>
                         ) : null}
                         <div className="grid grid-cols-2 gap-2">
@@ -423,9 +436,15 @@ function PaymentDialogBody({
                             onClick={saveQrCode}
                           >
                             {panelQrSaved ? (
-                              <RiCheckboxCircleLine data-icon="inline-start" />
+                              <RiCheckboxCircleLine
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
                             ) : (
-                              <RiDownload2Line data-icon="inline-start" />
+                              <RiDownload2Line
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
                             )}
                             {panelQrSaved ? "收款码已保存" : "保存收款码"}
                           </Button>
@@ -437,20 +456,21 @@ function PaymentDialogBody({
                             onClick={openScanner}
                           >
                             {panelScannerAttempted ? (
-                              <RiCheckboxCircleLine data-icon="inline-start" />
+                              <RiCheckboxCircleLine
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
                             ) : (
-                              <RiQrScan2Line data-icon="inline-start" />
+                              <RiQrScan2Line
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
                             )}
                             {panelScannerAttempted
                               ? `已尝试打开${scannerLabel}`
                               : `打开${scannerLabel}扫一扫`}
                           </Button>
                         </div>
-                        {panelHasQrCode && !panelQrSaved ? (
-                          <p className="text-center text-xs text-muted-foreground">
-                            先保存收款码，再打开扫一扫从相册识别
-                          </p>
-                        ) : null}
                       </div>
                     </div>
                   </TabsContent>
@@ -462,10 +482,11 @@ function PaymentDialogBody({
       </div>
 
       {status === "ready" ? (
-        <ResponsiveDialogFooter>
+        <ResponsiveDialogFooter className="border-t">
           <Button
             type="button"
             variant="outline"
+            className="!flex-none px-4"
             disabled={submitting}
             onClick={onCancelPayment}
           >
@@ -473,21 +494,29 @@ function PaymentDialogBody({
           </Button>
           <Button
             type="button"
+            className="tabular-nums"
             disabled={!hasQrCode || submitting}
             onClick={handlePay}
           >
-            <RiCheckboxCircleLine data-icon="inline-start" />
+            {submitting ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RiCheckboxCircleLine
+                data-icon="inline-start"
+                aria-hidden="true"
+              />
+            )}
             {submitting ? "提交中" : `我已支付 · ${formatPrice(amountCents)}`}
           </Button>
         </ResponsiveDialogFooter>
       ) : status === "submitted" ? (
-        <ResponsiveDialogFooter>
+        <ResponsiveDialogFooter className="border-t">
           <Button type="button" disabled={submitting} onClick={onCancelPayment}>
             完成
           </Button>
         </ResponsiveDialogFooter>
       ) : status === "error" ? (
-        <ResponsiveDialogFooter>
+        <ResponsiveDialogFooter className="border-t">
           <Button
             type="button"
             variant="outline"

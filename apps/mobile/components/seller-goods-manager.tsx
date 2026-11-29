@@ -62,7 +62,7 @@ export function SellerGoodsManager({
   });
 
   return (
-    <div className="flex flex-1 flex-col gap-5 py-6">
+    <div className="flex flex-1 flex-col gap-5 pt-4 pb-0">
       <h1 className="text-xl font-semibold">我上架的商品</h1>
       {user.error ? (
         <LoadFailure
@@ -131,17 +131,24 @@ function SellerGoodsList({
     }),
     [],
   );
-  const { items, setItems, hasMore, loadingMore, loadMoreError, loadMore } =
-    useInfinitePage({
-      initialPage: resource.data ?? emptyPage,
-      loadPage,
-      getKey: getGoodsKey,
-      identity: JSON.stringify([
-        sellerId,
-        serviceOptions.dataSource,
-        serviceOptions.connectBaseUrl,
-      ]),
-    });
+  const {
+    items,
+    setItems,
+    currentPage,
+    hasMore,
+    loadingMore,
+    loadMoreError,
+    loadMore,
+  } = useInfinitePage({
+    initialPage: resource.data ?? emptyPage,
+    loadPage,
+    getKey: getGoodsKey,
+    identity: JSON.stringify([
+      sellerId,
+      serviceOptions.dataSource,
+      serviceOptions.connectBaseUrl,
+    ]),
+  });
   const [selected, setSelected] = useState<SpotGoods | null>(null);
   const [detail, setDetail] = useState<SpotGoods | null>(null);
   const [detailError, setDetailError] = useState(false);
@@ -227,6 +234,7 @@ function SellerGoodsList({
                     {formatPrice(goods.salePriceCents)}
                   </span>
                   <Badge
+                    className="tabular-nums"
                     variant={
                       goods.stock === -1
                         ? "neutral"
@@ -243,7 +251,10 @@ function SellerGoodsList({
                   </Badge>
                 </div>
               </div>
-              <RiArrowRightSLine className="size-5 shrink-0 text-muted-foreground" />
+              <RiArrowRightSLine
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
             </button>
           ))}
         </div>
@@ -271,13 +282,14 @@ function SellerGoodsList({
           loading={loadingMore}
           error={loadMoreError}
           hasItems={items.length > 0}
+          showEndMessage={currentPage > 1}
           onLoadMore={() => void loadMore()}
           loadingFallback={<LoadingGoods />}
-          endMessage="已显示全部上架商品"
           endMessageClassName="pt-6"
         />
       ) : null}
       <ResponsiveDialog
+        forceDrawer
         open={selected !== null}
         dismissible={!busy}
         onOpenChange={(open) => {
@@ -285,8 +297,8 @@ function SellerGoodsList({
         }}
       >
         {selected ? (
-          <ResponsiveDialogContent className="max-h-[88dvh] overflow-hidden px-4 pb-0 md:pb-6">
-            <ResponsiveDialogHeader className="px-0 text-left">
+          <ResponsiveDialogContent>
+            <ResponsiveDialogHeader>
               <ResponsiveDialogTitle>
                 {confirmingDelist ? "确认下架商品" : "编辑现货商品"}
               </ResponsiveDialogTitle>
@@ -295,7 +307,7 @@ function SellerGoodsList({
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             {!confirmingDelist ? (
-              <div className="flex flex-col gap-3 pb-2">
+              <div className="mx-4 flex shrink-0 flex-col gap-3 pb-2">
                 <p className="text-sm font-medium">商品模板</p>
                 <Button
                   type="button"
@@ -348,6 +360,7 @@ function SellerGoodsList({
             ) : null}
             {detailError ? (
               <LoadFailure
+                className="px-4"
                 surface="plain"
                 title="商品详情加载失败"
                 onRetry={() => void openEditor(selected)}
@@ -409,7 +422,7 @@ function GoodsEditorSkeleton() {
   return (
     <>
       <div
-        className="min-h-0 flex-1 flex flex-col gap-5 pb-4"
+        className="flex min-h-0 flex-1 flex-col gap-5 px-4 pb-4"
         role="status"
         aria-label="正在加载商品详情"
       >

@@ -472,4 +472,107 @@ describe("desktop shop title full text search", () => {
       "原始商品",
     );
   });
+
+  it("chains sibling subcategories then next root categories and syncs sticky tabs on scroll", async () => {
+    const richCategories: ProductCategory[] = [
+      { id: "10", storeId: store.id, parentId: null, name: "饮料", sortOrder: 0 },
+      { id: "11", storeId: store.id, parentId: "10", name: "瓶装水", sortOrder: 0 },
+      { id: "12", storeId: store.id, parentId: "10", name: "碳酸饮料", sortOrder: 1 },
+      { id: "20", storeId: store.id, parentId: null, name: "零食", sortOrder: 1 },
+      { id: "21", storeId: store.id, parentId: "20", name: "饼干", sortOrder: 0 },
+    ];
+    initialPage = page("1", "矿泉水", 1, 1);
+    listProductTemplatesPage
+      .mockResolvedValueOnce(page("2", "可乐", 1, 1))
+      .mockResolvedValueOnce(page("3", "苏打饼干", 1, 1));
+
+    await act(async () =>
+      root.render(
+        <ErrandShop
+          dataSource="local"
+          connectBaseUrl="/api/connect"
+          store={store}
+          initialPage={initialPage}
+          categories={richCategories}
+          initialCategoryId="11"
+          hasUncategorizedProducts={false}
+          error={null}
+        />,
+      ),
+    );
+
+    await click("加载下一页");
+    expect(listProductTemplatesPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ categoryId: "12", page: 1 }),
+    );
+    await click("加载下一页");
+    expect(listProductTemplatesPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ categoryId: "21", page: 1 }),
+    );
+
+    expect(container.textContent).toContain("矿泉水");
+    expect(container.textContent).toContain("可乐");
+    expect(container.textContent).toContain("苏打饼干");
+
+    const section11 = container.querySelector<HTMLElement>(
+      '[data-category-section="11"]',
+    )!;
+    const section12 = container.querySelector<HTMLElement>(
+      '[data-category-section="12"]',
+    )!;
+    const section21 = container.querySelector<HTMLElement>(
+      '[data-category-section="21"]',
+    )!;
+    const makeRect = (top: number) =>
+      ({
+        top,
+        bottom: top + 240,
+        left: 0,
+        right: 600,
+        width: 600,
+        height: 240,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    vi.spyOn(section11, "getBoundingClientRect").mockReturnValue(makeRect(-240));
+    vi.spyOn(section12, "getBoundingClientRect").mockReturnValue(makeRect(80));
+    vi.spyOn(section21, "getBoundingClientRect").mockReturnValue(makeRect(360));
+    await act(async () => {
+      window.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+
+    expect(
+      container
+        .querySelector('[data-category-tab="12"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(container.querySelector("h2")?.textContent).toBe("商品分类");
+    expect(
+      container
+        .querySelector('[data-root-tab="10"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+
+    vi.spyOn(section11, "getBoundingClientRect").mockReturnValue(makeRect(-520));
+    vi.spyOn(section12, "getBoundingClientRect").mockReturnValue(makeRect(-260));
+    vi.spyOn(section21, "getBoundingClientRect").mockReturnValue(makeRect(60));
+    await act(async () => {
+      window.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+
+    expect(
+      container
+        .querySelector('[data-root-tab="20"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      container
+        .querySelector('[data-category-tab="21"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
 });

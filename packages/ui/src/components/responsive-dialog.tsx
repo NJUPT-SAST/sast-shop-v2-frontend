@@ -21,7 +21,6 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "#components/drawer";
-import { cn } from "#lib/utils";
 
 type ResponsiveDialogMode = "dialog" | "drawer";
 
@@ -166,7 +165,7 @@ function ResponsiveDialogFooter({
     return <DialogFooter className={className} {...props} />;
   }
 
-  return <DrawerFooter className={cn("px-0 pt-4", className)} {...props} />;
+  return <DrawerFooter className={className} {...props} />;
 }
 
 function ResponsiveDialogTitle({

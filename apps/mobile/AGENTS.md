@@ -18,7 +18,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 商城页由 `ShopWorkspace` 承载顶部 4 频道切换（`ShopChannelBar` / `ShopChannelPanel`）包裹现货集市；列表搜索栏复用 `StickySearchBar` + `SearchInput`，其祖先容器不得设置 `overflow-x: hidden` 以免破坏 `position: sticky`。
 - `hasMobileNavigationSkeleton` 与路由级 `loading.tsx` 仅覆盖真正服务端 `await` RPC 的详情路由；客户端缓存页保持静态壳预渲染、直接挂载并自行呈现单段局部骨架，避免两段骨架切换。`TransactionForegroundRefresh` 同样仅在前台返回服务端动态详情路由时触发 `router.refresh()`。
 - 底部中间“发布”Drawer 用于选择发布功能（飞书 UI 环境下展示“上架现货”扫码入口，以及“发起 Pocket”），保留扩展入口的结构，不把表单直接替换进入口选择层。
-- 小屏底部弹层使用 Drawer，适配较宽视口时用现有 `ResponsiveDialog`；保留拖拽横条、顶部圆角、安全区和底部留白，层级高于底部导航，不改成 Sheet。`DrawerTitle` 默认继承 `DrawerHeader` 左对齐，仅纯底部动作菜单显式居中。
+- 小屏底部弹层使用 Drawer，适配较宽视口时用现有 `ResponsiveDialog`；保留拖拽横条、顶部圆角、安全区和底部留白，层级高于底部导航，不改成 Sheet。`DrawerHeader` 默认居中对齐 `DrawerTitle` 与 `DrawerDescription`，内部滚动区加 `data-vaul-no-drag`，且不要用固定 `max-h-[88dvh]` 覆盖 `DrawerContent` 内置的 `--mobile-safe-top` 护栏。
 - 抽屉根容器限制高度并裁切溢出，滚动只发生在内部列表/表单，操作区保持可见。个人中心的地址簿、收款码和交易协议查看层不额外加底部关闭按钮；其他弹层按功能保留合适关闭方式。
 - 复用 `MobileShell`、`useMobileKeyboard` 和 `MobileFixedFooter` 的键盘及占位逻辑；输入法打开时隐藏导航并移除占位，避免底栏被顶到键盘上方或重复底部 padding。
 - 使用既有 `app-scrollbar`，不引入自绘或滚动显隐滚动条；页面滚动限制在内容区，不延伸到底部导航之后。

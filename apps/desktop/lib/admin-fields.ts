@@ -1,4 +1,5 @@
 import type { AdminDomain, AdminResource } from "@sast-shop/api";
+import type { BadgeProps } from "@workspace/ui/components/badge";
 import type { AdminResourceSection } from "./admin-navigation";
 
 export const sectionResources: Record<AdminResourceSection, AdminResource> = {
@@ -109,6 +110,108 @@ const statusLabels: Record<string, string> = {
 };
 export function adminStatus(value: string) {
   return statusLabels[value] ?? value;
+}
+
+const statusVariants: Record<string, NonNullable<BadgeProps["variant"]>> = {
+  // danger
+  banned: "danger",
+  blocked: "danger",
+  failed: "danger",
+  rejected: "danger",
+  aborted: "danger",
+  // warning
+  pending_acceptance: "warning",
+  cancelling: "warning",
+  uncertain: "warning",
+  paused: "warning",
+  reopened: "warning",
+  open: "warning",
+  pending: "warning",
+  queued: "warning",
+  preview: "warning",
+  previewed: "warning",
+  prepared: "warning",
+  retrying: "warning",
+  pending_distributing: "warning",
+  // attention
+  needs_attention: "attention",
+  reconciliation_required: "attention",
+  partial: "attention",
+  unpriced: "attention",
+  // payment
+  unpaid: "payment",
+  awaiting_payment: "payment",
+  collecting: "payment",
+  collecting_payment: "payment",
+  pending_payment: "payment",
+  // review
+  submitted: "review",
+  pending_confirmation: "review",
+  in_review: "review",
+  // info
+  accepted: "info",
+  purchasing: "info",
+  shopping: "info",
+  distributing: "info",
+  in_progress: "info",
+  publishing: "info",
+  running: "info",
+  executing: "info",
+  // success
+  active: "success",
+  allowed: "success",
+  completed: "success",
+  confirmed: "success",
+  fulfilled: "success",
+  paid: "success",
+  selling: "success",
+  settled: "success",
+  succeeded: "success",
+  success: "success",
+  normal: "success",
+  ok: "success",
+  compensated: "success",
+  // neutral
+  cancelled: "neutral",
+  canceled: "neutral",
+  closed: "neutral",
+  deleted: "neutral",
+  delisted: "neutral",
+  draft: "neutral",
+  archived: "neutral",
+  unknown: "neutral",
+  hidden: "neutral",
+  removed: "neutral",
+  inactive: "neutral",
+  sold_out: "neutral",
+  expired: "neutral",
+  admin: "neutral",
+  superadmin: "neutral",
+  member: "neutral",
+  user: "neutral",
+};
+
+export function adminStatusVariant(
+  status: string,
+): NonNullable<BadgeProps["variant"]> {
+  return statusVariants[status.trim().toLowerCase()] ?? "neutral";
+}
+
+const destructiveAdminActions = new Set([
+  "ban",
+  "block",
+  "cancel",
+  "revoke_admin",
+  "revoke_superadmin",
+  "reverse_completion",
+  "reject_payment",
+  "delist",
+  "delete",
+  "remove",
+]);
+
+export function isDestructiveAdminAction(actionKey: string): boolean {
+  return destructiveAdminActions.has(actionKey.trim().toLowerCase());
 }
 const adminDateFormatter = new Intl.DateTimeFormat("zh-CN", {
   dateStyle: "medium",

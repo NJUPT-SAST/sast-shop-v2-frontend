@@ -36,10 +36,10 @@ export function AdminEntry() {
     <Button
       variant="ghost"
       asChild
-      className="min-h-11 w-full justify-center px-2 lg:justify-start lg:px-3"
+      className="min-h-11 w-full justify-center px-2 text-muted-foreground hover:text-foreground lg:justify-start lg:px-3"
     >
-      <Link href="/admin" title="管理后台">
-        <RiShieldCheckLine className="size-5" />
+      <Link href="/admin" aria-label="管理后台" title="管理后台">
+        <RiShieldCheckLine className="size-5" aria-hidden="true" />
         <span className="hidden lg:inline">管理后台</span>
       </Link>
     </Button>

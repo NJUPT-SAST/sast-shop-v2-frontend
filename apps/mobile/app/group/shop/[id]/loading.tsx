@@ -41,14 +41,14 @@ export default function GroupShopLoading() {
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 px-3 pt-3 pb-6">
           <div className="flex gap-1.5">
-            <Skeleton className="h-7 w-16 rounded-md" />
-            <Skeleton className="h-7 w-14 rounded-md" />
+            <Skeleton className="h-9 w-16 rounded-full" />
+            <Skeleton className="h-9 w-14 rounded-full" />
           </div>
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {Array.from({ length: 4 }, (_, index) => (
               <div
                 key={index}
-                className="flex gap-2.5 rounded-xl border bg-card p-2.5"
+                className="flex gap-2.5 rounded-lg border bg-card p-2.5"
               >
                 <Skeleton className="size-16 shrink-0 rounded-md" />
                 <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
@@ -58,7 +58,7 @@ export default function GroupShopLoading() {
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <Skeleton className="h-4 w-12" />
-                    <Skeleton className="size-7 rounded-full" />
+                    <Skeleton className="size-8 rounded-full" />
                   </div>
                 </div>
               </div>
@@ -68,7 +68,7 @@ export default function GroupShopLoading() {
       </section>
 
       <MobileFixedFooter>
-        <Skeleton aria-hidden="true" className="h-12 w-full rounded-xl" />
+        <Skeleton aria-hidden="true" className="h-11 w-full rounded-lg" />
       </MobileFixedFooter>
     </div>
   );

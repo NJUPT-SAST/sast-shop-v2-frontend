@@ -9,6 +9,7 @@ export function InfiniteListStatus({
   loading,
   error,
   hasItems,
+  showEndMessage,
   onLoadMore,
   loadingFallback,
   errorIllustration,
@@ -19,6 +20,7 @@ export function InfiniteListStatus({
   loading: boolean;
   error: boolean;
   hasItems: boolean;
+  showEndMessage: boolean;
   onLoadMore: () => void;
   loadingFallback: ReactNode;
   errorIllustration?: ReactNode;
@@ -76,10 +78,10 @@ export function InfiniteListStatus({
           onRetry={onLoadMore}
         />
       ) : null}
-      {!hasMore && hasItems && !loading ? (
+      {!hasMore && hasItems && showEndMessage && !loading && !error ? (
         <p
           className={cn(
-            "text-center text-sm text-muted-foreground",
+            "text-center text-xs text-muted-foreground",
             endMessageClassName,
           )}
           aria-live="polite"

@@ -11,7 +11,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@workspace/ui/components/drawer";
-import { PocketError, usePocketAction, usePocketOptions } from "./shared";
+import { PocketInlineError, usePocketAction, usePocketOptions } from "./shared";
 
 export function PocketPhotoDeleteDialog({
   pocketId,
@@ -49,23 +49,26 @@ export function PocketPhotoDeleteDialog({
         if (!open && !action.busy) onClose();
       }}
     >
-      <DrawerContent className="max-h-[88dvh] overflow-clip">
-        <DrawerHeader className="shrink-0 pb-3 text-center">
+      <DrawerContent className="overflow-clip sm:mx-auto sm:max-w-lg">
+        <DrawerHeader className="shrink-0 pb-3">
           <DrawerTitle>删除这张合照？</DrawerTitle>
           <DrawerDescription className="leading-6">
             照片删除后无法查看，分摊名单和账单不受影响
           </DrawerDescription>
         </DrawerHeader>
-        <div
-          className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4"
-          aria-busy={action.busy}
-        >
-          <PocketError
-            message={action.error}
-            retry={action.pending ? action.recover : undefined}
-          />
-        </div>
-        <DrawerFooter>
+        {action.error ? (
+          <div
+            data-vaul-no-drag
+            className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-2"
+            aria-busy={action.busy}
+          >
+            <PocketInlineError
+              message={action.error}
+              retry={action.pending ? action.recover : undefined}
+            />
+          </div>
+        ) : null}
+        <DrawerFooter className="border-t">
           <Button
             size="touch"
             variant="outline"
