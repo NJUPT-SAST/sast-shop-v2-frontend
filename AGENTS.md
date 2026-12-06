@@ -105,7 +105,7 @@
 ## 协作与交付
 
 - 支持子代理时，可并行分派独立的契约核对、回归测试或代码审查，先划清文件所有权；共享缓存、端口和 Git 操作按依赖顺序执行。简单文案/样式无需重流程，复杂交易或鉴权改动应有独立审查。
-- 项目级 AI Skill 通过根目录 `skills-lock.json` 锁定（`connectrpc`、`impeccable`、`modern-web-guidance`、`shadcn`），安装到 `.agents/skills/`（已加入 `.gitignore`），协作者可执行 `pnpm dlx skills experimental_install` 还原；Next.js 16.3+ 规则以各子应用 `node_modules/next/dist/docs/` 与 `apps/*/AGENTS.md` 自动生成块为准。
+- 项目级 AI Skill 通过根目录 `skills-lock.json` 锁定（`apple-design`、`connectrpc`、`impeccable`、`modern-web-guidance`、`shadcn`），安装到 `.agents/skills/`（已加入 `.gitignore`），协作者可执行 `pnpm dlx skills experimental_install` 还原；Next.js 16.3+ 规则以各子应用 `node_modules/next/dist/docs/` 与 `apps/*/AGENTS.md` 自动生成块为准。
 - 默认不写复述“做了什么”的代码注释，仅注释隐藏约束、非显然原因或必要 workaround，保留仍有效的既有注释。
 - 提交前审查实际 diff 与文件范围，使用 Conventional Commits；push 前核对分支、remote、待推提交与授权，明确“只 commit 不 push”时止于提交。
 - 排查 GitHub CI 读取失败 job 的完整日志；远端写操作按用户授权执行；提后端 issue 前先搜索所有状态避免重复。

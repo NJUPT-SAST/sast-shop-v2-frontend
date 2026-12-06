@@ -1,32 +1,40 @@
 {
-  "version": 2,
   "skills": {
-    "connectrpc": {
-      "source": "owezzy/connectrpc-skill",
-      "commit": "0222a79921a89457ce598f60eb593e0eb062afb5",
-      "sourceType": "github",
+    "apple-design": {
+      "commit": "f3379aca87f2c25ce934a121aefc7c1d2e8b0cdb",
+      "computedHash": "b07cb0678be61fb2943327d539d0d2549220579677f261ddce149ac5394aceee",
       "skillPath": "SKILL.md",
-      "computedHash": "b9d303033e9c178267e60873ad2861d040b46b5e0ef32ce821fa31965a66b05f"
+      "source": "dickwu/apple-design-skill",
+      "sourceType": "github"
+    },
+    "connectrpc": {
+      "commit": "0222a79921a89457ce598f60eb593e0eb062afb5",
+      "computedHash": "b9d303033e9c178267e60873ad2861d040b46b5e0ef32ce821fa31965a66b05f",
+      "skillPath": "SKILL.md",
+      "source": "owezzy/connectrpc-skill",
+      "sourceType": "github"
     },
     "impeccable": {
-      "source": "pbakaus/impeccable",
-      "commit": "2fc5e1459efbbf06d92c7306517c286bf12490cf",
-      "sourceType": "github",
+      "commit": "2c8eadfe116fd49e53ac8bc7e0b90495758335e5",
+      "computedHash": "aa961604eb0ff06cbb77a93957b8cdf3d250a9effcd76ef034f8504ef668a340",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
-      "computedHash": "ba5494cb853df34dc3284176083f954829717c42474107d5d01934b2f43930b4"
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
     },
     "modern-web-guidance": {
-      "source": "GoogleChrome/modern-web-guidance",
-      "commit": "2b4aa13a72dd47cd135b06ce5abfccd92e19b24f",
-      "sourceType": "github",
+      "commit": "9eb7c2884b645e85d6da1731fcaa96f5146f01a6",
+      "computedHash": "3bbe99737af239ef4acf33763f7cdf2c9695a0f9a46d07597908a264708d7002",
       "skillPath": "skills/modern-web-guidance/SKILL.md",
-      "computedHash": "1a97aea5d1c5abbf1b7b022ae7a2833a014627f741ba3cbd8cb6249a3ab359db"
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github"
     },
     "shadcn": {
-      "source": "shadcn/ui",
-      "sourceType": "github",
+      "commit": "e4734c7c1a09272e5fad0713cee2b35979eedad4",
+      "computedHash": "4dee4ec2edcaf15a52f1a9288e35695376dfebc601a942277a96fa4eb40f1ef9",
       "skillPath": "skills/shadcn/SKILL.md",
-      "computedHash": "9e08dd074e1a829424e28304ea6503e83e3cd22667c0419a3b14236efbc4180b"
+      "source": "shadcn/ui",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

@@ -58,7 +58,7 @@ pnpm mock:generate:user
 ## AI 协作配置
 
 - 根目录与子应用的开发约束以 `AGENTS.md` 为主，配套 `CLAUDE.md`（`@AGENTS.md`）与 `GEMINI.md`（指向 `AGENTS.md` 的软链接）；`apps/*/AGENTS.md` 顶部的 Next.js 自动生成块及 `apps/*/node_modules/next/dist/docs/` 提供 Next.js 16.3+ 规则。
-- 项目级 AI Skill（`connectrpc`、`impeccable`、`modern-web-guidance`、`shadcn`）锁定在根目录 `skills-lock.json`，安装到已忽略的 `.agents/skills/`；拉取仓库后可执行 `pnpm dlx skills experimental_install` 一键还原。
+- 项目级 AI Skill（`apple-design`、`connectrpc`、`impeccable`、`modern-web-guidance`、`shadcn`）锁定在根目录 `skills-lock.json`，安装到已忽略的 `.agents/skills/`；拉取仓库后可执行 `pnpm dlx skills experimental_install` 一键还原。
 
 ## 交易协议
 
