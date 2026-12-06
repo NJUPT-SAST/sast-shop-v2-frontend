@@ -10,7 +10,7 @@
   --card-foreground: #1d1d1f;
   --popover: #ffffff;
   --popover-foreground: #1d1d1f;
-  --primary: #c9431f;
+  --primary: #c23d1a;
   --primary-foreground: #ffffff;
   --secondary: #f0ebe5;
   --secondary-foreground: #333333;
@@ -19,10 +19,10 @@
   --destructive: #d70015;
   --destructive-foreground: #ffffff;
   --muted: #eeeae5;
-  --muted-foreground: #6e6e73;
+  --muted-foreground: #636368;
   --border: #e3dcd4;
   --input: #d9d0c7;
-  --ring: #c9431f;
+  --ring: #c23d1a;
   --image-surface: #f3ede5;
   --section-highlight: #fff0e8;
   --section-highlight-foreground: #71301e;
@@ -103,6 +103,66 @@
     --badge-danger: #4a1118;
     --badge-danger-foreground: #ff9aa6;
     --badge-danger-border: #8a2632;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --muted-foreground: #4a4a4f;
+    --border: #766d64;
+    --input: #70675e;
+    --primary: #a63010;
+    --ring: #a63010;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --muted-foreground: #c8c8d0;
+      --border: #7a7a88;
+      --input: #858594;
+      --primary: #ffb094;
+      --ring: #ffb094;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-translucent="background"],
+  [data-translucent="card"],
+  [data-translucent="overlay"],
+  [data-slot="dialog-overlay"],
+  [data-slot="drawer-overlay"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  [data-translucent="background"] {
+    background-color: var(--background) !important;
+  }
+
+  [data-translucent="card"] {
+    background-color: var(--card) !important;
+  }
+
+  [data-translucent="overlay"] {
+    background-color: rgba(0, 0, 0, 0.35) !important;
+  }
+
+  [data-slot="dialog-overlay"],
+  [data-slot="drawer-overlay"] {
+    background-color: rgba(0, 0, 0, 0.45) !important;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-slot="display-tab-indicator"] {
+    background-color: Highlight;
+    forced-color-adjust: none;
+  }
+
+  [data-slot="segmented-control-thumb"] {
+    border: 2px solid Highlight;
+    forced-color-adjust: none;
   }
 }
 

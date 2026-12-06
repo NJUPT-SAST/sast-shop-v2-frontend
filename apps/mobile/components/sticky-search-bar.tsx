@@ -17,6 +17,7 @@ export function StickySearchBar({
 
   return (
     <search
+      data-translucent="background"
       data-scrolled={isAtTop ? "false" : "true"}
       className={cn(
         "sticky top-0 z-20 -mx-4 bg-background/92 px-4 py-2 backdrop-blur-md transition-[border-color,box-shadow] md:-mx-6 md:px-6",

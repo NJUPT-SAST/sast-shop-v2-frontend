@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ShopWorkspace } from "../components/shop-workspace";
 
 vi.mock("@/components/cached-spot-marketplace", () => ({
-  CachedSpotMarketplace: () => <div data-testid="market-feed">集市商品流</div>,
+  CachedSpotMarketplace: ({ query = "" }: { query?: string }) => (
+    <div data-testid="market-feed" data-query={query}>
+      集市商品流
+    </div>
+  ),
 }));
 
 vi.mock("@/components/brand-illustration", () => ({
@@ -41,6 +45,13 @@ let container: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal("React", React);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+    clear: () => storage.clear(),
+  });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -49,6 +60,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  window.localStorage?.clear?.();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -206,5 +218,164 @@ describe("ShopWorkspace channels", () => {
     // Swipe right goes back to 闲置
     await swipe(workspace, { x: 120, y: 300 }, { x: 240, y: 305 });
     expect(selectedTabLabel()).toBe("闲置");
+  });
+
+  it("expands and focuses ExpandableSearch on market channel and hides it on non-market channels", async () => {
+    await act(async () => {
+      root.render(
+        <ShopWorkspace
+          dataSource="local"
+          connectBaseUrl="http://127.0.0.1:1323"
+          discussionGroupUrl={null}
+          refreshKey="r4"
+        />,
+      );
+    });
+
+    const searchRoot = () =>
+      container.querySelector('[data-slot="expandable-search"]');
+    const backdrop = () =>
+      document.querySelector<HTMLElement>(
+        '[data-slot="expandable-search-backdrop"]',
+      );
+    const header = () => container.querySelector("header");
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="搜索现货商品"]',
+    )!;
+    expect(trigger).not.toBeNull();
+    expect(searchRoot()?.getAttribute("data-state")).toBe("closed");
+    expect(header()?.className).toContain("z-20");
+    expect(
+      Array.from(container.querySelectorAll("button")).find(
+        (btn) => btn.textContent?.trim() === "取消",
+      ),
+    ).toBeUndefined();
+
+    // Tapping trigger opens search, elevates header z-40 above z-30 scrim, and focuses input
+    await act(async () => trigger.click());
+    expect(searchRoot()?.getAttribute("data-state")).toBe("open");
+    expect(header()?.className).toContain("z-40");
+    expect(backdrop()).not.toBeNull();
+
+    const input = container.querySelector<HTMLInputElement>(
+      'input[aria-label="搜索现货商品"]',
+    )!;
+    expect(document.activeElement).toBe(input);
+
+    // Tapping backdrop scrim closes search cleanly
+    await act(async () => backdrop()!.click());
+    expect(searchRoot()?.getAttribute("data-state")).toBe("closed");
+    expect(backdrop()).toBeNull();
+    expect(header()?.className).toContain("z-20");
+
+    // Typing non-empty query hides backdrop scrim and keeps results on blur
+    await act(async () => trigger.click());
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, "可乐");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(backdrop()).toBeNull();
+    expect(
+      container
+        .querySelector('[data-testid="market-feed"]')
+        ?.getAttribute("data-query"),
+    ).toBe("可乐");
+
+    await act(async () => {
+      input.blur();
+    });
+    expect(searchRoot()?.getAttribute("data-state")).toBe("open");
+    expect(
+      container
+        .querySelector('[data-testid="market-feed"]')
+        ?.getAttribute("data-query"),
+    ).toBe("可乐");
+
+    // Enter saves search term to localStorage
+    await act(async () => {
+      input.focus();
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    expect(
+      JSON.parse(
+        window.localStorage.getItem("sast-shop:search-history:shop") ?? "[]",
+      ),
+    ).toEqual(["可乐"]);
+
+    // Inline clear keeps search open & focused and reveals history panel
+    const clearButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="清空搜索"]',
+    )!;
+    expect(clearButton).not.toBeNull();
+    await act(async () => clearButton.click());
+    expect(searchRoot()?.getAttribute("data-state")).toBe("open");
+    expect(document.activeElement).toBe(input);
+    expect(
+      container
+        .querySelector('[data-testid="market-feed"]')
+        ?.getAttribute("data-query"),
+    ).toBe("");
+    const historyPanel = () =>
+      container.querySelector('[data-slot="expandable-search-history"]');
+    expect(historyPanel()?.textContent).toContain("最近搜索");
+    expect(historyPanel()?.textContent).toContain("可乐");
+
+    // Clicking history chip fills query & hides history panel
+    const colaChip = Array.from(
+      historyPanel()!.querySelectorAll("button"),
+    ).find((btn) => btn.textContent === "可乐")!;
+    await act(async () => colaChip.click());
+    expect(
+      container
+        .querySelector('[data-testid="market-feed"]')
+        ?.getAttribute("data-query"),
+    ).toBe("可乐");
+    expect(historyPanel()).toBeNull();
+
+    // Leading exit button clears query and collapses
+    const exitButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="退出搜索"]',
+    )!;
+    await act(async () => exitButton.click());
+    expect(searchRoot()?.getAttribute("data-state")).toBe("closed");
+    expect(
+      container
+        .querySelector('[data-testid="market-feed"]')
+        ?.getAttribute("data-query"),
+    ).toBe("");
+
+    // Reopen and manage history: delete item updates localStorage
+    await act(async () => trigger.click());
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="管理搜索历史"]')!
+        .click(),
+    );
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="删除搜索历史 可乐"]',
+        )!
+        .click(),
+    );
+    expect(
+      window.localStorage.getItem("sast-shop:search-history:shop"),
+    ).toBeNull();
+    expect(historyPanel()).toBeNull();
+
+    await act(async () => backdrop()!.click());
+    expect(searchRoot()?.getAttribute("data-state")).toBe("closed");
+
+    await clickButton("官方");
+    expect(searchRoot()).toBeNull();
+
+    await clickButton("集市");
+    expect(searchRoot()).not.toBeNull();
+    expect(searchRoot()?.getAttribute("data-state")).toBe("closed");
   });
 });

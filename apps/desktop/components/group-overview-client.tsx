@@ -209,7 +209,7 @@ export function GroupOverviewClient({
             <div className="grid gap-2">
               <Link
                 href="/group/templates"
-                className="group flex min-h-16 items-center gap-3 rounded-lg border bg-card px-4 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex min-h-16 items-center gap-3 rounded-2xl border border-border/60 bg-card px-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,box-shadow] hover:border-primary/35 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <BrandIllustration name="template" size={36} />
                 <span className="min-w-0 flex-1 font-medium">商品模板</span>
@@ -229,7 +229,7 @@ export function GroupOverviewClient({
 function StoreCard({ store }: { store: Store }) {
   const id = parsePositiveInt64RouteId(store.id);
   const content = (
-    <Card className="h-full min-w-0 overflow-hidden transition-colors group-hover:border-primary/40">
+    <Card className="h-full min-w-0 overflow-hidden rounded-2xl border-border/60 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,box-shadow] group-hover:border-primary/35 group-hover:shadow-sm">
       <CardContent className="flex min-w-0 items-center gap-4 p-4">
         {store.logoUrl ? (
           <ManagedImage
@@ -263,7 +263,7 @@ function StoreCard({ store }: { store: Store }) {
     <Link
       href={`/group/shop/${id}`}
       prefetch={false}
-      className="group min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       {content}
     </Link>

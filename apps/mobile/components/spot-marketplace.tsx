@@ -104,17 +104,26 @@ export function SpotMarketplace({
   initialPage,
   currentUserId = null,
   error,
+  query: controlledQuery,
+  onQueryChange,
+  onCommitSearch,
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
   initialPage: ListSpotGoodsResult;
   currentUserId?: string | null;
   error: string | null;
+  query?: string;
+  onQueryChange?: (query: string) => void;
+  onCommitSearch?: (term: string) => void;
 }) {
   const router = useRouter();
   const { ensureAgreement } = useTransactionAgreement();
   const serviceOptions: ServiceOptions = { dataSource, connectBaseUrl };
-  const [query, setQuery] = useState("");
+  const [uncontrolledQuery, setUncontrolledQuery] = useState("");
+  const isControlledSearch = controlledQuery !== undefined;
+  const query = isControlledSearch ? controlledQuery : uncontrolledQuery;
+  const setQuery = onQueryChange ?? setUncontrolledQuery;
   const [keyword, setKeyword] = useState("");
   const normalizedQuery = query.trim();
   useEffect(() => {
@@ -294,6 +303,10 @@ export function SpotMarketplace({
   }
 
   async function openDetail(product: SpotProductBrief) {
+    const trimmedQuery = query.trim();
+    if (trimmedQuery) {
+      onCommitSearch?.(trimmedQuery);
+    }
     const requestId = detailRequestRef.current + 1;
     detailRequestRef.current = requestId;
     setSelectedBrief(product);
@@ -650,16 +663,18 @@ export function SpotMarketplace({
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <StickySearchBar className="-mt-1">
-        <SearchInput
-          aria-label="搜索现货商品"
-          value={query}
-          maxLength={200}
-          onChange={(event) => setQuery(event.target.value)}
-          onClear={() => setQuery("")}
-          placeholder="搜索商品、规格、店铺或条码"
-        />
-      </StickySearchBar>
+      {!isControlledSearch ? (
+        <StickySearchBar className="-mt-1">
+          <SearchInput
+            aria-label="搜索现货商品"
+            value={query}
+            maxLength={200}
+            onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery("")}
+            placeholder="搜索商品、规格、店铺或条码"
+          />
+        </StickySearchBar>
+      ) : null}
 
       {searching ? <SpotGoodsLoadingSkeletons /> : null}
       {pageError ? (

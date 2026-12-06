@@ -41,6 +41,13 @@ beforeEach(() => {
       disconnect() {}
     },
   );
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+    clear: () => storage.clear(),
+  });
   vi.useFakeTimers();
   window.history.replaceState(null, "", "/orders");
   container = document.createElement("div");
@@ -51,6 +58,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  window.localStorage?.clear?.();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -84,10 +92,31 @@ describe("mobile OrdersView search IME safety", () => {
     await renderOrders();
     replaceState.mockClear();
 
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="搜索店铺或商品"]',
+    )!;
+    const searchRoot = container.querySelector(
+      '[data-slot="expandable-search"]',
+    )!;
+    expect(trigger).not.toBeNull();
+    expect(searchRoot.getAttribute("data-state")).toBe("closed");
+    expect(
+      Array.from(container.querySelectorAll("button")).find(
+        (btn) => btn.textContent?.trim() === "取消",
+      ),
+    ).toBeUndefined();
+
+    await act(async () => trigger.click());
+
     const input = container.querySelector<HTMLInputElement>(
       'input[aria-label="搜索店铺或商品"]',
     )!;
+    expect(searchRoot.getAttribute("data-state")).toBe("open");
+    expect(document.activeElement).toBe(input);
     expect(input.type).toBe("search");
+    expect(
+      document.querySelector('[data-slot="expandable-search-backdrop"]'),
+    ).not.toBeNull();
 
     await act(async () => {
       Object.getOwnPropertyDescriptor(
@@ -96,6 +125,9 @@ describe("mobile OrdersView search IME safety", () => {
       )!.set!.call(input, "贴纸");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    expect(
+      document.querySelector('[data-slot="expandable-search-backdrop"]'),
+    ).toBeNull();
 
     await act(async () => {
       input.dispatchEvent(
@@ -121,5 +153,58 @@ describe("mobile OrdersView search IME safety", () => {
     });
     expect(replaceState).toHaveBeenCalledTimes(1);
     expect(window.location.search).toContain(`q=${encodeURIComponent("贴纸")}`);
+    expect(
+      JSON.parse(
+        window.localStorage.getItem("sast-shop:search-history:orders") ?? "[]",
+      ),
+    ).toEqual(["贴纸"]);
+
+    await act(async () => {
+      input.blur();
+    });
+    expect(input.value).toBe("贴纸");
+    expect(searchRoot.getAttribute("data-state")).toBe("open");
+
+    const clearButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="清空搜索"]',
+    )!;
+    expect(clearButton).not.toBeNull();
+    await act(async () => clearButton.click());
+    expect(input.value).toBe("");
+    expect(searchRoot.getAttribute("data-state")).toBe("open");
+    expect(document.activeElement).toBe(input);
+    expect(
+      document.querySelector('[data-slot="expandable-search-backdrop"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-slot="expandable-search-history"]')
+        ?.textContent,
+    ).toContain("贴纸");
+
+    const exitButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="退出搜索"]',
+    )!;
+    expect(exitButton).not.toBeNull();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, "可乐");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => exitButton.click());
+    expect(input.value).toBe("");
+    expect(searchRoot.getAttribute("data-state")).toBe("closed");
+
+    await act(async () => trigger.click());
+    expect(searchRoot.getAttribute("data-state")).toBe("open");
+    await act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(input.value).toBe("");
+    expect(searchRoot.getAttribute("data-state")).toBe("closed");
+    expect(document.activeElement).toBe(trigger);
   });
 });

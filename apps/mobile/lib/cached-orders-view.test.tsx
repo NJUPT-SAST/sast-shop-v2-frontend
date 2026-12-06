@@ -104,6 +104,13 @@ beforeEach(() => {
     },
   );
   clearResourceCache();
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+    clear: () => storage.clear(),
+  });
   now = 1_800_000_000_000;
   vi.spyOn(Date, "now").mockImplementation(() => now);
   listSpotOrdersPage.mockReset().mockResolvedValue(page());
@@ -141,6 +148,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  window.localStorage?.clear?.();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -190,7 +198,7 @@ function deferred<T>() {
 }
 
 describe("cached orders list", () => {
-  it("selects Pocket perspective beside order tabs and restores it from the URL", async () => {
+  it("selects Pocket perspective via SegmentedControl inside DisplayTabPanel and restores it from the URL", async () => {
     window.history.replaceState(
       null,
       "",
@@ -201,26 +209,26 @@ describe("cached orders list", () => {
       { perspective: "member" },
       { dataSource: "mock", connectBaseUrl: "http://localhost/api/connect" },
     );
-    const perspective = container.querySelector<HTMLElement>(
-      '[aria-label="Pocket视角"]',
+    const panel = container.querySelector<HTMLElement>(
+      '[data-slot="display-tab-panel"]',
     )!;
-    expect(perspective.textContent).toContain("我参与的");
-    const tabList = container.querySelector('[aria-label="订单类型"]')!;
-    expect(tabList.parentElement?.parentElement).toBe(
-      perspective.parentElement,
-    );
+    const perspective = container.querySelector<HTMLElement>(
+      '[role="radiogroup"][aria-label="Pocket视角"]',
+    )!;
+    expect(panel.firstElementChild).toBe(perspective);
     expect(container.querySelectorAll('[role="tab"]')).toHaveLength(3);
-    await act(async () => {
-      perspective.focus();
-      perspective.dispatchEvent(
-        new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }),
-      );
-    });
-    const owner = Array.from(
-      document.querySelectorAll<HTMLElement>('[role="option"]'),
-    ).find((item) => item.textContent === "我发起的");
-    expect(owner).toBeDefined();
-    await act(async () => owner!.click());
+
+    const radios = Array.from(
+      perspective.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+    );
+    const ownerRadio = radios.find((item) => item.textContent === "我发起的")!;
+    const memberRadio = radios.find((item) => item.textContent === "我参与的")!;
+    expect(ownerRadio.getAttribute("aria-checked")).toBe("false");
+    expect(memberRadio.getAttribute("aria-checked")).toBe("true");
+
+    await act(async () => ownerRadio.click());
+    expect(ownerRadio.getAttribute("aria-checked")).toBe("true");
+    expect(memberRadio.getAttribute("aria-checked")).toBe("false");
     expect(listMyPockets).toHaveBeenLastCalledWith(
       { perspective: "owner" },
       { dataSource: "mock", connectBaseUrl: "http://localhost/api/connect" },
@@ -228,13 +236,15 @@ describe("cached orders list", () => {
     expect(new URLSearchParams(window.location.search).has("pocketView")).toBe(
       false,
     );
+
     window.history.replaceState(
       null,
       "",
       "/orders?tab=pocket&pocketView=member",
     );
     await act(async () => window.dispatchEvent(new PopStateEvent("popstate")));
-    expect(perspective.textContent).toContain("我参与的");
+    expect(memberRadio.getAttribute("aria-checked")).toBe("true");
+    expect(ownerRadio.getAttribute("aria-checked")).toBe("false");
     expect(listMyPockets).toHaveBeenCalledTimes(2);
   });
 
@@ -247,6 +257,12 @@ describe("cached orders list", () => {
     await render("visit-pocket", buyerFilters);
     expect(container.textContent).toContain("晚餐分摊");
     expect(container.querySelector('[aria-label="正在加载订单"]')).toBeNull();
+    expect(
+      container.querySelector('[data-slot="expandable-search"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('button[aria-label="搜索店铺或商品"]'),
+    ).toBeNull();
     expect(
       container.querySelector('input[aria-label="搜索店铺或商品"]'),
     ).toBeNull();
@@ -269,11 +285,7 @@ describe("cached orders list", () => {
         container.querySelectorAll<HTMLElement>('[role="tab"]'),
       ).find((element) => element.textContent === label);
       expect(tab).toBeDefined();
-      await act(async () =>
-        tab!.dispatchEvent(
-          new MouseEvent("mousedown", { bubbles: true, button: 0 }),
-        ),
-      );
+      await act(async () => tab!.click());
     };
     await selectTab("Pocket");
     expect(new URLSearchParams(window.location.search).get("tab")).toBe(
@@ -379,9 +391,14 @@ describe("cached orders list", () => {
   });
   it("keeps the existing filter input mounted when a manual refresh receives updated URL filters", async () => {
     await render("visit-1");
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="搜索店铺或商品"]',
+    )!;
+    await act(async () => trigger.click());
     const input = container.querySelector<HTMLInputElement>(
       `input[aria-label="搜索店铺或商品"]`,
     )!;
+    expect(document.activeElement).toBe(input);
     await act(async () => {
       Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
@@ -400,6 +417,280 @@ describe("cached orders list", () => {
       input,
     );
     expect(input.value).toBe("缓存");
+    expect(container.textContent).toContain(task.storeName);
+  });
+
+  it("starts ExpandableSearch expanded when URL ?q= is restored, preserves non-empty blur, and exits via leading back button", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      `/orders?type=errand&view=captain&q=${encodeURIComponent("缓存")}`,
+    );
+    await render("visit-query", { ...captainFilters, query: "缓存" });
+    const searchRoot = container.querySelector(
+      '[data-slot="expandable-search"]',
+    )!;
+    expect(searchRoot.getAttribute("data-state")).toBe("open");
+    expect(
+      document.querySelector('[data-slot="expandable-search-backdrop"]'),
+    ).toBeNull();
+    expect(
+      Array.from(container.querySelectorAll("button")).find(
+        (btn) => btn.textContent?.trim() === "取消",
+      ),
+    ).toBeUndefined();
+    const input = container.querySelector<HTMLInputElement>(
+      'input[aria-label="搜索店铺或商品"]',
+    )!;
+    expect(input.value).toBe("缓存");
+
+    // Blurring while query is non-empty keeps results visible
+    await act(async () => {
+      input.focus();
+      input.blur();
+    });
+    expect(input.value).toBe("缓存");
+    expect(searchRoot.getAttribute("data-state")).toBe("open");
+
+    // Leading exit button clears query and collapses
+    const exitButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="退出搜索"]',
+    )!;
+    expect(exitButton).not.toBeNull();
+    await act(async () => exitButton.click());
+    expect(input.value).toBe("");
+    expect(searchRoot.getAttribute("data-state")).toBe("closed");
+
+    // Empty blur collapses back to closed
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="搜索店铺或商品"]',
+    )!;
+    await act(async () => trigger.click());
+    expect(searchRoot.getAttribute("data-state")).toBe("open");
+    await act(async () => {
+      input.blur();
+    });
+    expect(searchRoot.getAttribute("data-state")).toBe("closed");
+  });
+
+  it("saves, selects, deletes, and clears orders search history in localStorage", async () => {
+    window.history.replaceState(null, "", "/orders?type=errand&view=captain");
+    await render("visit-history", captainFilters);
+
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="搜索店铺或商品"]',
+    )!;
+    const input = container.querySelector<HTMLInputElement>(
+      'input[aria-label="搜索店铺或商品"]',
+    )!;
+    const searchRoot = container.querySelector(
+      '[data-slot="expandable-search"]',
+    )!;
+
+    await act(async () => trigger.click());
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, "奶茶");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, "咖啡");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+
+    expect(
+      JSON.parse(
+        window.localStorage.getItem("sast-shop:search-history:orders") ?? "[]",
+      ),
+    ).toEqual(["咖啡", "奶茶"]);
+
+    const clearButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="清空搜索"]',
+    )!;
+    await act(async () => clearButton.click());
+    expect(searchRoot.getAttribute("data-state")).toBe("open");
+    const historyPanel = () =>
+      container.querySelector('[data-slot="expandable-search-history"]');
+    expect(historyPanel()?.textContent).toContain("最近搜索");
+
+    const naichaChip = Array.from(
+      historyPanel()!.querySelectorAll("button"),
+    ).find((btn) => btn.textContent === "奶茶")!;
+    await act(async () => naichaChip.click());
+    expect(input.value).toBe("奶茶");
+    expect(historyPanel()).toBeNull();
+
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="清空搜索"]')!
+        .click(),
+    );
+    expect(historyPanel()).not.toBeNull();
+
+    const manageButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="管理搜索历史"]',
+    )!;
+    await act(async () => manageButton.click());
+
+    const deleteNaicha = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="删除搜索历史 奶茶"]',
+    )!;
+    expect(deleteNaicha).not.toBeNull();
+    await act(async () => deleteNaicha.click());
+    expect(
+      JSON.parse(
+        window.localStorage.getItem("sast-shop:search-history:orders") ?? "[]",
+      ),
+    ).toEqual(["咖啡"]);
+
+    const clearAllButton = Array.from(
+      historyPanel()!.querySelectorAll("button"),
+    ).find((btn) => btn.textContent === "全部清空")!;
+    await act(async () => clearAllButton.click());
+    expect(
+      window.localStorage.getItem("sast-shop:search-history:orders"),
+    ).toBeNull();
+    expect(historyPanel()).toBeNull();
+  });
+
+  it("supports keyboard and swipe switching on DisplayTabBar while ignoring [data-no-tab-swipe='true']", async () => {
+    window.history.replaceState(null, "", "/orders?type=spot&view=buyer");
+    await render("visit-swipe", buyerFilters);
+
+    const activeTabLabel = () =>
+      container
+        .querySelector('[role="tab"][aria-selected="true"]')
+        ?.textContent?.trim();
+
+    expect(activeTabLabel()).toBe("现货");
+
+    // Keyboard navigation on DisplayTabBar
+    const spotTab = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((el) => el.textContent === "现货")!;
+    await act(async () => {
+      spotTab.focus();
+      spotTab.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" }),
+      );
+    });
+    expect(activeTabLabel()).toBe("跑腿");
+
+    const errandTab = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((el) => el.textContent === "跑腿")!;
+    await act(async () => {
+      errandTab.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "End" }),
+      );
+    });
+    expect(activeTabLabel()).toBe("Pocket");
+
+    const pocketTabEl = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((el) => el.textContent === "Pocket")!;
+    await act(async () => {
+      pocketTabEl.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "Home" }),
+      );
+    });
+    expect(activeTabLabel()).toBe("现货");
+
+    const swipe = async (
+      target: Element,
+      start: { x: number; y: number },
+      end: { x: number; y: number },
+    ) => {
+      await act(async () => {
+        target.dispatchEvent(
+          new TouchEvent("touchstart", {
+            bubbles: true,
+            touches: [{ clientX: start.x, clientY: start.y } as Touch],
+          }),
+        );
+        target.dispatchEvent(
+          new TouchEvent("touchend", {
+            bubbles: true,
+            changedTouches: [{ clientX: end.x, clientY: end.y } as Touch],
+          }),
+        );
+      });
+    };
+
+    // Swiping on [data-no-tab-swipe="true"] (SegmentedControl & status filter bar) must NOT switch tabs
+    const segmented = container.querySelector('[data-slot="segmented-control"]')!;
+    await swipe(segmented, { x: 240, y: 120 }, { x: 100, y: 120 });
+    expect(activeTabLabel()).toBe("现货");
+
+    const statusBar = container.querySelector('[data-no-tab-swipe="true"]:not([data-slot="segmented-control"])')!;
+    await swipe(statusBar, { x: 240, y: 200 }, { x: 100, y: 200 });
+    expect(activeTabLabel()).toBe("现货");
+
+    // Swiping on root container switches tabs: 现货 -> 跑腿 -> Pocket -> 跑腿
+    const rootEl = container.firstElementChild!;
+    await swipe(rootEl, { x: 240, y: 300 }, { x: 100, y: 304 });
+    expect(activeTabLabel()).toBe("跑腿");
+
+    await swipe(rootEl, { x: 240, y: 300 }, { x: 100, y: 304 });
+    expect(activeTabLabel()).toBe("Pocket");
+
+    await swipe(rootEl, { x: 100, y: 300 }, { x: 240, y: 304 });
+    expect(activeTabLabel()).toBe("跑腿");
+  });
+
+  it("switches perspectives via SegmentedControl for spot and errand orders", async () => {
+    window.history.replaceState(null, "", "/orders?type=spot&view=buyer");
+    await render("visit-perspectives", buyerFilters);
+
+    const getRadios = (label: string) => {
+      const group = container.querySelector<HTMLElement>(
+        `[role="radiogroup"][aria-label="${label}"]`,
+      )!;
+      expect(group).not.toBeNull();
+      return Array.from(group.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    };
+
+    let radios = getRadios("订单视角");
+    expect(radios.map((r) => r.textContent)).toEqual(["我购买的", "我售出的"]);
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+
+    await act(async () => radios[1]!.click());
+    expect(radios[1]!.getAttribute("aria-checked")).toBe("true");
+    expect(new URLSearchParams(window.location.search).get("view")).toBe("seller");
+
+    // Switch to errand tab and verify SegmentedControl perspective options + keyboard nav
+    const errandTab = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((el) => el.textContent === "跑腿")!;
+    await act(async () => errandTab.click());
+
+    radios = getRadios("订单视角");
+    expect(radios.map((r) => r.textContent)).toEqual(["我的拼单", "团长任务"]);
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+
+    await act(async () => {
+      radios[0]!.focus();
+      radios[0]!.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" }),
+      );
+    });
+    expect(radios[1]!.getAttribute("aria-checked")).toBe("true");
+    expect(new URLSearchParams(window.location.search).get("view")).toBe("captain");
     expect(container.textContent).toContain(task.storeName);
   });
 });

@@ -174,9 +174,9 @@ function PocketListContent({
               <Link
                 key={pocket.id}
                 href={`/pocket/${pocket.id}`}
-                className="group block min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="group block min-w-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <Card className="min-w-0 overflow-hidden rounded-lg transition-colors group-hover:border-primary/40 group-active:border-primary/40 motion-reduce:transition-none">
+                <Card className="min-w-0 overflow-hidden rounded-2xl border-border/60 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors group-hover:border-primary/40 group-active:border-primary/40 group-active:bg-accent/25 motion-reduce:transition-none">
                   <CardHeader className="gap-2 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <CardTitle className="line-clamp-2 min-w-0 flex-1 text-base leading-6">
@@ -212,7 +212,7 @@ function PocketListContent({
                       ) : null}
                     </div>
                   </CardHeader>
-                  <CardFooter className="min-w-0 justify-between gap-3 border-t bg-muted/30 px-4 py-3">
+                  <CardFooter className="mx-4 min-w-0 justify-between gap-3 border-t border-border/50 bg-transparent px-0 py-2.5">
                     <span className="text-sm tabular-nums text-muted-foreground">
                       {pocket.participantCount} 人参与
                     </span>

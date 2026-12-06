@@ -45,7 +45,7 @@ export function SearchInput({
     <InputGroup
       className={cn(
         "rounded-full border-border/80 bg-card shadow-xs transition-[border-color,box-shadow] focus-within:border-ring",
-        size === "sm" ? "h-9" : "h-10 md:h-9",
+        size === "sm" ? "h-9" : "h-11 md:h-9",
         containerClassName,
       )}
     >

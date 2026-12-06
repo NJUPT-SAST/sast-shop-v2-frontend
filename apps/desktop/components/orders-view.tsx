@@ -54,7 +54,12 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import { useInfinitePage } from "@workspace/ui/hooks/use-infinite-page";
-import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
+import {
+  DisplayTabBar,
+  DisplayTabPanel,
+  type DisplayTabOption,
+} from "@workspace/ui/components/display-tabs";
+import { SegmentedControl } from "@workspace/ui/components/segmented-control";
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -103,6 +108,9 @@ type RenderableOrder = {
   lifecycleRound?: string;
   isExpired: boolean;
 };
+
+const DESKTOP_ORDER_TABS: readonly DisplayTabOption<OrderType>[] =
+  orderTypeOptions;
 
 const orderDateFormatter = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai",
@@ -692,40 +700,16 @@ export function OrdersView({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">订单</h1>
-        <p className="text-sm text-muted-foreground">
-          {hasError ? "当前视角暂不可用" : `共 ${filtered.length} 笔`}
-        </p>
-      </section>
+      <h1 className="sr-only">订单</h1>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Tabs
-            value={filters.type}
-            onValueChange={(value) => update({ type: value as OrderType })}
-          >
-            <TabsList aria-label="订单类型">
-              {orderTypeOptions.map((option) => (
-                <TabsTrigger key={option.value} value={option.value}>
-                  {option.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          <Tabs
-            value={filters.view}
-            onValueChange={(value) => update({ view: value as OrderView })}
-          >
-            <TabsList aria-label="订单查看身份">
-              {getViewOptions(filters.type).map((option) => (
-                <TabsTrigger key={option.value} value={option.value}>
-                  {option.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
+      <section className="flex flex-wrap items-center justify-between gap-4">
+        <DisplayTabBar
+          items={DESKTOP_ORDER_TABS}
+          value={filters.type}
+          onValueChange={(type) => update({ type })}
+          ariaLabel="订单类型"
+          variant="desktop"
+        />
         <search className="w-full max-w-sm">
           <SearchInput
             value={filters.query}
@@ -745,150 +729,172 @@ export function OrdersView({
             aria-label="搜索订单"
           />
         </search>
-      </div>
+      </section>
 
-      <ToggleGroup
-        type="single"
-        value={filters.status}
-        variant="outline"
-        size="sm"
-        selectionVariant="primary"
-        aria-label="订单状态"
-        className="flex flex-wrap justify-start"
-        onValueChange={(value) => {
-          if (value) update({ status: value as OrderStatus });
-        }}
+      <DisplayTabPanel
+        value={filters.type}
+        items={DESKTOP_ORDER_TABS}
+        className="gap-5"
       >
-        {getStatusOptions(filters.type, filters.view).map((option) => (
-          <ToggleGroupItem
-            key={option.value}
-            value={option.value}
-            className="h-8 min-w-0 rounded-full px-3 text-xs md:min-w-0"
-          >
-            {option.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl
+            ariaLabel="订单查看身份"
+            size="sm"
+            value={filters.view}
+            options={getViewOptions(filters.type)}
+            onValueChange={(view) => update({ view })}
+            className="min-w-[13rem]"
+          />
+          <p className="text-sm tabular-nums text-muted-foreground">
+            {activeError
+              ? "当前视角暂不可用"
+              : `共 ${displayedOrders.length} 笔`}
+          </p>
+        </div>
 
-      {cancelLockActive &&
-      filters.type === "errand" &&
-      filters.view === "participant" ? (
-        <Alert>
-          <AlertTitle>
-            {verifiedCancelledDemandId === lockedCancelDemandId
-              ? "需求已撤回"
-              : "撤回结果待核实"}
-          </AlertTitle>
-          <AlertDescription>
-            {verifiedCancelledDemandId === lockedCancelDemandId
-              ? "正在更新订单列表。"
-              : "请核实需求状态，避免重复撤回。"}
-          </AlertDescription>
-          {verifiedCancelledDemandId !== lockedCancelDemandId ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2"
-              disabled={checkingCancel}
-              onClick={() => void verifyCancelDemand()}
-            >
-              {checkingCancel ? "正在核实…" : "重新核实"}
-            </Button>
-          ) : null}
-        </Alert>
-      ) : null}
-
-      {activeLoading ? (
-        <OrderLoadingSkeletons
-          label={isServerSearchActive ? "正在搜索订单" : "正在加载该视角订单"}
-        />
-      ) : activeError ? (
-        <LoadFailure
-          title={isServerSearchActive ? "订单搜索失败" : "该视角订单加载失败"}
-          description="请稍后重新加载。"
-          onRetry={() => {
-            if (isServerSearchActive) void searchResource.refresh();
-            else if (onRetry) onRetry();
-            else router.refresh();
+        <ToggleGroup
+          type="single"
+          value={filters.status}
+          variant="outline"
+          size="sm"
+          selectionVariant="primary"
+          aria-label="订单状态"
+          className="flex flex-wrap justify-start"
+          onValueChange={(value) => {
+            if (value) update({ status: value as OrderStatus });
           }}
-        />
-      ) : displayedOrders.length === 0 &&
-        !activeFeed.loadingMore &&
-        !activeFeed.hasMore ? (
-        <Empty
-          icon={<RiFileList3Line className="size-5" />}
-          title="没有符合条件的订单"
-        />
-      ) : displayedOrders.length > 0 ? (
-        <section className="grid min-w-0 gap-3">
-          {displayedOrders.map((order) => (
-            <OrderItem
-              key={order.id}
-              order={
-                order.cancelDemandId === lockedCancelDemandId
-                  ? { ...order, modifyHref: null }
-                  : order
-              }
-              onCancelDemand={
-                order.cancelDemandId &&
-                order.cancelDemandId !== lockedCancelDemandId
-                  ? () => {
-                      cancelRound.current = order.lifecycleRound ?? "1";
-                      setCancelDemandId(order.cancelDemandId!);
-                    }
-                  : undefined
-              }
-            />
+        >
+          {getStatusOptions(filters.type, filters.view).map((option) => (
+            <ToggleGroupItem
+              key={option.value}
+              value={option.value}
+              className="h-8 min-w-0 rounded-full px-3 text-xs md:min-w-0"
+            >
+              {option.label}
+            </ToggleGroupItem>
           ))}
-        </section>
-      ) : null}
+        </ToggleGroup>
 
-      {!activeError && !activeLoading ? (
-        <InfiniteListStatus
-          hasMore={activeFeed.hasMore}
-          loading={activeFeed.loadingMore}
-          error={activeFeed.loadMoreError}
-          hasItems={displayedOrders.length > 0}
-          showEndMessage={activeFeed.currentPage > 1}
-          onLoadMore={() => void activeFeed.loadMore()}
-          loadingFallback={<OrderLoadingSkeletons />}
-        />
-      ) : null}
+        {cancelLockActive &&
+        filters.type === "errand" &&
+        filters.view === "participant" ? (
+          <Alert>
+            <AlertTitle>
+              {verifiedCancelledDemandId === lockedCancelDemandId
+                ? "需求已撤回"
+                : "撤回结果待核实"}
+            </AlertTitle>
+            <AlertDescription>
+              {verifiedCancelledDemandId === lockedCancelDemandId
+                ? "正在更新订单列表。"
+                : "请核实需求状态，避免重复撤回。"}
+            </AlertDescription>
+            {verifiedCancelledDemandId !== lockedCancelDemandId ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                disabled={checkingCancel}
+                onClick={() => void verifyCancelDemand()}
+              >
+                {checkingCancel ? "正在核实…" : "重新核实"}
+              </Button>
+            ) : null}
+          </Alert>
+        ) : null}
 
-      <Dialog
-        open={cancelDemandId !== null}
-        onOpenChange={(open) =>
-          !cancellingRef.current && !open && setCancelDemandId(null)
-        }
-      >
-        <DialogContent showCloseButton={!cancelling}>
-          <DialogHeader>
-            <DialogTitle>撤回跑腿需求？</DialogTitle>
-            <DialogDescription>
-              撤回后该需求将从跑腿大厅移除，团长将无法接单。此操作不可撤销。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={cancelling}
-              onClick={() => !cancellingRef.current && setCancelDemandId(null)}
-            >
-              保留需求
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={cancelling}
-              onClick={() => void confirmCancelDemand()}
-            >
-              {cancelling ? <Spinner data-icon="inline-start" /> : null}
-              {cancelling ? "正在撤回…" : "撤回需求"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        {activeLoading ? (
+          <OrderLoadingSkeletons
+            label={isServerSearchActive ? "正在搜索订单" : "正在加载该视角订单"}
+          />
+        ) : activeError ? (
+          <LoadFailure
+            title={isServerSearchActive ? "订单搜索失败" : "该视角订单加载失败"}
+            description="请稍后重新加载。"
+            onRetry={() => {
+              if (isServerSearchActive) void searchResource.refresh();
+              else if (onRetry) onRetry();
+              else router.refresh();
+            }}
+          />
+        ) : displayedOrders.length === 0 &&
+          !activeFeed.loadingMore &&
+          !activeFeed.hasMore ? (
+          <Empty
+            icon={<RiFileList3Line className="size-5" />}
+            title="没有符合条件的订单"
+          />
+        ) : displayedOrders.length > 0 ? (
+          <section className="grid min-w-0 gap-3">
+            {displayedOrders.map((order) => (
+              <OrderItem
+                key={order.id}
+                order={
+                  order.cancelDemandId === lockedCancelDemandId
+                    ? { ...order, modifyHref: null }
+                    : order
+                }
+                onCancelDemand={
+                  order.cancelDemandId &&
+                  order.cancelDemandId !== lockedCancelDemandId
+                    ? () => {
+                        cancelRound.current = order.lifecycleRound ?? "1";
+                        setCancelDemandId(order.cancelDemandId!);
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </section>
+        ) : null}
+
+        {!activeError && !activeLoading ? (
+          <InfiniteListStatus
+            hasMore={activeFeed.hasMore}
+            loading={activeFeed.loadingMore}
+            error={activeFeed.loadMoreError}
+            hasItems={displayedOrders.length > 0}
+            showEndMessage={activeFeed.currentPage > 1}
+            onLoadMore={() => void activeFeed.loadMore()}
+            loadingFallback={<OrderLoadingSkeletons />}
+          />
+        ) : null}
+
+        <Dialog
+          open={cancelDemandId !== null}
+          onOpenChange={(open) =>
+            !cancellingRef.current && !open && setCancelDemandId(null)
+          }
+        >
+          <DialogContent showCloseButton={!cancelling}>
+            <DialogHeader>
+              <DialogTitle>撤回跑腿需求？</DialogTitle>
+              <DialogDescription>
+                撤回后该需求将从跑腿大厅移除，团长将无法接单。此操作不可撤销。
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={cancelling}
+                onClick={() => !cancellingRef.current && setCancelDemandId(null)}
+              >
+                保留需求
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={cancelling}
+                onClick={() => void confirmCancelDemand()}
+              >
+                {cancelling ? <Spinner data-icon="inline-start" /> : null}
+                {cancelling ? "正在撤回…" : "撤回需求"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </DisplayTabPanel>
     </div>
   );
 }
@@ -937,7 +943,7 @@ function OrderItem({
   const content = (
     <Item
       variant="outline"
-      className="min-w-0 p-4 transition-colors hover:bg-muted/40"
+      className="min-w-0 rounded-2xl border-border/60 bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,box-shadow,background-color] hover:border-primary/35 hover:shadow-sm"
     >
       <OrderThumbnails order={order} />
       <ItemContent className="min-w-0">
@@ -966,14 +972,15 @@ function OrderItem({
         </ItemDescription>
       </ItemContent>
       <div className="flex min-w-0 shrink-0 flex-col items-end gap-1.5 text-right sm:flex-row sm:items-center sm:gap-5">
-        {order.summary ? (
+        {order.summary &&
+        (order.unitPriceCents === null || order.quantity === null) ? (
           <span className="max-w-44 truncate text-sm text-muted-foreground">
             {order.summary}
           </span>
         ) : null}
         <div className="flex min-w-0 flex-col items-end gap-1.5">
           {order.amount !== null ? (
-            <span className="truncate font-semibold tabular-nums">
+            <span className="truncate text-lg font-bold tabular-nums text-primary">
               {formatPrice(order.amount)}
             </span>
           ) : null}
@@ -1016,7 +1023,7 @@ function OrderItem({
         </ItemActions>
       ) : order.href ? (
         <ItemActions>
-          <RiArrowRightSLine className="size-5 text-muted-foreground" />
+          <RiArrowRightSLine className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none" />
         </ItemActions>
       ) : null}
     </Item>
@@ -1029,7 +1036,7 @@ function OrderItem({
     <Link
       href={order.href}
       prefetch={false}
-      className="block min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group block min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       {content}
     </Link>

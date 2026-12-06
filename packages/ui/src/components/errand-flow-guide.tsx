@@ -31,7 +31,7 @@ export function ErrandFlowGuide({ className }: { className?: string }) {
     <>
       <div
         className={cn(
-          "flex flex-col gap-2.5 rounded-xl bg-secondary/55 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-3.5 sm:py-2.5",
+          "flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-card/85 px-3.5 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:flex-row sm:items-center sm:gap-3.5 sm:py-2.5",
           className,
         )}
       >
@@ -64,12 +64,12 @@ export function ErrandFlowGuide({ className }: { className?: string }) {
               {index < FLOW_STEPS.length - 1 ? (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-2.5 left-[calc(50%+14px)] right-[calc(-50%+14px)] h-px bg-primary/25 sm:hidden"
+                  className="pointer-events-none absolute top-2.5 left-[calc(50%+14px)] right-[calc(-50%+14px)] h-px bg-border sm:hidden"
                 />
               ) : null}
               <span
                 aria-hidden="true"
-                className="relative z-10 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-[11px] font-semibold tabular-nums text-primary"
+                className="relative z-10 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold tabular-nums text-primary ring-1 ring-primary/15"
               >
                 {item.step}
               </span>

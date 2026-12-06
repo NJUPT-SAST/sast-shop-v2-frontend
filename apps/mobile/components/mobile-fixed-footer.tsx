@@ -42,6 +42,7 @@ export function MobileFixedFooter({
   const footer = (
     <footer
       ref={footerRef}
+      data-translucent="background"
       hidden={isKeyboardOpen}
       className={cn(
         "fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:left-1/2 md:right-auto md:w-full md:max-w-5xl md:-translate-x-1/2 md:rounded-t-lg md:border",

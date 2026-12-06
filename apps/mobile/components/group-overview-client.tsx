@@ -78,14 +78,14 @@ export function GroupOverviewClient({
   return (
     <div className="flex flex-1 flex-col pt-4 pb-6">
       <section className="mb-5 flex flex-col gap-3">
-        <h1 className="text-xl font-semibold leading-7 md:text-2xl">团购</h1>
+        <h1 className="text-2xl font-bold leading-8 tracking-tight">团购</h1>
         <ErrandFlowGuide />
         <div className="grid grid-cols-2 gap-2.5">
           <Link
             href="/group/errand"
             className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <Card className="flex h-full items-center gap-2.5 rounded-2xl border-primary/15 bg-section-highlight px-3 py-3 text-section-highlight-foreground shadow-none">
+            <Card className="flex h-full items-center gap-2.5 rounded-2xl border-primary/15 bg-section-highlight px-3 py-3 text-section-highlight-foreground shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors active:opacity-85">
               <BrandIllustration name="errand" size={36} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                 跑腿大厅
@@ -100,7 +100,7 @@ export function GroupOverviewClient({
             href="/group/templates"
             className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <Card className="flex h-full items-center gap-2.5 rounded-2xl px-3 py-3 shadow-none">
+            <Card className="flex h-full items-center gap-2.5 rounded-2xl border-border/60 px-3 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors hover:border-primary/30 active:bg-accent/30">
               <BrandIllustration name="template" size={36} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                 商品模板
@@ -118,7 +118,7 @@ export function GroupOverviewClient({
         <CollapsibleContent>
           <section className="flex flex-col gap-3 pb-8">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="min-w-0 text-xl font-semibold leading-7 md:text-2xl">
+              <h2 className="min-w-0 text-[17px] font-semibold leading-6 tracking-tight">
                 进行中的任务
               </h2>
               {tasks.length > 0 ? (
@@ -163,7 +163,7 @@ export function GroupOverviewClient({
 
       <section className="mb-8 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="min-w-0 text-xl font-semibold leading-7 md:text-2xl">
+          <h2 className="min-w-0 text-[17px] font-semibold leading-6 tracking-tight">
             店铺拼单
           </h2>
           <StoreCreateDialog
@@ -247,7 +247,7 @@ export function GroupOverviewClient({
 
 function StoreCard({ store }: { store: Store }) {
   return (
-    <Card className="flex items-center gap-3.5 overflow-hidden rounded-2xl p-3.5 transition-colors hover:border-primary/30 active:bg-accent/30">
+    <Card className="flex items-center gap-3.5 overflow-hidden rounded-2xl border-border/60 p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors hover:border-primary/30 active:bg-accent/30">
       {store.logoUrl ? (
         <ManagedImage
           src={store.logoUrl}

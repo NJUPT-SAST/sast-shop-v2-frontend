@@ -22,7 +22,7 @@ export function createAuthErrorResponse({
   <meta name="color-scheme" content="light dark">
   <title>${escapeHtml(title)}</title>
   <style>
-    :root { color-scheme: light dark; --background: #f6f3ef; --foreground: #1d1d1f; --card: #fff; --border: #e3dcd4; --muted-foreground: #6e6e73; --primary: #c9431f; --primary-foreground: #fff; }
+    :root { color-scheme: light dark; --background: #f6f3ef; --foreground: #1d1d1f; --card: #fff; --border: #e3dcd4; --muted-foreground: #636368; --primary: #c23d1a; --primary-foreground: #fff; }
     @media (prefers-color-scheme: dark) {
       :root { --background: #111114; --foreground: #f5f5f7; --card: #1b1b20; --border: #303038; --muted-foreground: #a1a1aa; --primary: #ff9a78; --primary-foreground: #2b1008; }
     }

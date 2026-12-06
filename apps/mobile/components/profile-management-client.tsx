@@ -26,7 +26,7 @@ export function ProfileManagementClient({
       <div
         role="group"
         aria-label="常用功能"
-        className="grid grid-cols-4 gap-1 rounded-xl border bg-card p-2"
+        className="grid grid-cols-4 gap-1 rounded-2xl border border-border/60 bg-card p-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
       >
         <ProfileTileLink
           title="我的上架"
@@ -50,7 +50,7 @@ export function ProfileManagementClient({
         />
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div role="group" aria-label="支付设置">
           <ProfileMenuButton
             title="默认支付方式"
@@ -58,7 +58,7 @@ export function ProfileManagementClient({
             onClick={openPaymentPreferenceDialog}
           />
         </div>
-        <Separator />
+        <Separator className="ml-16 w-auto bg-border/60" />
         <div role="group" aria-label="协议与帮助">
           <ProfileMenuButton
             title="交易协议"
@@ -132,7 +132,7 @@ function ProfileMenuLink({
     <Button
       variant="ghost"
       size="lg"
-      className="h-auto min-h-16 w-full justify-start gap-4 rounded-none px-4 py-3"
+      className="h-auto min-h-14 w-full justify-start gap-4 rounded-none px-4 py-2.5"
       asChild
     >
       <a
@@ -175,7 +175,7 @@ function ProfileMenuButton({
       type="button"
       variant="ghost"
       size="lg"
-      className="h-auto min-h-16 w-full justify-start gap-4 rounded-none px-4 py-3"
+      className="h-auto min-h-14 w-full justify-start gap-4 rounded-none px-4 py-2.5"
       onClick={onClick}
     >
       <span className="flex size-10 shrink-0 items-center justify-center">

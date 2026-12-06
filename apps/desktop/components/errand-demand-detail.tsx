@@ -223,7 +223,10 @@ function ErrandDemandDetailContent({
         ))}
       </section>
 
-      <Card className="sticky bottom-4 z-10 border-primary/20 bg-card/95 shadow-lg backdrop-blur-xl">
+      <Card
+        data-translucent="card"
+        className="sticky bottom-4 z-10 border-primary/20 bg-card/95 shadow-lg backdrop-blur-xl"
+      >
         <CardContent className="flex min-w-0 flex-wrap items-center justify-between gap-4 p-4">
           <div className="min-w-0">
             <p className="text-sm tabular-nums text-muted-foreground">

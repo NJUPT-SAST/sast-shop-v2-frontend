@@ -133,7 +133,7 @@ export function MobilePublishEntry() {
           ref={triggerRef}
           type="button"
           size="icon-touch"
-          className="-mt-8 size-14 rounded-full shadow-xl shadow-foreground/15 ring-1 ring-border/60"
+          className="-mt-7 size-14 rounded-full shadow-lg shadow-primary/25 ring-4 ring-background transition-transform active:scale-95 motion-reduce:transform-none"
           aria-label="发布"
         >
           <RiAddLine className="size-6" aria-hidden="true" />

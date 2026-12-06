@@ -36,7 +36,7 @@ export function ProfilePageClient({
 
   return (
     <div className="flex flex-1 flex-col gap-6 pt-4 pb-6">
-      <h1 className="text-xl font-semibold md:text-2xl">我的</h1>
+      <h1 className="text-2xl font-bold leading-8 tracking-tight">我的</h1>
 
       {resource.error ? (
         <LoadFailure
@@ -58,7 +58,7 @@ export function ProfilePageClient({
         </div>
       ) : user ? (
         <div className="flex items-center gap-3 px-1">
-          <Avatar className="size-12">
+          <Avatar className="size-12 ring-2 ring-card shadow-xs">
             <AvatarImage src={user.avatarUrl} alt={user.name} />
             <AvatarFallback className="text-lg font-semibold">
               {user.name.slice(0, 1)}

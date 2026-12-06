@@ -37,6 +37,7 @@ export function MobileHeader() {
   return (
     <header
       ref={headerRef}
+      data-translucent="background"
       className="sticky top-0 z-20 border-b border-border/80 bg-background/90 backdrop-blur-xl"
     >
       <div className="mx-auto grid min-h-13 w-full max-w-5xl grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center gap-2 px-2 sm:px-4 md:px-6 has-[[data-slot=mobile-header-action]:not(:empty)]:grid-cols-[6.5rem_minmax(0,1fr)_6.5rem]">

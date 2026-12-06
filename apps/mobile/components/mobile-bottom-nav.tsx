@@ -64,8 +64,9 @@ export function MobileBottomNav({ hidden = false }: { hidden?: boolean }) {
   return (
     <nav
       aria-label="主导航"
+      data-translucent="card"
       hidden={hidden}
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-border/80 bg-card pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-card/88 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
     >
       <div className="mx-auto flex h-16 w-full max-w-md items-center justify-around px-2">
         {navItems.slice(0, 2).map((item) => (
@@ -121,11 +122,18 @@ function NavLink({
       aria-current={isActive ? "page" : undefined}
       onClick={(event) => onNavClick(event, item.id, isActive)}
       className={cn(
-        "flex min-w-14 flex-col items-center justify-center gap-1 rounded-md px-3 py-1.5 text-xs transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex min-w-14 flex-col items-center justify-center gap-1 rounded-md px-3 py-1.5 text-xs transition-colors active:opacity-75 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isActive ? "font-medium text-primary" : "text-muted-foreground",
       )}
     >
-      <Icon className="size-6" />
+      <span
+        className={cn(
+          "flex items-center justify-center rounded-full px-3 py-0.5 transition-colors motion-reduce:transition-none",
+          isActive && "bg-primary/10",
+        )}
+      >
+        <Icon className="size-6" />
+      </span>
       <span>{item.label}</span>
     </Link>
   );

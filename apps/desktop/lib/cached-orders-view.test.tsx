@@ -342,4 +342,169 @@ describe("cached orders list", () => {
     expect(container.querySelector('a[href*="editDemandId"]')).toBeNull();
     expect(cancelErrandDemand).toHaveBeenCalledTimes(1);
   });
+
+  it("switches order types with DisplayTabBar click and keyboard navigation", async () => {
+    const spotBuyerOrder = {
+      id: "9001",
+      orderNo: "SPOT-9001",
+      store: { id: "3001", name: "小卖部", address: "", logoUrl: "" },
+      productTitle: "测试现货商品",
+      productDescription: "",
+      productImageUrl: "",
+      quantity: 1,
+      unitPriceCents: 300,
+      totalAmountCents: 300,
+      billId: "9101",
+      seller: null,
+      status: "pending_payment",
+      createdAt: "2026-10-05T08:00:00Z",
+      paidAt: null,
+      completedAt: null,
+      cancelledAt: null,
+      bill: null,
+    };
+    listSpotOrdersPage.mockImplementation(async ({ perspective }) =>
+      perspective === "purchaser" ? page([spotBuyerOrder]) : page(),
+    );
+    window.history.replaceState(null, "", "/orders?type=spot&view=buyer");
+    await render("visit-1", buyerFilters);
+
+    const tablist = container.querySelector('[role="tablist"][aria-label="订单类型"]');
+    expect(tablist).not.toBeNull();
+    const getTab = (label: string) =>
+      Array.from(
+        tablist!.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+      ).find((tab) => tab.textContent?.trim() === label)!;
+
+    const spotTab = getTab("现货");
+    const errandTab = getTab("跑腿");
+    expect(spotTab.getAttribute("aria-selected")).toBe("true");
+    expect(spotTab.tabIndex).toBe(0);
+    expect(errandTab.getAttribute("aria-selected")).toBe("false");
+    expect(errandTab.tabIndex).toBe(-1);
+    expect(container.textContent).toContain("测试现货商品");
+    expect(container.textContent).toContain("共 1 笔");
+
+    await act(async () => errandTab.click());
+    expect(errandTab.getAttribute("aria-selected")).toBe("true");
+    expect(spotTab.getAttribute("aria-selected")).toBe("false");
+    expect(window.location.search).toContain("type=errand");
+    expect(container.textContent).toContain("我的拼单");
+    expect(container.textContent).toContain("团长任务");
+
+    await act(async () => spotTab.click());
+    expect(spotTab.getAttribute("aria-selected")).toBe("true");
+    expect(window.location.search).not.toContain("type=errand");
+    expect(container.textContent).toContain("我购买的");
+    expect(container.textContent).toContain("我售出的");
+
+    await act(async () => {
+      spotTab.focus();
+      spotTab.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+    });
+    expect(errandTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(errandTab);
+    expect(window.location.search).toContain("type=errand");
+
+    await act(async () => {
+      errandTab.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
+      );
+    });
+    expect(spotTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(spotTab);
+    expect(window.location.search).not.toContain("type=errand");
+  });
+
+  it("switches perspectives with SegmentedControl for spot and errand orders", async () => {
+    const spotBuyerOrder = {
+      id: "9001",
+      orderNo: "SPOT-9001",
+      store: { id: "3001", name: "小卖部", address: "", logoUrl: "" },
+      productTitle: "买家现货商品",
+      productDescription: "",
+      productImageUrl: "",
+      quantity: 1,
+      unitPriceCents: 300,
+      totalAmountCents: 300,
+      billId: "9101",
+      seller: null,
+      status: "pending_payment",
+      createdAt: "2026-10-05T08:00:00Z",
+      paidAt: null,
+      completedAt: null,
+      cancelledAt: null,
+      bill: null,
+    };
+    const spotSellerOrder = {
+      ...spotBuyerOrder,
+      id: "9002",
+      orderNo: "SPOT-9002",
+      productTitle: "卖家现货商品",
+    };
+    const participantDemand = {
+      id: "8002",
+      storeId: "3001",
+      createdAt: "2026-10-05T08:00:00Z",
+      store: { id: "3001", name: "拼单店铺", address: "", logoUrl: "" },
+      status: "open",
+      productTemplates: [],
+      totalOriginAmountCents: 500,
+      totalActualAmountCents: null,
+      totalServiceFeeCents: 50,
+      productTotalCount: 1,
+    };
+    listSpotOrdersPage.mockImplementation(async ({ perspective }) =>
+      perspective === "seller" ? page([spotSellerOrder]) : page([spotBuyerOrder]),
+    );
+    listBuyerErrandOrdersPage.mockResolvedValue(page([participantDemand]));
+
+    window.history.replaceState(null, "", "/orders?type=spot&view=buyer");
+    await render("visit-1", buyerFilters);
+
+    const getRadio = (label: string) => {
+      const group = container.querySelector(
+        '[role="radiogroup"][aria-label="订单查看身份"]',
+      );
+      expect(group).not.toBeNull();
+      return Array.from(
+        group!.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+      ).find((radio) => radio.textContent?.trim() === label)!;
+    };
+
+    expect(getRadio("我购买的").getAttribute("aria-checked")).toBe("true");
+    expect(container.textContent).toContain("买家现货商品");
+
+    await act(async () => getRadio("我售出的").click());
+    expect(getRadio("我售出的").getAttribute("aria-checked")).toBe("true");
+    expect(getRadio("我购买的").getAttribute("aria-checked")).toBe("false");
+    expect(window.location.search).toContain("view=seller");
+    expect(container.textContent).toContain("卖家现货商品");
+    expect(container.textContent).not.toContain("买家现货商品");
+
+    await act(async () => getRadio("我购买的").click());
+    expect(getRadio("我购买的").getAttribute("aria-checked")).toBe("true");
+    expect(container.textContent).toContain("买家现货商品");
+
+    const errandTab = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.trim() === "跑腿")!;
+    await act(async () => errandTab.click());
+
+    expect(getRadio("我的拼单").getAttribute("aria-checked")).toBe("true");
+    expect(container.textContent).toContain("拼单店铺");
+
+    await act(async () => getRadio("团长任务").click());
+    expect(getRadio("团长任务").getAttribute("aria-checked")).toBe("true");
+    expect(getRadio("我的拼单").getAttribute("aria-checked")).toBe("false");
+    expect(window.location.search).toContain("view=captain");
+    expect(container.textContent).toContain(task.storeName);
+    expect(container.textContent).not.toContain("拼单店铺");
+
+    await act(async () => getRadio("我的拼单").click());
+    expect(getRadio("我的拼单").getAttribute("aria-checked")).toBe("true");
+    expect(container.textContent).toContain("拼单店铺");
+  });
 });

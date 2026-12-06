@@ -12,11 +12,17 @@ export function CachedSpotMarketplace({
   connectBaseUrl,
   authRequired = false,
   refreshKey,
+  query,
+  onQueryChange,
+  onCommitSearch,
 }: {
   dataSource: DataSource;
   connectBaseUrl: string;
   authRequired?: boolean;
   refreshKey?: string;
+  query?: string;
+  onQueryChange?: (query: string) => void;
+  onCommitSearch?: (term: string) => void;
 }) {
   const { data, error, refresh } = useCachedResource({
     cacheKey: JSON.stringify(["mobile:shop", dataSource, connectBaseUrl]),
@@ -47,12 +53,14 @@ export function CachedSpotMarketplace({
         role="status"
         aria-label="正在加载商品"
       >
-        <div
-          aria-hidden="true"
-          className="-mx-4 -mt-1 bg-background/92 px-4 py-2 md:-mx-6 md:px-6"
-        >
-          <Skeleton className="h-10 w-full rounded-full md:h-9" />
-        </div>
+        {query === undefined ? (
+          <div
+            aria-hidden="true"
+            className="-mx-4 -mt-1 bg-background/92 px-4 py-2 md:-mx-6 md:px-6"
+          >
+            <Skeleton className="h-10 w-full rounded-full md:h-9" />
+          </div>
+        ) : null}
         <div
           aria-hidden="true"
           className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4"
@@ -86,6 +94,9 @@ export function CachedSpotMarketplace({
         initialPage={data}
         currentUserId={currentUserResource.data?.id ?? null}
         error={null}
+        query={query}
+        onQueryChange={onQueryChange}
+        onCommitSearch={onCommitSearch}
       />
       {error ? (
         <LoadFailure

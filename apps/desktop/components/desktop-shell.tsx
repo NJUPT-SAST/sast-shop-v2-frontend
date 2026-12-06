@@ -37,8 +37,8 @@ export function DesktopShell({ children }: { children: ReactNode }) {
         }
       >
         {!isStoreProductRoute ? (
-          <aside className="flex min-h-0 flex-col border-r border-border bg-card">
-            <div className="flex min-h-16 shrink-0 items-center justify-center border-b border-border lg:justify-start lg:px-5">
+          <aside className="flex min-h-0 flex-col border-r border-border/70 bg-card">
+            <div className="flex min-h-16 shrink-0 items-center justify-center border-b border-border/70 lg:justify-start lg:px-5">
               <Link
                 href="/"
                 aria-label="SAST 商城"

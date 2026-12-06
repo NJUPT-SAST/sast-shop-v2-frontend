@@ -361,7 +361,7 @@ function ParticipantAvatars({ avatars }: { avatars: string[] }) {
         </Avatar>
       ))}
       {avatars.length > 3 ? (
-        <span className="flex size-7 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-medium tabular-nums text-muted-foreground">
+        <span className="flex size-7 items-center justify-center rounded-full border-2 border-card bg-muted text-[11px] font-medium tabular-nums text-muted-foreground">
           +{avatars.length - 3}
         </span>
       ) : null}

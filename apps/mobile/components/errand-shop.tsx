@@ -749,7 +749,10 @@ export function ErrandShop({
               ref={stickySubBarRef}
               className="sticky-subcategory-bar sticky top-14 z-20 -mx-3 -mt-3 md:top-13"
             >
-              <div className="sticky-subcategory-bar-inner border-b border-border/60 bg-background/95 px-3 py-2 backdrop-blur-md transition-[border-color,box-shadow]">
+              <div
+                data-translucent="background"
+                className="sticky-subcategory-bar-inner border-b border-border/60 bg-background/95 px-3 py-2 backdrop-blur-md transition-[border-color,box-shadow]"
+              >
                 {activeChildren.length > 0 ? (
                   <div
                     key={activeRootId ?? "none"}

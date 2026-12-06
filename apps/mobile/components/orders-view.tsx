@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type MouseEvent,
+  type TouchEvent,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BrandIllustration } from "./brand-illustration";
@@ -27,27 +28,27 @@ import { formatPrice } from "@sast-shop/domain";
 import Link from "@/components/mobile-link";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
+import { RiStore2Line } from "@remixicon/react";
 import {
   Card,
   CardContent,
-  CardFooter,
   CardHeader,
-  CardTitle,
 } from "@workspace/ui/components/card";
 import { Empty } from "@workspace/ui/components/empty";
+import { ExpandableSearch } from "@workspace/ui/components/expandable-search";
 import { InfiniteListStatus } from "@/components/infinite-list-status";
 import { LoadFailure } from "@/components/load-failure";
-import { SearchInput } from "@workspace/ui/components/search-input";
-import { StickySearchBar } from "@/components/sticky-search-bar";
+import { useMobileScrollAtTop } from "@/components/mobile-scroll-context";
+import { cn } from "@workspace/ui/lib/utils";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@workspace/ui/components/select";
-import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
+  DisplayTabBar,
+  DisplayTabPanel,
+  type DisplayTabOption,
+} from "@workspace/ui/components/display-tabs";
+import {
+  SegmentedControl,
+  type SegmentedControlOption,
+} from "@workspace/ui/components/segmented-control";
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -57,6 +58,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { toast } from "sonner";
 import { useCachedResource } from "@workspace/ui/hooks/use-cached-resource";
 import { useInfinitePage } from "@workspace/ui/hooks/use-infinite-page";
+import { useSearchHistory } from "@workspace/ui/hooks/use-search-history";
 
 import { getBuyerErrandOrderAmountCents } from "@/lib/buyer-errand-order-detail";
 import { buildBuyerErrandOrderDetailHref } from "@/lib/buyer-errand-order-route";
@@ -68,7 +70,6 @@ import {
   getStatusOptions,
   getViewOptions,
   matchesOrderStatus,
-  orderTypeOptions,
   updateOrderFilterParams,
   type OrderFilters,
   type OrderStatus,
@@ -78,9 +79,48 @@ import {
   type RenderableOrderStatus,
 } from "@/lib/order-filters";
 import { buildSpotOrderDetailHref } from "@/lib/spot-order-route";
+import { resolveTabSwipe } from "@/lib/tab-swipe";
 import { ManagedImage } from "./managed-image";
 import { PocketList } from "./pocket/pocket-list";
 import { PocketProvider } from "./pocket/shared";
+
+type MobileOrderTab = OrderType | "pocket";
+
+const MOBILE_ORDER_TABS: readonly DisplayTabOption<MobileOrderTab>[] = [
+  { value: "spot", label: "现货" },
+  { value: "errand", label: "跑腿" },
+  { value: "pocket", label: "Pocket" },
+];
+
+const POCKET_PERSPECTIVE_OPTIONS: readonly SegmentedControlOption<
+  "owner" | "member"
+>[] = [
+  { value: "owner", label: "我发起的" },
+  { value: "member", label: "我参与的" },
+];
+
+const SWIPE_IGNORED_SELECTOR =
+  'input, textarea, select, [contenteditable="true"], [data-no-tab-swipe="true"]';
+
+function isHorizontallyScrollableAncestor(
+  target: EventTarget | null,
+  boundary: HTMLElement,
+): boolean {
+  let node = target instanceof Element ? target : null;
+  while (node && node !== boundary) {
+    if (
+      node instanceof HTMLElement &&
+      node.scrollWidth > node.clientWidth + 1
+    ) {
+      const overflowX = window.getComputedStyle(node).overflowX;
+      if (overflowX === "auto" || overflowX === "scroll") {
+        return true;
+      }
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
 
 type RenderableOrder = {
   id: string;
@@ -152,6 +192,11 @@ export function OrdersView({
   const [pocketPerspective, setPocketPerspective] = useState(
     initialPocketPerspective,
   );
+  const [searchOpen, setSearchOpen] = useState(false);
+  const { history, addHistory, removeHistory, clearHistory } = useSearchHistory(
+    "sast-shop:search-history:orders",
+  );
+  const isAtTop = useMobileScrollAtTop();
   const pocketOptions = useMemo(
     () => ({ dataSource, connectBaseUrl }),
     [dataSource, connectBaseUrl],
@@ -167,6 +212,11 @@ export function OrdersView({
   const statusScrollRef = useRef<HTMLDivElement | null>(null);
   const searchRouteTimerRef = useRef<number | null>(null);
   const pendingSearchHrefRef = useRef<string | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const activeTab: MobileOrderTab = pocketTab ? "pocket" : filters.type;
+  const searchExpanded = !pocketTab && (searchOpen || filters.query.length > 0);
+  const searchOverlayActive =
+    searchExpanded && filters.query.trim().length === 0;
   const [statusScrollState, setStatusScrollState] = useState({
     canScrollLeft: false,
     canScrollRight: false,
@@ -590,6 +640,7 @@ export function OrdersView({
     if (updates.type !== undefined) {
       nextParams.delete("tab");
       setPocketTab(false);
+      setSearchOpen(false);
     }
     const nextFilters = getOrderFiltersFromParams(nextParams);
 
@@ -690,6 +741,7 @@ export function OrdersView({
         `${pathname}?${params}`,
       );
     }
+    setSearchOpen(false);
     setPocketTab(true);
   }
 
@@ -717,198 +769,260 @@ export function OrdersView({
     setPocketPerspective(next);
   }
 
+  function selectOrderTab(nextTab: MobileOrderTab) {
+    if (nextTab === "pocket") {
+      openPocketTab();
+    } else {
+      updateFilters({ type: nextTab });
+    }
+  }
+
+  function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
+    if (event.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const target = event.target;
+    if (
+      !(target instanceof Node) ||
+      !event.currentTarget.contains(target) ||
+      (target instanceof Element && target.closest(SWIPE_IGNORED_SELECTOR)) ||
+      isHorizontallyScrollableAncestor(target, event.currentTarget)
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
+    const touch = event.touches[0]!;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  }
+
+  function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || event.changedTouches.length !== 1) return;
+    const touch = event.changedTouches[0]!;
+    const direction = resolveTabSwipe(start, {
+      x: touch.clientX,
+      y: touch.clientY,
+    });
+    if (!direction) return;
+
+    const currentIndex = MOBILE_ORDER_TABS.findIndex(
+      (item) => item.value === activeTab,
+    );
+    const nextIndex =
+      direction === "next" ? currentIndex + 1 : currentIndex - 1;
+    const nextTab = MOBILE_ORDER_TABS[nextIndex];
+    if (nextTab) {
+      selectOrderTab(nextTab.value);
+    }
+  }
+
+  function handleTouchCancel() {
+    touchStartRef.current = null;
+  }
+
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 pt-4 pb-6">
-      <section className="flex min-w-0 flex-col gap-2">
-        <h1 className="text-xl font-semibold md:text-2xl">订单</h1>
+    <div
+      className="flex min-w-0 flex-1 flex-col gap-3 pt-1 pb-6"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
+    >
+      <h1 className="sr-only">订单</h1>
 
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <Tabs
-            value={pocketTab ? "pocket" : filters.type}
-            onValueChange={(value) => {
-              if (value === "pocket") openPocketTab();
-              else updateFilters({ type: value as OrderType });
-            }}
+      <header
+        data-translucent={searchOverlayActive ? undefined : "background"}
+        data-scrolled={isAtTop ? "false" : "true"}
+        className={cn(
+          "sticky top-0 -mx-4 px-4 pt-3 pb-2 transition-[border-color,box-shadow] md:-mx-6 md:px-6",
+          searchExpanded ? "z-40" : "z-20",
+          searchOverlayActive
+            ? "pointer-events-none border-transparent bg-transparent shadow-none"
+            : cn(
+                "bg-background/92 backdrop-blur-md",
+                !isAtTop &&
+                  "border-b border-border/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)]",
+              ),
+        )}
+      >
+        <div className="relative flex h-11 w-full items-center justify-between gap-2">
+          <div
+            aria-hidden={searchExpanded || undefined}
+            className={cn(
+              "min-w-0 flex-1 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+              !pocketTab && "pr-13",
+              searchExpanded &&
+                "pointer-events-none -translate-x-2 scale-[0.96] opacity-0",
+            )}
           >
-            <TabsList
-              aria-label="订单类型"
-              variant="line"
-              className="h-11 gap-1 p-0"
-            >
-              {orderTypeOptions.map((item) => (
-                <TabsTrigger
-                  key={item.value}
-                  value={item.value}
-                  className="h-11 min-w-0 px-2"
-                >
-                  {item.label}
-                </TabsTrigger>
-              ))}
-              <TabsTrigger value="pocket" className="h-11 min-w-0 px-2">
-                Pocket
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <Select
-            value={pocketTab ? pocketPerspective : filters.view}
-            onValueChange={(value) => {
-              if (pocketTab) updatePocketPerspective(value);
-              else updateFilters({ view: value as OrderView });
-            }}
-          >
-            <SelectTrigger
-              aria-label={pocketTab ? "Pocket视角" : "订单视角"}
-              className="h-9 w-fit shrink-0 gap-1.5 rounded-full border-transparent bg-secondary/75 px-3 text-sm font-medium shadow-none"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              <SelectGroup>
-                {(pocketTab
-                  ? [
-                      { value: "owner", label: "我发起的" },
-                      { value: "member", label: "我参与的" },
-                    ]
-                  : viewOptions
-                ).map((option) => (
-                  <SelectItem
-                    key={option.value}
-                    value={option.value}
-                    className="min-h-11"
-                  >
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
-      </section>
-
-      {!pocketTab ? (
-        <StickySearchBar className="-mt-1">
-          <SearchInput
-            aria-label="搜索店铺或商品"
-            value={filters.query}
-            onChange={(event) => updateFilters({ q: event.target.value })}
-            onClear={() => updateFilters({ q: "" })}
-            onKeyDown={(event) => {
-              if (
-                event.key === "Enter" &&
-                !event.nativeEvent.isComposing &&
-                event.nativeEvent.keyCode !== 229
-              ) {
-                flushPendingSearchRoute();
-              }
-            }}
-            placeholder="搜索店铺或商品"
-          />
-        </StickySearchBar>
-      ) : null}
-
-      {!pocketTab ? (
-        <div className="flex min-w-0 items-center gap-2 pb-1">
-          <Button
-            type="button"
-            variant={filters.status === "all" ? "default" : "outline"}
-            size="sm"
-            className="h-9 shrink-0 rounded-full px-3 text-xs"
-            aria-pressed={filters.status === "all"}
-            onClick={() => updateFilters({ status: "all" })}
-          >
-            全部
-          </Button>
-          <div className="relative min-w-0 flex-1 overflow-hidden">
-            {statusScrollState.canScrollLeft ? (
-              <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-background to-transparent" />
-            ) : null}
-            <div
-              ref={statusScrollRef}
-              className="min-w-0 touch-pan-x overflow-x-auto overscroll-x-contain app-scrollbar"
-              onScroll={updateStatusScrollState}
-            >
-              <ToggleGroup
-                type="single"
-                value={filters.status === "all" ? "" : filters.status}
-                variant="outline"
-                size="sm"
-                spacing={1}
-                selectionVariant="primary"
-                aria-label="订单状态筛选"
-                className="w-max flex-nowrap"
-                onValueChange={(value) => {
-                  if (value) updateFilters({ status: value as OrderStatus });
-                }}
-              >
-                {statusOptions.slice(1).map((option) => (
-                  <ToggleGroupItem
-                    key={option.value}
-                    value={option.value}
-                    aria-label={`筛选${option.label}订单`}
-                    className="h-9 min-w-0 rounded-full px-3 text-xs"
-                  >
-                    {option.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-            {statusScrollState.canScrollRight ? (
-              <span className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-background to-transparent" />
-            ) : null}
+            <DisplayTabBar
+              items={MOBILE_ORDER_TABS}
+              value={activeTab}
+              onValueChange={selectOrderTab}
+              ariaLabel="订单类型"
+              variant="mobile"
+            />
           </div>
-        </div>
-      ) : null}
-
-      {pocketTab ? (
-        <PocketProvider options={pocketOptions}>
-          <PocketList refreshKey={refreshKey} perspective={pocketPerspective} />
-        </PocketProvider>
-      ) : (
-        <div
-          className="flex min-w-0 flex-1 flex-col"
-          onClickCapture={(event) => {
-            if (
-              event.target instanceof Element &&
-              event.target.closest("a[href]")
-            ) {
-              cancelPendingSearchRoute();
-            }
-          }}
-        >
-          {activeLoading ? (
-            <OrderLoadingSkeletons
-              label={
-                isServerSearchActive ? "正在搜索订单" : "正在加载该视角订单"
-              }
-            />
-          ) : (
-            <OrderList
-              filters={filters}
-              orders={displayedOrders}
-              hasError={activeError}
-              showEmpty={!activeFeed.loadingMore && !activeFeed.hasMore}
-              onRetry={() => {
-                if (isServerSearchActive) void searchResource.refresh();
-                else if (onRetry) onRetry();
-                else router.refresh();
+          {!pocketTab ? (
+            <ExpandableSearch
+              value={filters.query}
+              onChange={(event) => updateFilters({ q: event.target.value })}
+              onClear={() => updateFilters({ q: "" })}
+              open={searchOpen}
+              onOpenChange={setSearchOpen}
+              history={history}
+              onSelectHistory={(term) => updateFilters({ q: term })}
+              onRemoveHistory={removeHistory}
+              onClearHistory={clearHistory}
+              onCommitSearch={addHistory}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  !event.nativeEvent.isComposing &&
+                  event.nativeEvent.keyCode !== 229
+                ) {
+                  flushPendingSearchRoute();
+                }
               }}
-            />
-          )}
-          {!activeError && !activeLoading ? (
-            <InfiniteListStatus
-              hasMore={activeFeed.hasMore}
-              loading={activeFeed.loadingMore}
-              error={activeFeed.loadMoreError}
-              hasItems={displayedOrders.length > 0}
-              showEndMessage={activeFeed.currentPage > 1}
-              onLoadMore={() => void activeFeed.loadMore()}
-              loadingFallback={<OrderLoadingSkeletons />}
-              endMessageClassName="pt-6"
+              triggerLabel="搜索店铺或商品"
+              aria-label="搜索店铺或商品"
+              placeholder="搜索店铺或商品"
             />
           ) : null}
         </div>
-      )}
+      </header>
+
+      <DisplayTabPanel
+        value={activeTab}
+        items={MOBILE_ORDER_TABS}
+        className="gap-3"
+      >
+        <SegmentedControl<string>
+          fullWidth
+          ariaLabel={pocketTab ? "Pocket视角" : "订单视角"}
+          options={pocketTab ? POCKET_PERSPECTIVE_OPTIONS : viewOptions}
+          value={pocketTab ? pocketPerspective : filters.view}
+          onValueChange={(value) => {
+            if (pocketTab) updatePocketPerspective(value);
+            else updateFilters({ view: value as OrderView });
+          }}
+        />
+
+        {!pocketTab ? (
+          <div
+            data-no-tab-swipe="true"
+            className="flex min-w-0 items-center gap-2 pb-1"
+          >
+            <Button
+              type="button"
+              variant={filters.status === "all" ? "default" : "outline"}
+              size="sm"
+              className={cn(
+                "relative h-9 shrink-0 rounded-full px-3 text-xs after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+                filters.status !== "all" &&
+                  "border-border/70 bg-card text-muted-foreground",
+              )}
+              aria-pressed={filters.status === "all"}
+              onClick={() => updateFilters({ status: "all" })}
+            >
+              全部
+            </Button>
+            <div className="relative min-w-0 flex-1 overflow-x-clip">
+              {statusScrollState.canScrollLeft ? (
+                <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-background to-transparent" />
+              ) : null}
+              <div
+                ref={statusScrollRef}
+                className="min-w-0 touch-pan-x overflow-x-auto overscroll-x-contain py-1 -my-1 app-scrollbar"
+                onScroll={updateStatusScrollState}
+              >
+                <ToggleGroup
+                  type="single"
+                  value={filters.status === "all" ? "" : filters.status}
+                  variant="outline"
+                  size="sm"
+                  spacing={1}
+                  selectionVariant="primary"
+                  aria-label="订单状态筛选"
+                  className="w-max flex-nowrap"
+                  onValueChange={(value) => {
+                    if (value) updateFilters({ status: value as OrderStatus });
+                  }}
+                >
+                  {statusOptions.slice(1).map((option) => (
+                    <ToggleGroupItem
+                      key={option.value}
+                      value={option.value}
+                      aria-label={`筛选${option.label}订单`}
+                      className="relative h-9 min-w-0 rounded-full px-3 text-xs data-[state=off]:border-border/70 data-[state=off]:bg-card data-[state=off]:text-muted-foreground after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']"
+                    >
+                      {option.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+              {statusScrollState.canScrollRight ? (
+                <span className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-background to-transparent" />
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {pocketTab ? (
+          <PocketProvider options={pocketOptions}>
+            <PocketList refreshKey={refreshKey} perspective={pocketPerspective} />
+          </PocketProvider>
+        ) : (
+          <div
+            className="flex min-w-0 flex-1 flex-col"
+            onClickCapture={(event) => {
+              if (
+                event.target instanceof Element &&
+                event.target.closest("a[href]")
+              ) {
+                cancelPendingSearchRoute();
+                const trimmedQuery = filters.query.trim();
+                if (trimmedQuery) {
+                  addHistory(trimmedQuery);
+                }
+              }
+            }}
+          >
+            {activeLoading ? (
+              <OrderLoadingSkeletons
+                label={
+                  isServerSearchActive ? "正在搜索订单" : "正在加载该视角订单"
+                }
+              />
+            ) : (
+              <OrderList
+                filters={filters}
+                orders={displayedOrders}
+                hasError={activeError}
+                showEmpty={!activeFeed.loadingMore && !activeFeed.hasMore}
+                onRetry={() => {
+                  if (isServerSearchActive) void searchResource.refresh();
+                  else if (onRetry) onRetry();
+                  else router.refresh();
+                }}
+              />
+            )}
+            {!activeError && !activeLoading ? (
+              <InfiniteListStatus
+                hasMore={activeFeed.hasMore}
+                loading={activeFeed.loadingMore}
+                error={activeFeed.loadMoreError}
+                hasItems={displayedOrders.length > 0}
+                showEndMessage={activeFeed.currentPage > 1}
+                onLoadMore={() => void activeFeed.loadMore()}
+                loadingFallback={<OrderLoadingSkeletons />}
+                endMessageClassName="pt-6"
+              />
+            ) : null}
+          </div>
+        )}
+      </DisplayTabPanel>
     </div>
   );
 }
@@ -1041,67 +1155,72 @@ function OrderCard({ order }: { order: RenderableOrder }) {
     setNavigating(true);
   }
 
+  const createdAt = formatOrderDate(order.createdAt);
+  const headerLabel =
+    order.store || (order.view === "captain" ? "团长采购" : null);
+  const showPriceLine = order.unitPriceCents !== null;
+  const showSummaryLine =
+    Boolean(order.summary) &&
+    !(order.unitPriceCents !== null && order.quantity !== null);
+
   const card = (
     <Card
       aria-busy={navigating}
-      className="relative min-w-0 overflow-hidden rounded-lg transition-colors group-hover:border-primary/40"
+      className="relative min-w-0 overflow-hidden rounded-2xl border-border/60 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors group-hover:border-primary/40 group-active:border-primary/40 group-active:bg-accent/25"
     >
-      <CardHeader className="gap-2 pb-3">
-        <div className="flex items-start justify-between gap-3">
-          <CardTitle className="line-clamp-2 min-w-0 flex-1 text-base leading-6">
-            {order.title}
-          </CardTitle>
-          <Badge
-            variant={getStatusBadgeVariant(order.status)}
-            className="shrink-0"
-          >
-            {getStatusLabel(order.status, order.view)}
-          </Badge>
-        </div>
-        {order.store ? (
-          <p className="min-w-0 truncate text-sm text-muted-foreground">
-            {order.store}
-          </p>
-        ) : null}
-      </CardHeader>
-      <CardContent className="flex min-w-0 items-center gap-3 pb-3">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5">
+        {headerLabel ? (
+          <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <RiStore2Line className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{headerLabel}</span>
+          </span>
+        ) : (
+          <span />
+        )}
+        <Badge
+          variant={getStatusBadgeVariant(order.status)}
+          className="shrink-0"
+        >
+          {getStatusLabel(order.status, order.view)}
+        </Badge>
+      </div>
+      <div className="flex min-w-0 items-center gap-3 px-4 pb-3">
         <OrderThumbnails order={order} />
-        <div className="min-w-0 flex-1 space-y-1 text-sm">
-          {order.unitPriceCents !== null ? (
-            <p className="font-medium tabular-nums">
-              {formatPrice(order.unitPriceCents)}
+        <div className="min-w-0 flex-1 space-y-1">
+          <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground">
+            {order.title}
+          </h3>
+          {showPriceLine ? (
+            <p className="text-sm font-medium tabular-nums text-foreground/85">
+              {formatPrice(order.unitPriceCents!)}
               {order.quantity !== null ? ` × ${order.quantity}` : null}
             </p>
-          ) : null}
-          {formatOrderDate(order.createdAt) ? (
-            <p className="text-xs text-muted-foreground">
-              创建于 {formatOrderDate(order.createdAt)}
+          ) : showSummaryLine ? (
+            <p className="truncate text-sm text-muted-foreground">
+              {order.summary}
             </p>
           ) : null}
         </div>
-      </CardContent>
-      {(order.summary &&
-        !(order.unitPriceCents !== null && order.quantity !== null)) ||
-      order.amount !== null ? (
-        <CardFooter className="min-w-0 justify-between gap-3 border-t bg-muted/30 px-4 py-3">
-          {order.summary &&
-          !(order.unitPriceCents !== null && order.quantity !== null) ? (
-            <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-              {order.summary}
-            </p>
+      </div>
+      {createdAt || order.amount !== null ? (
+        <div className="mx-4 flex min-w-0 items-center justify-between gap-3 border-t border-border/50 py-2.5">
+          {createdAt ? (
+            <span className="text-xs tabular-nums text-muted-foreground">
+              创建于 {createdAt}
+            </span>
           ) : null}
           {order.amount !== null ? (
             <div className="ml-auto flex shrink-0 items-baseline gap-1 text-right">
               <span className="text-xs text-muted-foreground">合计</span>
-              <span className="text-lg font-semibold tabular-nums text-primary">
+              <span className="text-[17px] font-bold tabular-nums text-primary">
                 {formatPrice(order.amount)}
               </span>
             </div>
           ) : null}
-        </CardFooter>
+        </div>
       ) : null}
       {navigating ? (
-        <span className="absolute inset-0 flex items-center justify-center bg-card/70 backdrop-blur-[1px] motion-safe:animate-overlay-in">
+        <span className="absolute inset-0 flex items-center justify-center bg-card/80 motion-safe:animate-overlay-in">
           <Spinner className="size-5" />
           <span className="sr-only">正在打开订单详情</span>
         </span>
@@ -1116,7 +1235,7 @@ function OrderCard({ order }: { order: RenderableOrder }) {
       href={order.href}
       aria-disabled={navigating}
       onClick={handleNavigation}
-      className="group min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       {card}
     </Link>
@@ -1132,7 +1251,7 @@ function OrderThumbnails({ order }: { order: RenderableOrder }) {
         fit="contain"
         src={imageUrls[0]}
         alt={order.title}
-        className="size-16 shrink-0 rounded-lg"
+        className="size-16 shrink-0 rounded-xl"
       />
     );
   }
@@ -1145,7 +1264,7 @@ function OrderThumbnails({ order }: { order: RenderableOrder }) {
           key={`${src}-${index}`}
           src={src}
           alt={`${order.title} 商品 ${index + 1}`}
-          className="size-14 rounded-lg border-2 border-card"
+          className="size-14 rounded-xl border-2 border-card"
         />
       ))}
     </div>
