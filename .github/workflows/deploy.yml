@@ -47,7 +47,7 @@ jobs:
     name: ${{ inputs.mode }} ${{ inputs.service }} on production
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment: production
     env:
       DEPLOY_SSH_HOST: ${{ secrets.SERVER_HOST }}
@@ -228,5 +228,5 @@ jobs:
               process.stdout.write(payload);
             ')"
             remote_command="sudo -n /usr/local/lib/sast-shop/deploy-image $APP_NAME $revision $remote_image --registry-stdin"
-            printf '%s' "$registry_payload" | timeout 10m ssh "${ssh_options[@]}" "$remote_command"
+            printf '%s' "$registry_payload" | timeout 20m ssh "${ssh_options[@]}" "$remote_command"
           fi
